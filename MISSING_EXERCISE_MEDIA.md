@@ -1,9 +1,7 @@
-# LockIn exercises missing approved media
+# LockIn exercise media audit
 
-Total missing: **0** of **110** exercises.
+All **155 active exercises** resolved to an existing mapped local file. The catalog retains 176 source records and excludes 21 from recommendation. The active visuals comprise **106 GIFs, 7 MP4s, 27 JPGs, 14 WebPs and 1 PNG**. The 42 still images illustrate a position.
 
-The original source ID is the ID written directly in `exercises.py`.
-Runtime IDs currently match the original source IDs because runtime
-renumbering is not active. These records have no active approved media mapping.
+The audit opened every mapped still image and decoded every GIF frame with Pillow. All seven MP4 files had an MP4 container header and provided a decodable frame, positive duration and video dimensions in Chrome. None of these checks re-evaluates movement accuracy, playback on every device or reuse rights. Unapproved review candidates stay outside the active mapping. Existing attribution and license notes accompany the original mappings.
 
-All 110 selected exercises currently have an active media mapping.
+An absent mapped animation falls back to an approved still when available. The browser displays a text placeholder when the selected asset is absent or fails to load. No replacement media was downloaded.

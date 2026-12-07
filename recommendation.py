@@ -1,200 +1,43 @@
 import random
-from itertools import combinations
+from copy import deepcopy
+from itertools import groupby
 from math import ceil
 from exercises import exercises
 
 
 VALID_LEVELS = ["beginner", "intermediate", "advanced"]
-MIN_EXERCISES_FOR_LEVEL = 1
-MIN_EXERCISES_PER_WORKOUT = 3
-TRANSITION_SECONDS = 30
-MAX_SETS_PER_EXERCISE = 6
-REP_SECONDS_BY_TYPE = {
-    "strength": 4,
-    "stability": 4,
-    "balance": 4,
-    "mobility": 4,
-    "coordination": 4,
-    "cardio": 3,
-    "plyometric": 2,
-}
-REST_SECONDS_BY_TYPE = {
-    "strength": {"beginner": 60, "intermediate": 90, "advanced": 120},
-    "stability": 45,
-    "balance": 45,
-    "mobility": 15,
-    "flexibility": 15,
-    "coordination": 30,
-    "cardio": 30,
-    "plyometric": 90,
-}
-REP_RANGES_BY_LEVEL = {
-    "beginner": (10, 12),
-    "intermediate": (12, 16),
-    "advanced": (15, 20),
-}
 SUPPORTED_EQUIPMENT = [
     "bar", "bench", "chair", "dumbbells", "resistance_band", "step", "wall"
 ]
 
 
+def valid_metadata(e):
+    if not all(e.get(k) for k in ("name", "body_area", "goals", "movement_type", "instructions", "position", "type")):
+        return False
+    return (e.get("level") in VALID_LEVELS
+            and isinstance(e.get("equipment"), list) and set(e["equipment"]) <= set(SUPPORTED_EQUIPMENT)
+            and all(type(e.get(k)) is int and e[k] > 0 for k in ("sets", "duration", "id"))
+            and all(e.get(k) is None or type(e[k]) is int and e[k] > 0
+                    for k in ("reps", "hold_seconds", "work_seconds"))
+            and (e.get("rest_seconds") is None or type(e["rest_seconds"]) is int and e["rest_seconds"] >= 0))
+
+
+# Catalog records are static during a server run. Validate once at startup.
+CANDIDATES = tuple(e for e in exercises if valid_metadata(e))
+GOALS = sorted({goal for e in CANDIDATES for goal in e["goals"]})
+
+
 def get_available_goals():
-    """Return all fitness goals found in the exercise database."""
-    goals = []
-
-    for exercise in exercises:
-        for goal in exercise["goals"]:
-            if goal not in goals:
-                goals.append(goal)
-
-    return sorted(goals)
+    return GOALS.copy()
 
 
 def get_available_levels(goal=None):
-    """Return levels with enough exercises for a meaningful recommendation."""
-    level_counts = {}
-
-    for level in VALID_LEVELS:
-        level_counts[level] = 0
-
-    if goal is not None:
-        for exercise in exercises:
-            if goal in exercise["goals"]:
-                level_counts[exercise["level"]] += 1
-    else:
-        # A general dropdown should only show a level that is meaningful for
-        # at least one fitness goal.
-        for available_goal in get_available_goals():
-            goal_level_counts = {}
-            for level in VALID_LEVELS:
-                goal_level_counts[level] = 0
-            for exercise in exercises:
-                if available_goal in exercise["goals"]:
-                    goal_level_counts[exercise["level"]] += 1
-            for level in VALID_LEVELS:
-                if goal_level_counts[level] > level_counts[level]:
-                    level_counts[level] = goal_level_counts[level]
-
-    ordered_levels = []
-    for level in VALID_LEVELS:
-        if level_counts[level] >= MIN_EXERCISES_FOR_LEVEL:
-            ordered_levels.append(level)
-
-    return ordered_levels
+    return VALID_LEVELS.copy() if goal is None or goal in get_available_goals() else []
 
 
 def get_available_equipment():
     """Return equipment choices supported by the planner UI."""
     return SUPPORTED_EQUIPMENT.copy()
-
-
-def _rest_seconds(exercise):
-    rest_seconds = exercise.get("rest_seconds")
-    if rest_seconds is not None:
-        return rest_seconds
-
-    exercise_type = exercise["type"]
-    if exercise_type == "strength":
-        return REST_SECONDS_BY_TYPE[exercise_type][exercise["level"]]
-    return REST_SECONDS_BY_TYPE.get(exercise_type, 30)
-
-
-def _exercise_duration_seconds(exercise):
-    """Estimate elapsed exercise time from its prescription and recovery."""
-    sets = exercise["sets"]
-    rest_seconds = _rest_seconds(exercise)
-
-    if exercise["reps"] is not None:
-        active_seconds = (
-            sets
-            * exercise["reps"]
-            * REP_SECONDS_BY_TYPE.get(exercise["type"], 4)
-        )
-    elif exercise["hold_seconds"] is not None:
-        active_seconds = sets * exercise["hold_seconds"]
-    elif exercise["work_seconds"] is not None:
-        active_seconds = sets * exercise["work_seconds"]
-    else:
-        active_seconds = sets * exercise["duration"] * 60
-
-    between_set_rest = max(0, sets - 1) * rest_seconds
-    return active_seconds + between_set_rest + TRANSITION_SECONDS
-
-
-def _update_exercise_duration(exercise):
-    exercise["duration"] = max(1, ceil(_exercise_duration_seconds(exercise) / 60))
-
-
-def _prepare_exercise(exercise):
-    """Copy an exercise and expose timed continuous cardio as a work interval."""
-    prepared = exercise.copy()
-    if prepared["reps"] is not None:
-        min_reps, max_reps = REP_RANGES_BY_LEVEL[prepared["level"]]
-        prepared["reps"] = min(max(prepared["reps"], min_reps), max_reps)
-    if (
-        prepared["type"] == "cardio"
-        and prepared["reps"] is None
-        and prepared["hold_seconds"] is None
-        and prepared["work_seconds"] is None
-    ):
-        prepared["work_seconds"] = prepared["duration"] * 60
-    if prepared["sets"] > 1 and prepared["rest_seconds"] is None:
-        prepared["rest_seconds"] = _rest_seconds(prepared)
-    _update_exercise_duration(prepared)
-    return prepared
-
-
-def _scale_exercise_volume(workout, duration):
-    """Increase reps and sets in small steps without exceeding exercise limits."""
-    duration_seconds = duration * 60
-    total_seconds = sum(item["duration"] * 60 for item in workout)
-    tolerance_seconds = max(2 * 60, round(duration_seconds * 0.05))
-    if duration_seconds - total_seconds <= tolerance_seconds:
-        return
-
-    while True:
-        changes = []
-        for index, exercise in enumerate(workout):
-            max_reps = REP_RANGES_BY_LEVEL[exercise["level"]][1]
-            if exercise["reps"] is not None:
-                next_reps = min(max_reps, exercise["reps"] + 2)
-                if next_reps > exercise["reps"]:
-                    candidate = exercise.copy()
-                    candidate["reps"] = next_reps
-                    candidate_seconds = ceil(_exercise_duration_seconds(candidate) / 60) * 60
-                    changes.append((index, "reps", next_reps, candidate_seconds))
-
-            if exercise["sets"] < MAX_SETS_PER_EXERCISE:
-                candidate = exercise.copy()
-                candidate["sets"] += 1
-                if candidate["rest_seconds"] is None:
-                    candidate["rest_seconds"] = _rest_seconds(candidate)
-                candidate_seconds = ceil(_exercise_duration_seconds(candidate) / 60) * 60
-                changes.append((index, "sets", candidate["sets"], candidate_seconds))
-
-        fitting_changes = [
-            change for change in changes
-            if total_seconds - workout[change[0]]["duration"] * 60
-            + change[3] <= duration_seconds
-        ]
-        if not fitting_changes:
-            return
-
-        index, field, value, candidate_seconds = max(
-            fitting_changes,
-            key=lambda change: (
-                total_seconds
-                - workout[change[0]]["duration"] * 60
-                + change[3],
-                change[1] == "sets",
-                -change[0],
-            ),
-        )
-        workout[index][field] = value
-        if workout[index]["sets"] > 1 and workout[index]["rest_seconds"] is None:
-            workout[index]["rest_seconds"] = _rest_seconds(workout[index])
-        _update_exercise_duration(workout[index])
-        total_seconds = sum(item["duration"] * 60 for item in workout)
 
 
 def filter_exercises(goal, level, available_equipment):
@@ -219,10 +62,10 @@ def filter_exercises(goal, level, available_equipment):
 
     matches = []
 
-    for exercise in exercises:
+    for exercise in CANDIDATES:
         if goal not in exercise["goals"]:
             continue
-        if exercise["level"] != level:
+        if VALID_LEVELS.index(exercise["level"]) > VALID_LEVELS.index(level):
             continue
 
         has_equipment = True
@@ -236,159 +79,199 @@ def filter_exercises(goal, level, available_equipment):
     return matches
 
 
-def recommend_workout(goal, level, available_equipment, duration, shuffle=True,
-                      random_seed=None):
-    """Build a varied workout that does not exceed duration in minutes.
+# Only gentle dynamic movements and static stretches can bookend a plan.
+def suitable_phase(e, phase):
+    if phase == "main":
+        return True
+    if e["level"] != "beginner":
+        return False
+    if phase == "warm-up":
+        return e["movement_type"] in {"march", "mobility"} or e["id"] == 23
+    return e["movement_type"] == "stretch"
 
-    Invalid inputs and valid searches with no matches both return an empty
-    list, which is convenient for a Flask route to handle.
-    """
-    if not isinstance(duration, int) or isinstance(duration, bool):
-        return []
-    if duration <= 0:
-        return []
-    if not isinstance(shuffle, bool):
-        return []
 
-    candidates = filter_exercises(goal, level, available_equipment)
+# Some near-equivalent prescriptions lack direct variation links in the source.
+# Compound movements such as squat thrusts have different work and stay distinct.
+MOVEMENT_FAMILIES = {
+    exercise_id: family for family, ids in {
+        "horizontal push-up": (1, 2, 3, 4, 31, 32, 70, 75, 154, 167),
+        "overhead press": (5, 36, 41, 42),
+        "supported row": (6, 7, 46, 58),
+        "horizontal press": (33, 34, 40, 44),
+        "forward and reverse lunge": (14, 79, 89),
+    }.items() for exercise_id in ids
+}
 
-    if shuffle:
-        random_generator = random.Random(random_seed)
-        random_generator.shuffle(candidates)
 
-    varied_candidates = []
-    repeated_candidates = []
-    used_body_areas = []
+def compatible(e, selected):
+    return all(
+        e["id"] != other["id"]
+        and MOVEMENT_FAMILIES.get(e["id"], e["id"]) != MOVEMENT_FAMILIES.get(other["id"], other["id"])
+        and e["name"] not in (other["easier_variation"], other["harder_variation"])
+        and other["name"] not in (e["easier_variation"], e["harder_variation"])
+        for other in selected
+    )
 
-    for exercise in candidates:
-        main_body_area = exercise["body_area"][0]
-        if main_body_area not in used_body_areas:
-            varied_candidates.append(exercise)
-            used_body_areas.append(main_body_area)
+
+def timing(e):
+    sets = e["sets"]
+    rest = e.get("rest_seconds") or 15
+    work = e.get("work_seconds") or e.get("hold_seconds") or (e.get("reps") or 0) * 3
+    # Preserve catalog estimates, including setup and pacing. Continuous
+    # movements use the catalog time when they have no separate prescription.
+    slot = max(ceil(e["duration"] * 60 / sets), work + rest + 5)
+    return work or slot - rest - 5, rest, slot
+
+
+def build_sequence(plan, mode="stagger"):
+    """Round-robin within adjacent phase and difficulty groups."""
+    if mode not in ("stagger", "block"):
+        raise ValueError("Choose block or stagger workout structure.")
+    steps = []
+    for _, group in groupby(plan, key=lambda e: (e.get("phase", "main"), e["level"])):
+        members = list(group)
+        pairs = [(n, e) for e in members for n in range(1, e["sets"] + 1)]
+        if mode == "stagger":
+            pairs.sort(key=lambda pair: pair[0])
+        for n, e in pairs:
+            work, rest, slot = timing(e)
+            steps.append(dict(key=f"{e['id']}:{n}", exercise_id=e["id"], set_number=n,
+                              phase=e.get("phase", "main"), work_seconds=work,
+                              recovery_seconds=rest, transition_seconds=5, seconds=slot))
+    by_id = {e["id"]: e for e in plan}
+    since_break = 0
+    for index, step in enumerate(steps):
+        since_break += 1
+        following = steps[index + 1] if index + 1 < len(steps) else None
+        current = by_id[step["exercise_id"]]
+        if following:
+            other = by_id[following["exercise_id"]]
+            required = bool(current.get("rest_seconds") or current["level"] == "advanced"
+                            or other["level"] == "advanced" or current["id"] == other["id"]
+                            or set(current.get("body_area", [])) & set(other.get("body_area", [])))
+            if required:
+                step["recovery_kind"] = "required"
+            elif since_break >= 3:
+                step["recovery_kind"] = "optional"
+            else:
+                step["recovery_seconds"] = 0
+            if step["recovery_seconds"]:
+                since_break = 0
+            step["transition_seconds"] = 5 if current["id"] != other["id"] else 0
         else:
-            repeated_candidates.append(exercise)
+            step.update(recovery_seconds=0, transition_seconds=0)
+        step["seconds"] = step["work_seconds"] + step["recovery_seconds"] + step["transition_seconds"]
+    return steps
 
-    candidates = varied_candidates + repeated_candidates
-    if available_equipment:
-        candidates = [
-            exercise for exercise in candidates
-            if exercise["equipment"]
-        ] + [
-            exercise for exercise in candidates
-            if not exercise["equipment"]
-        ]
 
-    def has_progression_conflict(first, second):
-        first_variations = [first["easier_variation"], first["harder_variation"]]
-        second_variations = [second["easier_variation"], second["harder_variation"]]
-        return (
-            first["name"] in second_variations
-            or second["name"] in first_variations
-        )
+def recommend_workout(goal, level, available_equipment, duration, shuffle=True,
+                      random_seed=None, history=None):
+    if type(duration) is not int or duration <= 0 or type(shuffle) is not bool:
+        return []
+    mains = filter_exercises(goal, level, available_equipment)
+    if not mains:
+        return []
+    equipment = {item.strip().lower().replace(" ", "_") for item in available_equipment}
+    pool = [e for e in CANDIDATES if set(e["equipment"]) <= equipment]
+    history = history or {}
+    rng = random.Random(random_seed)
+    selected = []
+    remaining = duration * 60
 
-    def select_exercises(available_candidates):
-        workout = []
-        total_duration = 0
-        # Reserve a varied three-exercise foundation before adding optional work.
-        valid_foundations = []
-        for foundation in combinations(
-            available_candidates, MIN_EXERCISES_PER_WORKOUT
-        ):
-            if sum(exercise["duration"] for exercise in foundation) > duration:
-                continue
-            if any(
-                has_progression_conflict(first, second)
-                for first, second in combinations(foundation, 2)
-            ):
-                continue
-            equipped_count = sum(
-                bool(exercise["equipment"]) for exercise in foundation
-            )
-            body_area_count = len({
-                exercise["body_area"][0] for exercise in foundation
-            })
-            valid_foundations.append(
-                (equipped_count, body_area_count, foundation)
-            )
+    def cost(e):
+        return timing(e)[2] * e["sets"]
 
-        if valid_foundations:
-            _, _, foundation = max(
-                valid_foundations,
-                key=lambda item: (item[0], item[1]),
-            )
-            workout.extend(foundation)
-            total_duration = sum(exercise["duration"] for exercise in workout)
+    def pick(candidates, phase, target, budget):
+        feasible = [e for e in candidates if suitable_phase(e, phase)
+                    and cost(e) <= budget and compatible(e, selected)]
+        if not feasible:
+            return None
+        used_moves = {e["movement_type"] for e in selected if e["phase"] == phase}
+        used_muscles = {m for e in selected if e["phase"] == phase for m in e["body_area"]}
+        scores = []
+        for e in feasible:
+            score = (8 * (e["level"] == target) + 3 * (goal in e["goals"])
+                     + 4 * (e["movement_type"] not in used_moves)
+                     + 3 * bool(set(e["body_area"]) - used_muscles)
+                     + 2 * bool(e["equipment"]) - 3 * min(5, history.get(e["id"], 0)))
+            if any(e["movement_type"] == other["movement_type"]
+                   and e["body_area"] == other["body_area"] for other in selected):
+                score -= 3
+            if phase != "main" and selected:
+                score += 4 * bool(set(e["body_area"]) & set(selected[0]["body_area"]))
+                score += 3 * (goal == "accessibility" and e["position"] == "seated")
+            scores.append(score)
+        best = max(scores)
+        shortlist = [(e, score) for e, score in zip(feasible, scores) if score >= best - 5]
+        if shuffle:
+            chosen = rng.choices([e for e, _ in shortlist],
+                                 weights=[6 + score - best for _, score in shortlist])[0]
+        else:
+            chosen = feasible[scores.index(best)]
+        return dict(deepcopy(chosen), phase=phase)
 
-        selected_ids = {exercise["id"] for exercise in workout}
-        for exercise in available_candidates:
-            if exercise["id"] in selected_ids:
-                continue
-            if any(
-                has_progression_conflict(exercise, selected_exercise)
-                for selected_exercise in workout
-            ):
-                continue
-            if total_duration + exercise["duration"] <= duration:
-                workout.append(exercise)
-                selected_ids.add(exercise["id"])
-                total_duration += exercise["duration"]
-        return workout
-
-    workout = select_exercises(candidates)
-    workout = [_prepare_exercise(exercise) for exercise in workout]
-    if sum(exercise["duration"] for exercise in workout) > duration:
-        prepared_candidates = [
-            _prepare_exercise(exercise) for exercise in candidates
-        ]
-        workout = select_exercises(prepared_candidates)
-
-    _scale_exercise_volume(workout, duration)
-    for exercise in workout:
-        _update_exercise_duration(exercise)
-    return workout
+    # Reserve a feasible main first, so supporting movements cannot crowd it out.
+    warm_pool = [e for e in pool if suitable_phase(e, "warm-up")]
+    cool_pool = [e for e in pool if suitable_phase(e, "cooldown")]
+    if not warm_pool or not cool_pool:
+        return []
+    reserve = min(map(cost, warm_pool)) + min(map(cost, cool_pool))
+    anchor = pick(mains, "main", level, remaining - reserve)
+    if not anchor:
+        return []
+    selected.append(anchor)
+    remaining -= cost(anchor)
+    for phase, candidates, reserve in [
+        ("warm-up", warm_pool, min(map(cost, cool_pool))), ("cooldown", cool_pool, 0)
+    ]:
+        eligible = [e for e in candidates if compatible(e, selected)]
+        if not eligible:
+            return []
+        # Aim for up to one eighth of the available time per supporting phase,
+        # while allowing the shortest suitable option on a tight budget.
+        phase_budget = max(duration * 60 // 8, min(map(cost, eligible)))
+        choice = pick(eligible, phase, "beginner", min(phase_budget, remaining - reserve))
+        if not choice:
+            return []
+        selected.append(choice)
+        remaining -= cost(choice)
+    # Six distinct main movements bound session complexity even for long requests.
+    main = [anchor]
+    while len(main) < 6:
+        target = "intermediate" if level == "advanced" and len(main) in (1, 3) else level
+        choice = pick(mains, "main", target, remaining)
+        if not choice:
+            break
+        main.append(choice)
+        selected.append(choice)
+        remaining -= cost(choice)
+    main.sort(key=lambda e: VALID_LEVELS.index(e["level"]))
+    if level == "advanced":
+        middle = [e for e in main if e["level"] == "intermediate"]
+        if len(middle) >= 2:
+            main.remove(middle[-1])
+            main.append(middle[-1])
+    plan = [selected[1], *main, selected[2]]
+    if (sum(map(cost, plan)) > duration * 60
+            or any(not compatible(e, plan[:i]) for i, e in enumerate(plan))
+            or any(not set(e["equipment"]) <= equipment or
+                   VALID_LEVELS.index(e["level"]) > VALID_LEVELS.index(level) or
+                   not suitable_phase(e, e["phase"]) for e in plan)
+            or any(goal not in e["goals"] for e in main)):
+        raise RuntimeError("Generated workout failed final constraint validation.")
+    return plan
 
 
 def diagnose_empty_workout(goal, level, available_equipment, duration):
-    """Classify why a request cannot produce a workout.
-
-    The return value is ``None`` when actual plan generation succeeds.
-    """
-    if recommend_workout(
-        goal, level, available_equipment, duration, shuffle=False
-    ):
-        return None
-    if not isinstance(goal, str) or goal not in get_available_goals():
-        return "no goal/difficulty match"
-    if level not in VALID_LEVELS:
-        return "no goal/difficulty match"
-    if not isinstance(duration, int) or isinstance(duration, bool) or duration <= 0:
-        return "duration constraints"
-    if not isinstance(available_equipment, (list, tuple, set)):
-        return "equipment filtering"
-
-    goal_level_candidates = [
-        exercise for exercise in exercises
-        if goal in exercise["goals"] and exercise["level"] == level
-    ]
-    if not goal_level_candidates:
-        return "no goal/difficulty match"
-    equipped_candidates = filter_exercises(goal, level, available_equipment)
-    if not equipped_candidates:
-        return "equipment filtering"
-    if not any(exercise["duration"] <= duration for exercise in equipped_candidates):
-        return "duration constraints"
-    if len(equipped_candidates) < 1:
-        return "insufficient candidates"
-    return "another issue"
+    if not filter_exercises(goal, level, available_equipment):
+        return "No goal-relevant main movement matches your equipment and difficulty ceiling."
+    if not recommend_workout(goal, level, available_equipment, duration, shuffle=False):
+        return "A compatible warm-up, main movement and cooldown could not fit the time budget."
+    return None
 
 
 def calculate_workout_duration(workout):
-    total_duration = 0
-
-    for exercise in workout:
-        total_duration += exercise["duration"]
-
-    return total_duration
+    return sum(step["seconds"] for step in build_sequence(workout)) / 60
 
 
 def calculate_interval_seconds(exercise):

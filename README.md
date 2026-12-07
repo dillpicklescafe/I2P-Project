@@ -1,36 +1,60 @@
 # LockIn
 
-LockIn is a starter workout planner built on the existing exercise recommendation
-and workout-history modules, with simple account login and registration.
+LockIn is a Flask and SQLite workout planner. An account stores your name, unfinished workout and history. Choose a goal, a maximum difficulty, equipment, a time budget and a set order. Start the previewed plan, follow each scheduled set and save the completed workout. Sign in again to resume on another browser connected to the same server.
 
-## Run the UI
+## Following a plan
 
-Install the requirements and start the Flask server from the project directory:
+Choose **Same Exercise** for consecutive sets or **Alternate Exercises** to switch between movements. Open **Your Plan** or **About Your Plan** for details. **Swap** looks for a replacement that fits your goal, equipment, difficulty and time.
+
+Focus Mode shows the exercise, instructions, timer and next step. The instruction timeline highlights a sentence when Voice Coach starts speaking it. Open Set list to see the planned rest and preparation periods. Auto moves through timed work and scheduled rest. Use **Done** to confirm repetitions. Manual lets you start the next step yourself after rest. Saved records distinguish elapsed timed intervals from user-confirmed sets. The timer restores at its latest saved checkpoint with playback paused.
+
+Open **Audio** for Guided, Minimal or Off, music playback and sound effects. Guided uses the exercise catalog’s instructions. Use **Replay instructions** or open **Instructions** on screen. **Settings** holds continuation mode, wake lock and keyboard shortcuts. Fullscreen depends on browser support.
+
+After the last set, **Finish workout** saves the session and optional feedback. The recap shows the recorded progress, planned time and elapsed time.
+
+## Local music
+
+Morning Steps, Easy Current and Night Walk are original synthesized instrumentals included with this project. Python generated each track directly as 16 kHz mono PCM using sine-wave melody, bass and sustained chords. The compositions use locally authored note and chord patterns. No samples, recordings, third-party compositions or downloaded music were used. The three generated files are supplied for use and redistribution with LockIn. Their filenames are `static/music/morning-steps.wav`, `static/music/easy-current.wav` and `static/music/night-walk.wav`.
+
+To add a track you have permission to distribute, place the file under `static/music/` and add its title and local path to `workoutTracks` in `static/workout-audio.js`. Keep its source and distribution terms with the project.
+
+## Saving and switching workouts
+
+Closing the workout sheet or choosing **Save and clear** moves the current session into **Saved unfinished workouts** in the tracker. Resume it there to return to its saved set. Creating another plan or redoing a completed workout prompts for confirmation when unfinished work exists. **End Workout** lets you keep working, save an unfinished session, or end it without saving. When every set is saved, use **Finish workout** on the completion screen to add one record to history.
+
+The tracker shows daily totals for the selected week or monthly activity for the current year to date.
+
+## Run locally
+
+From this directory in PowerShell:
 
 ```powershell
 py -m pip install -r requirements.txt
 py app.py
 ```
 
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in a browser. Stop the
-server with `Ctrl+C`.
+Open http://127.0.0.1:8000. The default database is the existing `fitness_tracker.db` beside the source files. To select a different **existing database** or start a separate installation, set its absolute path before launching. The parent directory must exist.
 
-Create an account with your first and last name (up to 50 characters each),
-username (3–32 letters, numbers, or underscores), and password (8–128
-characters), or log in. Choose a goal, difficulty, available time, and
-equipment to get a workout. Exercise cards show instructions and available
-local demonstrations. Mark completed exercises and save them to your account's
-history in the local `fitness_tracker.db` database.
+```powershell
+$env:LOCKIN_DATABASE = (Join-Path (Get-Location) 'fitness_tracker.db')
+py app.py
+```
 
-After logging in, use the top navigation to switch between Build workout,
-Exercise Library, Workout Tracker, and Profile. The Exercise Library and
-Profile pages are placeholders for future work.
+Local development stores a generated signing key in the selected database. For HTTPS hosting, set a stable secret through the host's environment manager. Share the application URL across devices. Each device signs in separately.
 
-Passwords are stored as one-way hashes, and each workout is associated with its
-account. Existing workout rows from before accounts were added remain in the
-database but are not shown in any account's history. Set `FLASK_SECRET_KEY` to a
-long random value to keep login sessions valid across server restarts; if unset,
-the app generates a temporary key on startup.
+## Verify locally
 
-This is a local MVP, not a production-ready public authentication service. Use
-HTTPS and configure a persistent secret key before deploying it for other users.
+```powershell
+py -m unittest discover -v
+py test_browser.py
+py benchmark.py
+```
+
+The unit and integration tests use temporary databases. The optional browser test uses installed Chrome with temporary profiles. Set `CHROME_BIN` to the executable's full path if needed. The benchmark prints JSON and uses the catalog directly. The repository requires no additional Python package for these checks beyond the application requirements.
+
+The [member guide](MEMBER1_GUIDE.md) describes the planner. Local media credits remain in [RepDB attribution](REPDB_ATTRIBUTION.md).
+
+
+## Interface assets
+
+Manrope is stored locally in static/vendor/manrope.ttf under the SIL Open Font License in static/vendor/manrope-OFL.txt. The interface uses GSAP and ScrollTrigger 3.13.0, Motion 12.23.12 and Lenis 1.3.8 from local vendor files. Motion and Lenis license texts are in that folder. GSAP's source header identifies its standard license at https://gsap.com/standard-license. The landing and all 14 goal cards use `static/workout-focus/*-original.svg`, original abstract illustrations authored locally for LockIn and provided for redistribution with the project. They use no external image or source asset. The replaced teammate photographs remain in shared Git history (commit b4754b0); history was not rewritten. REPDB_ATTRIBUTION.md covers RepDB assets, not those photographs.

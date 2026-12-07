@@ -4075,6 +4075,11 @@ for exercise in all_exercises:
     if exercise["harder_variation"] not in exercise_names:
         exercise["harder_variation"] = None
 
+# A wall is a selectable equipment item in the planner.
+required_support = {1: "wall", 128: "wall", 134: "wall", 151: "chair", 152: "chair"}
+for exercise in all_exercises:
+    if exercise["id"] in required_support:
+        exercise["equipment"] = [required_support[exercise["id"]]]
 exercises = curated_exercises
 
 # DATABASE CHECK

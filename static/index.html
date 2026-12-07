@@ -5,8 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#24201a">
   <title>LockIn — Your workout, your pace</title>
+  <script>
+    try {
+      document.documentElement.dataset.theme = localStorage.getItem("lockin-theme") ||
+        (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+    } catch { document.documentElement.dataset.theme = "dark"; }
+  </script>
+  <link rel="preload" href="/static/vendor/manrope.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="/static/app.css">
-  <script src="/static/app.js?v=20261123-workout-volume-v2" defer></script>
+  <script src="/static/vendor/gsap.min.js" defer></script>
+  <script src="/static/vendor/ScrollTrigger.min.js" defer></script>
+  <script src="/static/vendor/motion.js" defer></script>
+  <script src="/static/vendor/lenis.min.js" defer></script>
+  <script src="/static/workout-audio.js" defer></script>
+  <script src="/static/app.js" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -14,14 +26,38 @@
       <span class="brand-mark" aria-hidden="true">L</span>
       <span>LockIn<span class="brand-period">.</span></span>
     </a>
+    <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Change color theme">Theme</button>
     <nav id="app-nav" class="app-nav" aria-label="Main navigation" hidden>
-      <button class="nav-link is-active" type="button" data-page-target="build" aria-current="page">Build workout</button>
-      <button class="nav-link" type="button" data-page-target="library">Exercise Library</button>
-      <button class="nav-link" type="button" data-page-target="tracker">Workout Tracker</button>
+      <button class="nav-link is-active" type="button" data-page-target="build" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6m3-8v10m10-10v10m3-8v6M7 12h10"/></svg><span>Build workout</span></button>
+      <button class="nav-link" type="button" data-page-target="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6a3 3 0 0 1 3 3v11a3 3 0 0 0-3-3H4zM20 5h-4a3 3 0 0 0-3 3v11a3 3 0 0 1 3-3h4z"/></svg><span>Exercise Library</span></button>
+      <button class="nav-link" type="button" data-page-target="tracker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4m0 16h16M8 16v-4m4 4V7m4 9v-6"/></svg><span>Workout Tracker</span></button>
+      <button class="nav-link profile-link" type="button" data-page-target="profile" aria-label="Profile" title="Profile">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="8" r="3.5"></circle>
+          <path d="M5.5 20c.5-3.5 2.8-5.5 6.5-5.5s6 2 6.5 5.5"></path>
+        </svg><span>Profile</span>
+      </button>
     </nav>
   </header>
 
-  <main class="page-shell">
+  <div id="public-experience">
+    <main class="landing" id="landing">
+      <section class="landing-hero reveal">
+        <div class="landing-copy"><p class="landing-kicker">A workout that fits your day</p>
+          <h1>Your workout.<br>At your pace.</h1>
+          <p>Choose your goal, time and equipment. LockIn builds your session and guides you through it.</p>
+          <a class="landing-cta" href="#auth-section" data-auth-mode="register">Create a workout <span aria-hidden="true">↗</span></a>
+          <a class="landing-login" href="#auth-section" data-auth-mode="login">Log in</a>
+        </div>
+        <div class="landing-visual"><img src="/static/workout-focus/cardio-original.svg" alt="Abstract ribbons suggesting movement"><span>Movement, on your terms.</span></div>
+      </section>
+      <section class="story story-plan reveal"><div><p class="landing-kicker">Made for your day</p><h2>Start with what you have.</h2></div><div><p>Choose a goal, your available time, difficulty and equipment. Your plan brings the pieces together.</p><div class="story-details"><span>Goal</span><span>Time</span><span>Difficulty</span><span>Equipment</span></div></div></section>
+      <section class="story story-player reveal"><div class="story-preview"><img src="/static/exercises/001-wall-push-up.gif" alt="Wall push-up exercise demonstration" loading="lazy"><div><small>Example workout</small><strong>Wall Push-up</strong><span>Workout · 00:30</span></div></div><div><p class="landing-kicker">Follow along</p><h2>One movement at a time.</h2><p>See the exercise, follow the timer and take the rest you need. Choose automatic or manual transitions.</p></div></section>
+      <section class="story story-audio reveal"><div><p class="landing-kicker">Guidance, without the noise</p><h2>Listen. Move.<br>Stay present.</h2></div><div><p>Voice Coach shares instructions from your plan. Music stays in the background and softens while the coach speaks.</p><span>Voice Coach &nbsp; / &nbsp; Music &nbsp; / &nbsp; Sound effects</span></div></section>
+      <section class="story story-history reveal"><div><p class="landing-kicker">Your own rhythm</p><h2>A plan that makes room for you.</h2><p>Swap a movement before you start, save an unfinished session, and return to your workout history whenever you like.</p></div><div class="story-steps"><p><strong>01</strong> Choose your preferences</p><p><strong>02</strong> Review your plan</p><p><strong>03</strong> Follow your session</p></div></section>
+      <section class="story story-final reveal"><h2>Ready when you are.</h2><a class="landing-cta" href="#auth-section" data-auth-mode="register">Create a workout ↗</a></section>
+    </main>
+    <div class="auth-layout"><aside class="auth-art"><p class="landing-kicker">Your space to move</p><h2>Make time<br>for yourself.</h2><p>Build a plan around your day and follow it at your pace.</p></aside>
     <section id="auth-section" class="auth-panel panel" aria-labelledby="auth-title">
       <p id="signup-welcome" class="signup-welcome" hidden>Welcome to LockIn</p>
       <h1 id="auth-title">Log in</h1>
@@ -43,6 +79,7 @@
         <label class="field auth-password">
           <span class="field-label">Password</span>
           <input id="auth-password" name="password" type="password" maxlength="128" autocomplete="current-password" required>
+          <button id="password-visibility" class="password-visibility" type="button" aria-pressed="false">Show password</button>
           <span id="password-hint" class="field-hint" hidden>Use 8–128 characters.</span>
         </label>
         <p id="auth-message" class="status-message" role="status" aria-live="polite"></p>
@@ -52,19 +89,17 @@
         <span id="auth-switch-copy">Don't have an account yet?</span>
         <a id="auth-switch-link" href="#signup">Sign up now <span aria-hidden="true">→</span></a>
       </p>
-    </section>
+    </section></div></div>
 
-    <div id="app-content" hidden>
+  <main class="page-shell"><div id="app-content" hidden>
     <section id="page-build" class="app-page">
     <section class="intro">
-      <p class="eyebrow">YOUR BEST SELF STARTS WHEN YOU <b><i>LOCK IN</i></b></p>
       <h1>Ready when you are, <span id="welcome-name">yourself.</span></h1>
     </section>
 
-    <section class="planner panel" aria-labelledby="planner-title">
+    <div class="dashboard-layout"><section class="planner panel" aria-labelledby="planner-title">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">LET'S MAKE A PLAN</p>
           <h2 id="planner-title">Build your workout</h2>
         </div>
       </div>
@@ -122,6 +157,21 @@
           </select>
         </label>
 
+        <label class="field">
+          <span class="field-label">Workout style</span>
+          <select id="structure-mode" aria-describedby="style-tip">
+            <option value="stagger">Alternate Exercises</option>
+            <option value="block">Same Exercise</option>
+          </select>
+        </label>
+
+        <p id="style-tip" class="field-hint">Switch between different exercises.</p>
+
+        <label class="field">Continue Mode
+          <select id="continue-mode" aria-describedby="mode-tip"><option value="manual">Manual</option><option value="auto" selected>Auto</option></select>
+        </label>
+        <p id="mode-tip" class="field-hint">Timed sets advance on their own. Confirm reps with Done.</p>
+        <button type="button" class="audio-link" data-audio>Audio settings</button>
         <fieldset class="equipment-field">
           <legend class="field-label">Equipment you have</legend>
           <div id="equipment-options" class="equipment-options">
@@ -130,14 +180,13 @@
         </fieldset>
 
         <div class="form-footer">
-          <p class="privacy-note"><span aria-hidden="true">✦</span> Your plan is made just for this session.</p>
           <button class="button button-primary" type="submit" id="recommend-button" disabled>
             <span>Create</span><span aria-hidden="true">→</span>
           </button>
         </div>
       </form>
       <p id="planner-message" class="status-message" role="status" aria-live="polite"></p>
-    </section>
+    </section><aside class="dashboard-aside"><p class="landing-kicker">Your activity</p><h2>Your workouts, together.</h2><p>Find saved sessions and workout history in your tracker.</p><button type="button" id="open-tracker" class="dashboard-link">Open tracker ↗</button></aside></div>
 
     <section id="workout-section" class="workout-section panel" hidden aria-labelledby="workout-title">
       <div class="section-heading workout-heading">
@@ -148,7 +197,6 @@
             <span class="workout-tag"><strong id="workout-level"></strong></span>
             <span class="workout-tag"><strong id="workout-duration"></strong></span>
           </div>
-          <p id="workout-time-estimate" class="field-hint" aria-live="polite"></p>
         </div>
       </div>
 
@@ -160,6 +208,8 @@
           No exercises match all of those selections.
         </p>
       </div>
+      <section class="journey-panel"><details><summary>Your Plan</summary><ol id="journey"></ol></details>
+        <details><summary>About Your Plan</summary><p id="why"></p></details></section>
       <div id="workout-actions" class="workout-actions" hidden>
         <button id="start-button" class="button button-primary" type="button" hidden>
           <span>Start workout</span><span aria-hidden="true">→</span>
@@ -240,7 +290,7 @@
           <article class="stat-card">
             <span class="stat-label">Total time</span>
             <strong id="stat-minutes">0</strong>
-            <span class="stat-description">Minutes of exercise</span>
+            <span class="stat-description">Estimated minutes completed</span>
           </article>
 
           <article class="stat-card">
@@ -281,6 +331,22 @@
     </section>
     </section>
 
+    <section id="page-profile" class="app-page profile-page" hidden aria-labelledby="profile-title">
+      <h1 id="profile-title">Your Profile</h1>
+      <div class="profile-layout">
+        <article class="profile-passport"><p class="landing-kicker">LockIn Passport</p><div id="profile-initials" class="profile-avatar" aria-hidden="true"></div><h2 id="profile-details"></h2><p id="profile-member"></p><p>Your personal workout space</p></article>
+        <div class="profile-sections">
+          <form id="profile-form" class="profile-panel"><h2>My Studio</h2><p>Defaults for future plans. You can change a plan without changing these settings.</p>
+            <div class="profile-fields"><label>Goal <select id="profile-goal"></select></label><label>Difficulty <select id="profile-level"><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label><label>Available time <select id="profile-duration"></select></label><label>Workout style <select id="profile-style"><option value="stagger">Alternate Exercises</option><option value="block">Same Exercise</option></select></label><label>Continue mode <select id="profile-continue"><option value="auto">Auto</option><option value="manual">Manual</option></select></label></div>
+            <fieldset><legend>My equipment</legend><div id="profile-equipment" class="equipment-options"></div></fieldset><button class="button-primary" type="submit">Save workout defaults</button>
+          </form>
+          <section class="profile-panel"><h2>My Soundtrack</h2><p>These settings are shared with Audio Settings.</p><label>Voice Coach <select id="profile-voice"><option value="guided">Guided</option><option value="minimal">Minimal</option><option value="off">Off</option></select></label><label><input type="checkbox" id="profile-music"> Background music</label><label>Track <select id="profile-track"></select></label><label>Volume <input type="range" id="profile-volume" min="0" max="100"></label><label><input type="checkbox" id="profile-shuffle"> Shuffle</label><button type="button" data-audio>More audio settings</button></section>
+          <section class="profile-panel"><h2>Appearance</h2><label>Theme <select id="profile-theme"><option value="light">Light</option><option value="dark">Dark</option></select></label><p>Motion follows your device preference.</p></section>
+          <section class="profile-panel"><h2>Personal Hub</h2><p>Preferences are saved to this account. Your workout history remains separate.</p><button type="button" id="profile-logout">Log out</button></section>
+          <p id="profile-status" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
     </div>
   </main>
 
@@ -290,6 +356,28 @@
     <button id="logout-button" class="logout-button" type="button" hidden>Log out</button>
   </footer>
 
+  <dialog id="audio-panel" aria-labelledby="audio-heading">
+    <header><h2 id="audio-heading">Audio</h2><button id="close-audio" autofocus>Close</button></header>
+    <label>Voice Coach <select id="coach"><option value="guided">Guided</option><option value="minimal">Minimal</option><option value="off">Off</option></select></label>
+    <button id="preview-voice">Preview voice</button>
+    <label>Music <input type="checkbox" id="music-on"></label>
+    <output id="track-name"></output>
+    <div class="transport"><button id="previous-track" aria-label="Previous track" title="Previous track"><svg class="icon-outline" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 6 9 12l10 6z"/></svg></button><button id="music-play">Pause music</button><button id="next-track" aria-label="Next track" title="Next track"><svg class="icon-outline" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 6l10 6-10 6z"/></svg></button></div>
+    <label>Volume <input id="music-volume" type="range" min="0" max="100"></label>
+    <div class="audio-options"><label><input type="checkbox" id="shuffle"> Shuffle</label><label><input type="checkbox" id="loop-track"> Repeat track</label></div>
+    <label>Sound Effects <input id="chime" type="checkbox"></label>
+    <p id="audio-status" role="status"></p>
+  </dialog>
+  <dialog id="player-panel" aria-labelledby="player-heading">
+    <header><h2 id="player-heading">Player settings</h2><button id="close-player" autofocus>Done</button></header>
+      <label class="session-mode-field">Continue Mode <select id="session-mode" aria-describedby="session-mode-tip"><option value="manual">Manual</option><option value="auto">Auto</option></select></label>
+      <small id="session-mode-tip"></small>
+      <label>Keep screen awake <input id="wake" type="checkbox"></label>
+      <p>Space pauses or resumes. Enter uses the main action. M toggles music. R repeats instructions. Esc closes settings or fullscreen.</p>
+  </dialog>
+  <dialog id="end-dialog" class="new-workout-confirm-dialog" aria-labelledby="end-title"><h2 id="end-title">End your workout?</h2>
+    <p>Save this unfinished session to resume later, or remove it. Your completed workout history stays saved.</p>
+    <button id="keep" autofocus>Continue Workout</button><button id="save-exit">Save &amp; Exit</button><button id="end-now" class="end-action">Exit Without Saving</button></dialog>
   <dialog
     id="new-workout-confirm-dialog"
     class="new-workout-confirm-dialog"
@@ -321,9 +409,9 @@
       aria-hidden="true"
       tabindex="-1"
     >
-      <button id="close-workout-sheet" class="workout-sheet-close" type="button" aria-label="Close workout window">
-        <span aria-hidden="true">×</span>
-      </button>
+      <header class="focus-header"><strong>LockIn<span>.</span></strong><div>
+        <button type="button" data-audio>Audio</button><button id="player-theme" type="button">Theme</button><button id="player-settings" type="button">Settings</button><button id="fullscreen" type="button">Fullscreen</button>
+        <button id="close-workout-sheet" type="button">Save &amp; Exit</button></div></header>
       <div
         id="workout-progress"
         class="workout-progress"
@@ -336,28 +424,39 @@
       <div class="active-workout-view">
         <div class="active-step-layout">
           <div id="active-step-animation" class="active-step-animation"></div>
-          <div id="active-step-content" class="active-step-content" aria-live="polite" aria-atomic="true">
+          <div id="active-step-content" class="active-step-content">
             <p id="active-step-position" class="eyebrow"></p>
             <p id="active-set-counter" class="active-set-counter"></p>
             <h2 id="active-exercise-title" class="active-exercise-title"></h2>
             <p id="active-exercise-keywords" class="exercise-keywords"></p>
             <ul id="active-step-prescription" class="active-step-prescription"></ul>
+            <p id="finishing-instruction" class="finishing-instruction" hidden></p>
+            <ol id="instruction-timeline" class="instruction-timeline" aria-label="Exercise instructions"></ol>
+            <div id="clock-card">
+              <div class="clock-face" aria-hidden="true"></div><div><strong id="clock-phase"></strong><span id="clock-time" role="timer" aria-live="off"></span><small id="clock-caption">Time left · <span id="clock-percent"></span> complete</small></div>
+              <p id="clock-next"></p><div class="clock-controls"><button type="button" id="clock-toggle">Start</button><button type="button" id="clock-extra">Take more rest</button><button type="button" id="clock-skip" hidden>Skip optional rest</button></div>
+            </div>
             <button id="complete-step-button" class="button button-primary" type="button">
               Complete set
             </button>
+            <button id="replay" type="button">Replay instructions</button>
+            <button id="discard-workout" class="button end-action" type="button">End Workout</button>
           </div>
         </div>
         <div id="workout-completion-overlay" class="workout-completion-overlay" hidden>
           <div class="workout-completion-content">
             <h2 class="workout-completion-title">Workout complete!</h2>
             <p id="workout-completion-message" class="workout-completion-message" role="status" aria-live="polite"></p>
+            <label id="feel-label">How did your workout feel?
+              <select id="feel"><option value="">Optional</option><option>Easy</option><option>Comfortable</option><option>Challenging</option></select></label>
+            <button id="recap-history" hidden>View Workout History</button><button id="recap-home" hidden>Back to Home</button>
             <button id="finish-workout-button" class="button button-primary" type="button" hidden>
               Finish workout
             </button>
           </div>
         </div>
         <p id="active-step-message" class="status-message" role="status" aria-live="polite"></p>
-        <div id="workout-step-carousel" class="workout-step-carousel" role="group" aria-label="Workout sets"></div>
+        <details class="player-details"><summary>Set list</summary><div id="workout-step-carousel" class="workout-step-carousel" role="group" aria-label="Workout sets"></div></details>
       </div>
     </section>
   </div>
@@ -383,7 +482,7 @@
       type="button"
       aria-label="Close exercise details"
       autofocus
-    >×</button>
+    ><svg class="icon-outline" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <div id="exercise-preview-dialog-content"></div>
   </dialog>
 </body>

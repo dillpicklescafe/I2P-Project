@@ -1,8 +1,11 @@
 """Flask application for the LockIn workout planner."""
 
 import os
+import json
 import secrets
 import sqlite3
+from contextlib import closing
+from datetime import datetime, timezone
 from functools import wraps
 from pathlib import Path
 
@@ -17,18 +20,22 @@ from flask import (
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from exercise_media import get_exercise_media
-from exercises import exercises
+from exercises import all_exercises, exercises
 from recommendation import (
     VALID_LEVELS,
     get_available_equipment,
     get_available_goals,
-    filter_exercises,
+    build_sequence, compatible, suitable_phase, timing,
+    calculate_workout_duration,
+    diagnose_empty_workout,
     recommend_workout,
 )
 from workout_log import add_exercise, complete_workout, start_workout
 from workout_storage import (
     DATABASE_NAME,
+    WorkoutConflict, local_signing_key, recent_counts,
     create_user,
+    discard_active_workout,
     get_user_by_id,
     get_user_by_username,
     get_active_workout,
@@ -66,7 +73,7 @@ def get_exercise_keywords(exercise):
     return keywords
 
 
-def build_recommendation(data, random_seed=None):
+def build_recommendation(data, random_seed=None, history=None):
     """Validate form selections and return recommended exercises for the UI."""
     goal = data.get("goal")
     level = data.get("level")
@@ -96,8 +103,27 @@ def build_recommendation(data, random_seed=None):
         level,
         equipment,
         duration,
-        random_seed=random_seed,
+        random_seed=random_seed, history=history,
     )
+    swaps = data.get("swaps", [])
+    if not isinstance(swaps, list) or len(swaps) > 30:
+        raise ValueError("Generate a new preview to continue swapping.")
+    for exercise_id in swaps:
+        index = next((i for i, e in enumerate(recommendations) if e["id"] == exercise_id), None)
+        if type(exercise_id) is not int or index is None:
+            raise ValueError("This preview has changed.")
+        old = recommendations[index]
+        others = recommendations[:index] + recommendations[index + 1:]
+        budget = duration * 60 - sum(timing(e)[2] * e["sets"] for e in others)
+        choices = [e for e in exercises if e["id"] != exercise_id and e["level"] == old["level"]
+                   and suitable_phase(e, old["phase"]) and set(e["equipment"]) <= set(equipment)
+                   and (old["phase"] != "main" or goal in e["goals"])
+                   and compatible(e, others) and timing(e)[2] * e["sets"] <= budget]
+        if not choices:
+            raise ValueError("No suitable replacement fits this phase, equipment and time budget.")
+        choice = min(choices, key=lambda e: ((history or {}).get(e["id"], 0),
+                     sum(o["movement_type"] == e["movement_type"] for o in others), e["id"]))
+        recommendations[index] = dict(choice, phase=old["phase"])
     result = []
 
     for exercise in recommendations:
@@ -109,6 +135,7 @@ def build_recommendation(data, random_seed=None):
             media_type = media["media_type"]
 
         result.append({
+            "phase": exercise["phase"],
             "id": exercise["id"],
             "name": exercise["name"],
             "goals": exercise["goals"],
@@ -208,46 +235,71 @@ def save_completed_workout(
 
 
 def recommendation_empty_message(data):
-    matching_exercises = filter_exercises(
-        data["goal"],
-        data["level"],
-        data["equipment"],
-    )
-    if matching_exercises:
-        return (
-            "Matching exercises exist, but they don't fit the "
-            "selected time. Choose more time and try again."
-        )
-    return (
-        "No exercises in the current library match all of "
-        "these selections. Try another goal or difficulty; "
-        "we won't substitute a different level or equipment."
+    return diagnose_empty_workout(data["goal"], data["level"], data["equipment"], data["duration"]) or (
+        "A complete compatible plan could not fit. Try more time or another equipment selection."
     )
 
 
-def build_active_workout(data, db_path=DATABASE_NAME, user_id=None):
+def plan_limitation(workout, level):
+    main = [e for e in workout if e["phase"] == "main"]
+    if main and all(e["level"] != level for e in main):
+        return "The available time and equipment fit easier main movements."
+    if len(main) == 1:
+        return "One main movement fits this selection."
+    if main and len({e["body_area"][0] for e in main}) == 1:
+        return "The selected movements share a primary body area."
+    return ""
+
+
+def prepare_workout(workout):
+    # Legacy clients played old active workouts in blocks even if labeled stagger.
+    if "sequence" not in workout:
+        workout["structure_mode"] = "block"
+        workout["sequence"] = build_sequence(workout["exercises"], "block")
+    if workout.get("timing_version") != 2:
+        # Existing sessions retain IDs, prescriptions, ordering and completion keys.
+        workout["sequence"] = build_sequence(workout["exercises"], workout["structure_mode"])
+        workout["timing_version"] = 2
+    completed = set(workout["completed_set_keys"])
+    pending = [step for step in workout["sequence"] if step["key"] not in completed]
+    workout["remaining_sets"] = len(pending)
+    workout["status"] = "active" if pending else "ready_to_finish"
+    workout.setdefault("current_key", (pending or workout["sequence"])[0]["key"])
+    workout.setdefault("revision", 0)
+    workout["estimated_seconds"] = sum(step["seconds"] for step in workout["sequence"]) + sum(
+        event.get("added_seconds", 0) - event.get("skipped_seconds", 0)
+        for event in workout.get("rest_events", {}).values())
+    return workout
+
+
+def build_active_workout(data, db_path=DATABASE_NAME, user_id=None, history=None):
     """Create and persist a server-owned active workout."""
     if not isinstance(user_id, int) or isinstance(user_id, bool) or user_id <= 0:
         raise ValueError("User ID must be a positive integer.")
 
     recommendation_seed = data.get("recommendation_seed")
     if recommendation_seed is None:
-        recommendation_seed = secrets.randbits(64)
+        recommendation_seed = secrets.randbits(53)
     if (
         not isinstance(recommendation_seed, int)
         or isinstance(recommendation_seed, bool)
         or not 0 <= recommendation_seed < 2**64
     ):
         raise ValueError("Workout recommendation seed is invalid.")
-    exercises_for_workout = build_recommendation(data, recommendation_seed)
+    if history is None:
+        history = recent_counts(user_id, db_path)
+    exercises_for_workout = build_recommendation(data, recommendation_seed, history)
     if not exercises_for_workout:
         return None
 
-    structure_mode = data.get("structure_mode", "block")
+    if data.get("continue_mode", "manual") not in ("manual", "auto"):
+        raise ValueError("Choose a transition preference.")
+    structure_mode = data.get("structure_mode", "stagger")
     if structure_mode not in ("block", "stagger"):
         raise ValueError("Choose block or stagger workout structure.")
 
     active_workout = {
+        "continue_mode": data.get("continue_mode", "manual"),
         "version": 1,
         "session_id": secrets.token_urlsafe(24),
         "goal": data["goal"],
@@ -260,6 +312,8 @@ def build_active_workout(data, db_path=DATABASE_NAME, user_id=None):
         "saved": False,
         "notes": "",
     }
+    active_workout["sequence"] = build_sequence(active_workout["exercises"], active_workout["structure_mode"])
+    prepare_workout(active_workout)
     save_active_workout(user_id, active_workout, db_path)
     return active_workout
 
@@ -274,7 +328,7 @@ def build_redo_workout(session_id, db_path=DATABASE_NAME, user_id=None):
     existing_active = get_active_workout(user_id, db_path)
     if existing_active is not None:
         raise ValueError(
-            "You already have an unfinished workout. Finish it before redoing another workout."
+            "You already have an unfinished workout. Finish or discard it before redoing another workout."
         )
 
     # Retrieve the original completed workout.
@@ -287,9 +341,23 @@ def build_redo_workout(session_id, db_path=DATABASE_NAME, user_id=None):
     if original is None or not original["completed"]:
         raise ValueError("Completed workout not found.")
 
+    if original.get("plan"):
+        previous = original["plan"]
+        workout = {**previous, "completed_set_keys": [], "notes": "", "session_id": secrets.token_urlsafe(24)}
+        for key in ("started_at", "updated_at", "revision"):
+            workout.pop(key, None)
+        workout.pop("feedback", None)
+        workout.pop("timed_set_keys", None)
+        workout.pop("rest_events", None)
+        workout.pop("clock", None)
+        workout.pop("current_key", None)
+        prepare_workout(workout)
+        save_active_workout(user_id, workout, db_path)
+        return workout
+
     exercise_by_id = {
         exercise["id"]: exercise
-        for exercise in exercises
+        for exercise in all_exercises
     }
 
     rebuilt_exercises = []
@@ -315,7 +383,7 @@ def build_redo_workout(session_id, db_path=DATABASE_NAME, user_id=None):
             "name": exercise["name"],
             "keywords": get_exercise_keywords(exercise),
             "level": exercise["level"],
-            "sets": exercise["sets"],
+            "sets": record["sets_completed"],
             "reps": exercise.get("reps"),
             "hold_seconds": exercise.get("hold_seconds"),
             "work_seconds": exercise.get("work_seconds"),
@@ -354,6 +422,8 @@ def build_redo_workout(session_id, db_path=DATABASE_NAME, user_id=None):
         "notes": "",
     }
 
+    active_workout["sequence"] = build_sequence(active_workout["exercises"], active_workout["structure_mode"])
+    prepare_workout(active_workout)
     save_active_workout(user_id, active_workout, db_path)
 
     return active_workout
@@ -361,7 +431,11 @@ def build_redo_workout(session_id, db_path=DATABASE_NAME, user_id=None):
 def update_active_workout_progress(active_workout, data):
     """Validate and apply progress updates to a user's active workout."""
     if data.get("session_id") != active_workout["session_id"]:
-        raise ValueError("This active workout has changed. Reload the page and try again.")
+        raise WorkoutConflict("This active workout has changed. Reload the page and try again.")
+
+    prepare_workout(active_workout)
+    if type(data.get("revision")) is not int or data["revision"] != active_workout["revision"]:
+        raise WorkoutConflict("Workout progress changed. Reload to get the latest progress.")
 
     structure_mode = data.get("structure_mode")
     if structure_mode not in ("block", "stagger"):
@@ -386,10 +460,76 @@ def update_active_workout_progress(active_workout, data):
         raise ValueError("The completed sets don't match this workout.")
 
     updated_workout = dict(active_workout)
+    if structure_mode != active_workout["structure_mode"]:
+        updated_workout["sequence"] = build_sequence(active_workout["exercises"], structure_mode)
     updated_workout["structure_mode"] = structure_mode
     updated_workout["completed_set_keys"] = completed_set_keys
+    eligible = {f"{exercise['id']}:{number}" for exercise in active_workout["exercises"]
+                if exercise.get("reps") is None for number in range(1, exercise["sets"] + 1)}
+    timed = data.get("timed_set_keys", [key for key in active_workout.get("timed_set_keys", [])
+                                      if key in completed_set_keys])
+    if (not isinstance(timed, list) or any(not isinstance(key, str) for key in timed)
+            or len(set(timed)) != len(timed) or not set(timed) <= eligible.intersection(completed_set_keys)):
+        raise ValueError("Timed intervals must belong to finished time-based sets.")
+    updated_workout["timed_set_keys"] = timed
+    if "continue_mode" in data:
+        if data["continue_mode"] not in ("auto", "manual"):
+            raise ValueError("Invalid transition preference.")
+        updated_workout["continue_mode"] = data["continue_mode"]
+    if "clock" in data:
+        clock = data["clock"]
+        if clock is not None and (not isinstance(clock, dict) or clock.get("phase") not in ("Workout", "Rest", "Get Ready")
+                or any(type(clock.get(k)) is not int or not 0 <= clock[k] <= 86400 for k in ("remaining", "total", "ready"))
+                or clock["remaining"] > clock["total"] or clock["ready"] not in (0, 5)
+                or ("after" in clock and (clock["phase"] not in ("Rest", "Get Ready") or clock["after"] not in valid_set_keys))):
+            raise ValueError("Invalid timer checkpoint.")
+        updated_workout["clock"] = clock
+    action = data.get("rest_action")
+    if action is not None:
+        if action not in ("skip", "extend"):
+            raise ValueError("Invalid rest action.")
+        old_clock, clock = active_workout.get("clock"), data.get("clock")
+        sequence = active_workout["sequence"]
+        index = next((i for i, step in enumerate(sequence) if step["key"] == active_workout.get("current_key")), -1)
+        if (index < 0 or not old_clock or not clock or (index == 0 and not old_clock.get("after")) or old_clock.get("phase") != "Rest"
+                or clock.get("phase") != "Rest" or clock["total"] != old_clock["total"]
+                or clock["ready"] != old_clock["ready"] or clock["remaining"] > old_clock["remaining"]
+                or clock.get("after") != old_clock.get("after")
+                or data.get("current_key") != active_workout.get("current_key")
+                or structure_mode != active_workout["structure_mode"]
+                or set(completed_set_keys) != set(active_workout["completed_set_keys"])):
+            raise ValueError("Rest has changed; reload the workout and try again.")
+        prior = next((step for step in sequence if step["key"] == old_clock.get("after")), sequence[index - 1])
+        if prior["key"] not in completed_set_keys or not prior.get("recovery_seconds"):
+            raise ValueError("There is no scheduled rest to adjust.")
+        if action == "skip" and prior.get("recovery_kind") != "optional":
+            raise ValueError("This recovery period cannot be skipped.")
+        events = {key: dict(value) for key, value in active_workout.get("rest_events", {}).items()}
+        event = events.setdefault(prior["key"], {"added_seconds": 0, "skipped_seconds": 0})
+        if action == "extend":
+            if clock["total"] > 86385:
+                raise ValueError("Rest cannot be extended further.")
+            event["added_seconds"] += 15
+            updated_workout["clock"] = {**clock, "remaining": clock["remaining"] + 15, "total": clock["total"] + 15}
+        else:
+            event["skipped_seconds"] += clock["remaining"]
+            event["status"] = "skipped"
+            event["actual_seconds"] = clock["total"] - clock["remaining"]
+            if clock["ready"]:
+                updated_workout["clock"] = {"phase": "Get Ready", "remaining": clock["ready"], "total": clock["ready"], "ready": 0, "after":prior["key"]}
+            else:
+                seconds = sequence[index]["work_seconds"]
+                updated_workout["clock"] = {"phase": "Workout", "remaining": seconds, "total": seconds, "ready": 0}
+        updated_workout["rest_events"] = events
     updated_workout["notes"] = notes
-    return updated_workout
+    current = data.get("current_key")
+    if current is None:
+        updated_workout.pop("current_key", None)
+    elif not isinstance(current, str) or current not in valid_set_keys:
+        raise ValueError("Current set does not belong to this plan.")
+    else:
+        updated_workout["current_key"] = current
+    return prepare_workout(updated_workout)
 
 
 def create_app(test_config=None):
@@ -400,15 +540,24 @@ def create_app(test_config=None):
         static_url_path="/static",
     )
     app.config.from_mapping(
-        SECRET_KEY=os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32),
-        DATABASE=str(PROJECT_DIR / DATABASE_NAME),
+        SECRET_KEY=os.environ.get("FLASK_SECRET_KEY"),
+        SESSION_COOKIE_SECURE=bool(os.environ.get("RENDER")) or os.environ.get("LOCKIN_HTTPS") == "1",
+        DATABASE=os.environ.get("LOCKIN_DATABASE") or DATABASE_NAME,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         MAX_CONTENT_LENGTH=1024 * 1024,
     )
     if test_config:
         app.config.update(test_config)
+    if not app.config["SECRET_KEY"] and (os.environ.get("RENDER") or app.config["SESSION_COOKIE_SECURE"]):
+        raise RuntimeError("Configure FLASK_SECRET_KEY for HTTPS hosting.")
     initialize_database(app.config["DATABASE"])
+    if not app.config["SECRET_KEY"]:
+        app.config["SECRET_KEY"] = local_signing_key(app.config["DATABASE"])
+
+    @app.errorhandler(WorkoutConflict)
+    def conflict(error):
+        return jsonify(error=str(error)), 409
 
     def authenticated_api(handler):
         @wraps(handler)
@@ -428,6 +577,44 @@ def create_app(test_config=None):
     def database_error():
         current_app.logger.exception("Workout database request failed")
         return jsonify(error="A database error occurred. Please try again."), 500
+
+    @app.route("/api/profile/preferences", methods=["GET", "PUT"])
+    @authenticated_api
+    def profile_preferences():
+        key = "profile_preferences:" + str(session["user_id"])
+        try:
+            with closing(sqlite3.connect(app.config["DATABASE"])) as db, db:
+                if request.method == "GET":
+                    row = db.execute("SELECT value FROM app_settings WHERE name=?", (key,)).fetchone()
+                    created = db.execute("SELECT created_at FROM users WHERE id=?", (session["user_id"],)).fetchone()
+                    return jsonify(preferences=json.loads(row[0]) if row else {}, member_since=created[0] if created else None)
+                data = json_body()
+                allowed = {"goal", "level", "duration", "structure_mode", "continue_mode", "equipment", "theme", "audio"}
+                if set(data) - allowed:
+                    raise ValueError("Unknown preference.")
+                if (data.get("goal") not in ["", *get_available_goals()] or data.get("level") not in VALID_LEVELS
+                    or type(data.get("duration")) is not int or data["duration"] not in range(15,181,15)
+                    or data.get("structure_mode") not in ("stagger", "block")
+                    or data.get("continue_mode") not in ("auto", "manual") or data.get("theme") not in ("light", "dark")):
+                    raise ValueError("Choose valid workout and appearance preferences.")
+                equipment = data.get("equipment")
+                if (not isinstance(equipment, list) or any(not isinstance(x, str) or x not in get_available_equipment() for x in equipment)
+                    or len(equipment) != len(set(equipment))):
+                    raise ValueError("Choose valid equipment.")
+                audio = data.get("audio")
+                if (not isinstance(audio, dict) or set(audio) != {"voice", "effects", "music", "volume", "shuffle", "loop", "track"}
+                    or audio["voice"] not in ("guided", "minimal", "off")
+                    or any(type(audio[k]) is not bool for k in ("effects", "music", "shuffle", "loop"))
+                    or type(audio["volume"]) not in (float, int) or not 0 <= audio["volume"] <= 1
+                    or type(audio["track"]) is not int or audio["track"] not in range(3)):
+                    raise ValueError("Choose valid audio preferences.")
+                db.execute("INSERT INTO app_settings(name,value) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value",
+                           (key, json.dumps(data, separators=(",", ":"))))
+                return jsonify(preferences=data)
+        except (ValueError, TypeError, KeyError) as error:
+            return jsonify(error=str(error)), 400
+        except sqlite3.Error:
+            return database_error()
 
     @app.get("/")
     def home():
@@ -492,6 +679,7 @@ def create_app(test_config=None):
             return database_error()
 
         session.clear()
+        session.permanent = True
         session["user_id"] = user_id
         return jsonify(user={
             "id": user_id,
@@ -527,6 +715,7 @@ def create_app(test_config=None):
             return jsonify(error="Username or password is incorrect."), 401
 
         session.clear()
+        session.permanent = True
         session["user_id"] = user["id"]
         return jsonify(user={
             "id": user["id"],
@@ -598,11 +787,22 @@ def create_app(test_config=None):
     def recommendations():
         try:
             data = json_body()
-            recommendation_seed = secrets.randbits(64)
-            workout = build_recommendation(data, recommendation_seed)
+            recommendation_seed = secrets.randbits(53)
+            counts = recent_counts(session["user_id"], app.config["DATABASE"])
+            if data.get("swaps"):
+                preview = session.get("preview", [])
+                if not preview or preview[0] != data.get("recommendation_seed"):
+                    raise ValueError("Generate a new preview before swapping.")
+                recommendation_seed, pairs = preview
+                counts = dict(pairs)
+            workout = build_recommendation(data, recommendation_seed, counts)
+            session["preview"] = [recommendation_seed, list(counts.items())]
             empty_message = recommendation_empty_message(data) if not workout else None
             return jsonify(
                 exercises=workout,
+                estimates={mode: sum(step["seconds"] for step in build_sequence(workout, mode)) for mode in ("block", "stagger")},
+                estimated_seconds=sum(step["seconds"] for step in build_sequence(workout, data.get("structure_mode", "stagger"))),
+                limitation=plan_limitation(workout, data["level"]),
                 empty_message=empty_message,
                 recommendation_seed=recommendation_seed,
             )
@@ -618,6 +818,7 @@ def create_app(test_config=None):
                 app.config["DATABASE"],
             )
             if workout is not None:
+                prepare_workout(workout)
                 exercises_by_id = {exercise["id"]: exercise for exercise in exercises}
                 for planned_exercise in workout["exercises"]:
                     source = exercises_by_id.get(planned_exercise["id"])
@@ -657,21 +858,10 @@ def create_app(test_config=None):
             if workout is None:
                 return jsonify(error="There is no active workout to save."), 404
             updated_workout = update_active_workout_progress(workout, data)
-            save_active_workout(
-                session["user_id"],
-                updated_workout,
-                app.config["DATABASE"],
-            )
-            paused_workout = pause_active_workout(
-                session["user_id"],
-                updated_workout["session_id"],
-                app.config["DATABASE"],
-            )
-            if paused_workout is None:
-                return jsonify(
-                    error="The active workout changed. Reload the page and try again."
-                ), 409
+            paused_workout = pause_active_workout(session["user_id"], updated_workout, data["revision"], app.config["DATABASE"])
             return jsonify(paused_workout=paused_workout), 201
+        except WorkoutConflict:
+            raise
         except (ValueError, TypeError) as error:
             return jsonify(error=str(error)), 400
         except sqlite3.Error:
@@ -688,7 +878,7 @@ def create_app(test_config=None):
             )
             if workout is None:
                 return jsonify(error="Saved unfinished workout was not found."), 404
-            return jsonify(active_workout=workout)
+            return jsonify(active_workout=prepare_workout(workout))
         except ValueError as error:
             return jsonify(error=str(error)), 409
         except sqlite3.Error:
@@ -699,6 +889,11 @@ def create_app(test_config=None):
     def start_user_workout():
         try:
             data = json_body()
+            preview = session.get("preview", [])
+            if data.get("recommendation_seed") is not None and (
+                not preview or data["recommendation_seed"] != preview[0]
+            ):
+                raise WorkoutConflict("This preview expired. Generate a new plan.")
             if get_active_workout(
                 session["user_id"],
                 app.config["DATABASE"],
@@ -710,6 +905,7 @@ def create_app(test_config=None):
                 data,
                 app.config["DATABASE"],
                 user_id=session["user_id"],
+                history=dict(preview[1]) if preview and data.get("recommendation_seed") == preview[0] else None,
             )
             if workout is None:
                 return jsonify(
@@ -717,7 +913,25 @@ def create_app(test_config=None):
                     empty_message=recommendation_empty_message(data),
                 )
             return jsonify(active_workout=workout), 201
+        except WorkoutConflict:
+            raise
         except (ValueError, TypeError) as error:
+            return jsonify(error=str(error)), 400
+        except sqlite3.Error:
+            return database_error()
+
+    @app.delete("/api/active-workout")
+    @authenticated_api
+    def discard_user_workout():
+        try:
+            data = json_body()
+            if not isinstance(data.get("session_id"), str) or type(data.get("revision")) is not int:
+                raise ValueError("Provide the saved workout ID and revision.")
+            discard_active_workout(session["user_id"], data["session_id"], data["revision"], app.config["DATABASE"])
+            return jsonify(ok=True)
+        except WorkoutConflict:
+            raise
+        except ValueError as error:
             return jsonify(error=str(error)), 400
         except sqlite3.Error:
             return database_error()
@@ -737,9 +951,11 @@ def create_app(test_config=None):
             save_active_workout(
                 session["user_id"],
                 updated_workout,
-                app.config["DATABASE"],
+                app.config["DATABASE"], expected_revision=data["revision"],
             )
             return jsonify(active_workout=updated_workout)
+        except WorkoutConflict:
+            raise
         except (ValueError, TypeError) as error:
             return jsonify(error=str(error)), 400
         except sqlite3.Error:
@@ -785,7 +1001,7 @@ def create_app(test_config=None):
 
             if active_workout is not None:
                 return jsonify(
-                    error="Finish your current workout before redoing another one."
+                    error="Finish or discard your current workout before redoing another one."
                 ), 409
 
             workout = build_redo_workout(
@@ -796,6 +1012,8 @@ def create_app(test_config=None):
 
             return jsonify(active_workout=workout), 201
 
+        except WorkoutConflict:
+            raise
         except ValueError as error:
             return jsonify(error=str(error)), 404
 
@@ -829,44 +1047,35 @@ def create_app(test_config=None):
                 session["user_id"],
                 app.config["DATABASE"],
             )
-            session_id = None
+            session_id = data.get("session_id")
+            if not isinstance(session_id, str):
+                raise ValueError("Start a workout before recording completion.")
+            if active_workout is None or active_workout["session_id"] != session_id:
+                if get_workout_by_id(session_id, app.config["DATABASE"], session["user_id"]):
+                    return jsonify(session_id=session_id)
+                raise WorkoutConflict("This workout is no longer active.")
+            progress = update_active_workout_progress(active_workout, data)
+            planned_keys = {step["key"] for step in progress["sequence"]}
+            if (set(active_workout["completed_set_keys"]) != planned_keys
+                    or set(progress["completed_set_keys"]) != planned_keys):
+                raise ValueError("Complete every planned set before finishing.")
+            record = start_workout(goal=progress["goal"], notes=progress["notes"])
+            feedback = data.get("feedback")
+            if feedback not in (None, "", "Easy", "Comfortable", "Challenging"):
+                raise ValueError("Choose one of the listed feedback options.")
+            progress["feedback"] = feedback
+            record.update(session_id=session_id, plan=progress)
+            for exercise in progress["exercises"]:
+                add_exercise(record, exercise, exercise["sets"], exercise.get("reps"),
+                             sum(step["seconds"] for step in progress["sequence"] if step["exercise_id"] == exercise["id"]) / 60)
+            if active_workout.get("started_at"):
+                started = datetime.fromisoformat(active_workout["started_at"])
+                record["elapsed_seconds"] = max(0, (datetime.now(timezone.utc) - started).total_seconds())
+            complete_workout(record)
+            save_workout(record, app.config["DATABASE"], session["user_id"], data["revision"])
 
-            if active_workout is not None:
-                progress = update_active_workout_progress(active_workout, data)
-                completed_counts = {}
-
-                for key in progress["completed_set_keys"]:
-                    exercise_id, _ = key.split(":", 1)
-                    exercise_id = int(exercise_id)
-                    completed_counts[exercise_id] = (
-                        completed_counts.get(exercise_id, 0) + 1
-                    )
-
-                data = {
-                    "goal": active_workout["goal"],
-                    "completed_sets": [
-                        {
-                            "exercise_id": exercise_id,
-                            "sets_completed": sets_completed,
-                        }
-                        for exercise_id, sets_completed in completed_counts.items()
-                    ],
-                    "notes": progress["notes"],
-                }
-                session_id = active_workout["session_id"]
-
-            elif "session_id" in data:
-                return jsonify(
-                    error="This active workout no longer exists. Reload the page."
-                ), 409
-
-            session_id = save_completed_workout(
-                data,
-                app.config["DATABASE"],
-                user_id=session["user_id"],
-                session_id=session_id,
-            )
-
+        except WorkoutConflict:
+            raise
         except (ValueError, TypeError) as error:
             return jsonify(error=str(error)), 400
         except sqlite3.Error:
@@ -878,8 +1087,13 @@ def create_app(test_config=None):
     return app
 
 
-app = create_app()
+def __getattr__(name):
+    # WSGI servers can still load app:app. Importing test helpers opens no database.
+    if name == "app":
+        globals()["app"] = create_app()
+        return globals()["app"]
+    raise AttributeError(name)
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=8000, debug=False)
+    create_app().run(host="127.0.0.1", port=8000, debug=False)

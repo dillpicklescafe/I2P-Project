@@ -1,19 +1,64 @@
 
 import json
+import os
+import secrets
 import sqlite3
 from contextlib import closing
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
+
+from pathlib import Path
 
 
-DATABASE_NAME = "fitness_tracker.db"
+DATABASE_NAME = os.environ.get("LOCKIN_DATABASE") or str(Path(__file__).with_name("fitness_tracker.db"))
+
+
+class WorkoutConflict(ValueError):
+    """The stored workout changed since the client read it."""
+
+
+def connect(db_path):
+    connection = sqlite3.connect(db_path)
+    connection.execute("PRAGMA foreign_keys = ON")
+    return connection
+
+
+def local_signing_key(db_path):
+    with closing(connect(db_path)) as connection, connection:
+        connection.execute("CREATE TABLE IF NOT EXISTS app_settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        connection.execute("INSERT OR IGNORE INTO app_settings VALUES ('session_key', ?)", (secrets.token_hex(32),))
+        return connection.execute("SELECT value FROM app_settings WHERE name='session_key'").fetchone()[0]
+
+
+def recent_counts(user_id, db_path):
+    with closing(connect(db_path)) as connection:
+        rows = connection.execute("""
+            SELECT exercise_id, COUNT(*) FROM workout_exercises
+            WHERE session_id IN (
+                SELECT session_id FROM workouts WHERE user_id=? AND completed=1
+                ORDER BY date DESC, rowid DESC LIMIT 5
+            ) GROUP BY exercise_id
+        """, (user_id,))
+        return dict(rows)
+
+
+
+def ensure_initialized(db_path):
+    with closing(connect(db_path)) as connection:
+        ready = connection.execute("""
+            SELECT COUNT(*) FROM sqlite_master WHERE
+            (type='index' AND name='workouts_user_date') OR
+            (type='table' AND name='paused_workouts')
+        """).fetchone()[0]
+    if ready != 2:
+        initialize_database(db_path)
 
 
 def initialize_database(db_path=DATABASE_NAME):
     """Create or update the workout database."""
 
-    with closing(sqlite3.connect(db_path)) as connection:
+    with closing(connect(db_path)) as connection:
         with connection:
-            connection.execute("PRAGMA foreign_keys = ON")
+            connection.execute("BEGIN IMMEDIATE")
 
             connection.execute("""
                 CREATE TABLE IF NOT EXISTS users (
@@ -103,6 +148,12 @@ def initialize_database(db_path=DATABASE_NAME):
                 )
             """)
 
+            if "plan_json" not in [column[1] for column in workout_columns]:
+                connection.execute("ALTER TABLE workouts ADD COLUMN plan_json TEXT")
+
+            if "elapsed_seconds" not in [column[1] for column in workout_columns]:
+                connection.execute("ALTER TABLE workouts ADD COLUMN elapsed_seconds REAL")
+
             # Migrate existing databases that don't have exercise_id.
             columns = connection.execute(
                 "PRAGMA table_info(workout_exercises)"
@@ -116,10 +167,12 @@ def initialize_database(db_path=DATABASE_NAME):
                     ADD COLUMN exercise_id INTEGER
                 """)
 
+            connection.execute("CREATE INDEX IF NOT EXISTS workouts_user_date ON workouts(user_id, date DESC)")
+            connection.execute("CREATE INDEX IF NOT EXISTS exercise_session ON workout_exercises(session_id)")
 
-def save_active_workout(user_id, workout, db_path=DATABASE_NAME):
+
+def save_active_workout(user_id, workout, db_path=DATABASE_NAME, expected_revision=None):
     """Create or replace the active workout for one account."""
-    from datetime import datetime, timezone
 
     if not isinstance(user_id, int) or isinstance(user_id, bool) or user_id <= 0:
         raise ValueError("User ID must be a positive integer.")
@@ -128,29 +181,41 @@ def save_active_workout(user_id, workout, db_path=DATABASE_NAME):
     session_id = workout.get("session_id")
     if not isinstance(session_id, str) or not session_id or len(session_id) > 128:
         raise ValueError("Active workout session ID is invalid.")
+    workout["revision"] = 0 if expected_revision is None else expected_revision + 1
+    workout["updated_at"] = datetime.now(timezone.utc).isoformat()
+    if expected_revision is None:
+        workout["started_at"] = workout["updated_at"]
     try:
         workout_json = json.dumps(workout, allow_nan=False)
     except (TypeError, ValueError) as error:
         raise ValueError("Active workout must contain valid JSON data.") from error
 
-    initialize_database(db_path)
-    with closing(sqlite3.connect(db_path)) as connection:
+    ensure_initialized(db_path)
+    with closing(connect(db_path)) as connection:
         with connection:
-            connection.execute("""
-                INSERT INTO active_workouts (
-                    user_id, session_id, workout_json, updated_at
-                )
-                VALUES (?, ?, ?, ?)
-                ON CONFLICT(user_id) DO UPDATE SET
-                    session_id = excluded.session_id,
-                    workout_json = excluded.workout_json,
-                    updated_at = excluded.updated_at
-            """, (
-                user_id,
-                session_id,
-                workout_json,
-                datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            ))
+            if expected_revision is None:
+                cursor = connection.execute("""
+                    INSERT INTO active_workouts VALUES (?, ?, ?, ?)
+                    ON CONFLICT(user_id) DO NOTHING
+                """, (user_id, session_id, workout_json, workout["updated_at"]))
+            else:
+                cursor = connection.execute("""
+                    UPDATE active_workouts SET workout_json=?, updated_at=?
+                    WHERE user_id=? AND session_id=?
+                    AND COALESCE(json_extract(workout_json, '$.revision'), 0)=?
+                """, (workout_json, workout["updated_at"], user_id, session_id, expected_revision))
+            if cursor.rowcount != 1:
+                raise WorkoutConflict("Your active workout changed. Reload to resume the saved workout.")
+
+
+def discard_active_workout(user_id, session_id, revision, db_path):
+    with closing(connect(db_path)) as connection, connection:
+        cursor = connection.execute("""
+            DELETE FROM active_workouts WHERE user_id=? AND session_id=?
+            AND COALESCE(json_extract(workout_json, '$.revision'), 0)=?
+        """, (user_id, session_id, revision))
+        if cursor.rowcount != 1:
+            raise WorkoutConflict("This workout changed. Reload to see the saved progress.")
 
 
 def get_active_workout(user_id, db_path=DATABASE_NAME):
@@ -158,8 +223,8 @@ def get_active_workout(user_id, db_path=DATABASE_NAME):
     if not isinstance(user_id, int) or isinstance(user_id, bool) or user_id <= 0:
         raise ValueError("User ID must be a positive integer.")
 
-    initialize_database(db_path)
-    with closing(sqlite3.connect(db_path)) as connection:
+    ensure_initialized(db_path)
+    with closing(connect(db_path)) as connection:
         connection.row_factory = sqlite3.Row
         row = connection.execute("""
             SELECT workout_json
@@ -175,52 +240,22 @@ def get_active_workout(user_id, db_path=DATABASE_NAME):
         raise sqlite3.DatabaseError("Stored active workout is invalid.") from error
 
 
-def pause_active_workout(user_id, session_id, db_path=DATABASE_NAME):
-    """Move one account's active workout into its saved paused workouts."""
-    from datetime import datetime, timezone
-
-    if not isinstance(user_id, int) or isinstance(user_id, bool) or user_id <= 0:
-        raise ValueError("User ID must be a positive integer.")
-    if not isinstance(session_id, str) or not session_id or len(session_id) > 128:
-        raise ValueError("Workout session ID is invalid.")
-
-    initialize_database(db_path)
-    with closing(sqlite3.connect(db_path)) as connection:
-        connection.row_factory = sqlite3.Row
-        with connection:
-            connection.execute("PRAGMA foreign_keys = ON")
-            row = connection.execute("""
-                SELECT workout_json
-                FROM active_workouts
-                WHERE user_id = ? AND session_id = ?
-            """, (user_id, session_id)).fetchone()
-            if row is None:
-                return None
-            try:
-                workout = json.loads(row["workout_json"])
-            except json.JSONDecodeError as error:
-                raise sqlite3.DatabaseError(
-                    "Stored active workout is invalid."
-                ) from error
-
-            updated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-            connection.execute("""
-                INSERT INTO paused_workouts (
-                    user_id, session_id, workout_json, updated_at
-                )
-                VALUES (?, ?, ?, ?)
-                ON CONFLICT(user_id, session_id) DO UPDATE SET
-                    workout_json = excluded.workout_json,
-                    updated_at = excluded.updated_at
-            """, (user_id, session_id, row["workout_json"], updated_at))
-            deleted = connection.execute("""
-                DELETE FROM active_workouts
-                WHERE user_id = ? AND session_id = ?
-            """, (user_id, session_id))
-            if deleted.rowcount != 1:
-                raise sqlite3.DatabaseError(
-                    "Active workout changed while it was being saved."
-                )
+def pause_active_workout(user_id, workout, revision, db_path):
+    """Move validated progress atomically. Older clients must reload after resume."""
+    session_id = workout["session_id"]
+    updated = datetime.now(timezone.utc).isoformat()
+    workout.update(revision=revision + 1, updated_at=updated)
+    with closing(connect(db_path)) as connection, connection:
+        deleted = connection.execute("""
+            DELETE FROM active_workouts WHERE user_id=? AND session_id=?
+            AND COALESCE(json_extract(workout_json, '$.revision'), 0)=?
+        """, (user_id, session_id, revision))
+        if deleted.rowcount != 1:
+            raise WorkoutConflict("Workout progress changed. Reload before saving.")
+        connection.execute("""
+            INSERT INTO paused_workouts (user_id, session_id, workout_json, updated_at)
+            VALUES (?, ?, ?, ?)
+        """, (user_id, session_id, json.dumps(workout), updated))
     return workout
 
 
@@ -229,8 +264,8 @@ def get_paused_workouts(user_id, db_path=DATABASE_NAME):
     if not isinstance(user_id, int) or isinstance(user_id, bool) or user_id <= 0:
         raise ValueError("User ID must be a positive integer.")
 
-    initialize_database(db_path)
-    with closing(sqlite3.connect(db_path)) as connection:
+    ensure_initialized(db_path)
+    with closing(connect(db_path)) as connection:
         connection.row_factory = sqlite3.Row
         rows = connection.execute("""
             SELECT workout_json
@@ -247,18 +282,16 @@ def get_paused_workouts(user_id, db_path=DATABASE_NAME):
 
 def resume_paused_workout(user_id, session_id, db_path=DATABASE_NAME):
     """Move a paused workout back into the account's active slot."""
-    from datetime import datetime, timezone
-
     if not isinstance(user_id, int) or isinstance(user_id, bool) or user_id <= 0:
         raise ValueError("User ID must be a positive integer.")
     if not isinstance(session_id, str) or not session_id or len(session_id) > 128:
         raise ValueError("Workout session ID is invalid.")
 
-    initialize_database(db_path)
-    with closing(sqlite3.connect(db_path)) as connection:
+    ensure_initialized(db_path)
+    with closing(connect(db_path)) as connection:
         connection.row_factory = sqlite3.Row
         with connection:
-            connection.execute("PRAGMA foreign_keys = ON")
+            connection.execute("BEGIN IMMEDIATE")
             active = connection.execute("""
                 SELECT 1
                 FROM active_workouts
@@ -309,11 +342,10 @@ def create_user(
     last_name=""
 ):
     """Create an account and return its database ID."""
-    from datetime import datetime, timezone
 
-    initialize_database(db_path)
+    ensure_initialized(db_path)
 
-    with closing(sqlite3.connect(db_path)) as connection:
+    with closing(connect(db_path)) as connection:
         with connection:
             cursor = connection.execute("""
                 INSERT INTO users (
@@ -333,9 +365,9 @@ def create_user(
 
 def get_user_by_username(username, db_path=DATABASE_NAME):
     """Retrieve an account by username, including its password hash."""
-    initialize_database(db_path)
+    ensure_initialized(db_path)
 
-    with closing(sqlite3.connect(db_path)) as connection:
+    with closing(connect(db_path)) as connection:
         connection.row_factory = sqlite3.Row
         row = connection.execute("""
             SELECT id, username, password_hash, first_name, last_name
@@ -348,9 +380,9 @@ def get_user_by_username(username, db_path=DATABASE_NAME):
 
 def get_user_by_id(user_id, db_path=DATABASE_NAME):
     """Retrieve public account details by ID."""
-    initialize_database(db_path)
+    ensure_initialized(db_path)
 
-    with closing(sqlite3.connect(db_path)) as connection:
+    with closing(connect(db_path)) as connection:
         connection.row_factory = sqlite3.Row
         row = connection.execute("""
             SELECT id, username, first_name, last_name
@@ -361,7 +393,7 @@ def get_user_by_id(user_id, db_path=DATABASE_NAME):
     return dict(row) if row is not None else None
 
 
-def save_workout(session, db_path=DATABASE_NAME, user_id=None):
+def save_workout(session, db_path=DATABASE_NAME, user_id=None, expected_revision=None):
     """Save a completed workout and its exercises to SQLite."""
 
     if not session.get("completed"):
@@ -387,18 +419,25 @@ def save_workout(session, db_path=DATABASE_NAME, user_id=None):
         ):
             raise ValueError("Every exercise must have a valid exercise ID.")
 
-    initialize_database(db_path)
+    ensure_initialized(db_path)
 
-    with closing(sqlite3.connect(db_path)) as connection:
+    with closing(connect(db_path)) as connection:
         with connection:
             connection.execute("PRAGMA foreign_keys = ON")
 
+            if expected_revision is not None:
+                cursor = connection.execute("""
+                    DELETE FROM active_workouts WHERE user_id=? AND session_id=?
+                    AND COALESCE(json_extract(workout_json, '$.revision'), 0)=?
+                """, (user_id, session["session_id"], expected_revision))
+                if cursor.rowcount != 1:
+                    raise WorkoutConflict("Workout already saved or updated. Reload your workout.")
             connection.execute("""
                 INSERT INTO workouts (
                     session_id, date, goal, notes,
-                    completed, completed_at, user_id
+                    completed, completed_at, user_id, plan_json, elapsed_seconds
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 session["session_id"],
                 session["date"],
@@ -406,7 +445,8 @@ def save_workout(session, db_path=DATABASE_NAME, user_id=None):
                 session["notes"],
                 int(session["completed"]),
                 session.get("completed_at"),
-                user_id
+                user_id, json.dumps(session["plan"]) if "plan" in session else None,
+                session.get("elapsed_seconds")
             ))
 
             for exercise in session["exercises"]:
@@ -439,9 +479,9 @@ def save_workout(session, db_path=DATABASE_NAME, user_id=None):
 def get_workout_history(db_path=DATABASE_NAME, user_id=None):
     """Retrieve all saved workouts with progress summaries."""
 
-    initialize_database(db_path)
+    ensure_initialized(db_path)
 
-    with closing(sqlite3.connect(db_path)) as connection:
+    with closing(connect(db_path)) as connection:
         with connection:
             connection.row_factory = sqlite3.Row
 
@@ -451,6 +491,7 @@ def get_workout_history(db_path=DATABASE_NAME, user_id=None):
                     w.date,
                     w.goal,
                     w.completed,
+                    w.elapsed_seconds,
                     COUNT(e.id) AS total_exercises,
                     COALESCE(SUM(e.sets_completed), 0) AS total_sets,
                     COALESCE(SUM(e.duration_minutes), 0)
@@ -472,9 +513,9 @@ def get_workout_history(db_path=DATABASE_NAME, user_id=None):
 def get_workout_by_id(session_id, db_path=DATABASE_NAME, user_id=None):
     """Retrieve one workout and all its recorded exercises."""
 
-    initialize_database(db_path)
+    ensure_initialized(db_path)
 
-    with closing(sqlite3.connect(db_path)) as connection:
+    with closing(connect(db_path)) as connection:
         with connection:
             connection.row_factory = sqlite3.Row
 
@@ -506,13 +547,15 @@ def get_workout_by_id(session_id, db_path=DATABASE_NAME, user_id=None):
             """, (session_id,)).fetchall()
 
     result = dict(workout)
+    snapshot = result.pop("plan_json", None)
+    if snapshot:
+        result["plan"] = json.loads(snapshot)
     result["completed"] = bool(result["completed"])
     result["exercises"] = [dict(row) for row in exercises]
 
     return result
 
 
-from datetime import date, timedelta
 
 
 def get_workout_stats(period="week", db_path=DATABASE_NAME, user_id=None):
@@ -529,9 +572,9 @@ def get_workout_stats(period="week", db_path=DATABASE_NAME, user_id=None):
         start_date = date(today.year, 1, 1)
         end_date = today + timedelta(days=1)
 
-    initialize_database(db_path)
+    ensure_initialized(db_path)
 
-    with closing(sqlite3.connect(db_path)) as connection:
+    with closing(connect(db_path)) as connection:
         connection.row_factory = sqlite3.Row
 
         user_filter = ""

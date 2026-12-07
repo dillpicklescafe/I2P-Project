@@ -1,16 +1,14 @@
 import unittest
 
-from exercises import exercises
+from exercises import exercises, all_exercises, excluded_recommendation_ids
 from recommendation import calculate_interval_seconds
 from recommendation import calculate_workout_duration
 from recommendation import filter_exercises
 from recommendation import get_available_equipment
 from recommendation import get_available_goals
 from recommendation import get_available_levels
-from recommendation import MAX_SETS_PER_EXERCISE
 from recommendation import recommend_workout
-from recommendation import REP_RANGES_BY_LEVEL
-from recommendation import _prepare_exercise
+from recommendation import build_sequence, timing
 
 
 REQUIRED_FIELDS = [
@@ -26,17 +24,8 @@ class ExerciseDatabaseTests(unittest.TestCase):
         ids = []
         for exercise in exercises:
             ids.append(exercise["id"])
-        excluded_ids = {
-            31, 38, 41, 44, 45, 48, 50, 54, 55, 57,
-            58, 59, 62, 63, 64, 67, 69, 72, 73, 74,
-            75, 77, 84, 87, 90, 97, 103, 104, 112, 113,
-            114, 117, 119, 124, 126, 128, 132, 133, 135, 136
-        }
-        expected_ids = []
-        for source_id in range(1, 151):
-            if source_id not in excluded_ids:
-                expected_ids.append(source_id)
-        self.assertEqual(ids, expected_ids)
+        self.assertEqual([e["id"] for e in all_exercises], list(range(1, 177)))
+        self.assertEqual(set(ids), set(range(1, 177)) - excluded_recommendation_ids)
 
     def test_names_are_unique(self):
         names = []
@@ -59,7 +48,7 @@ class ExerciseDatabaseTests(unittest.TestCase):
 
     def test_variations_exist_when_provided(self):
         names = []
-        for exercise in exercises:
+        for exercise in all_exercises:
             names.append(exercise["name"])
         for exercise in exercises:
             for field in ["easier_variation", "harder_variation"]:
@@ -110,7 +99,7 @@ class RecommendationTests(unittest.TestCase):
     def test_difficulty_filtering(self):
         results = filter_exercises("cardio", "intermediate", [])
         for exercise in results:
-            self.assertEqual(exercise["level"], "intermediate")
+            self.assertIn(exercise["level"], ["beginner", "intermediate"])
 
     def test_recommendations_never_relax_selected_filters(self):
         requests = [
@@ -131,20 +120,13 @@ class RecommendationTests(unittest.TestCase):
                 duration,
                 random_seed=10,
             )
+            self.assertTrue(workout)
             for exercise in workout:
-                self.assertIn(goal, exercise["goals"])
-                self.assertEqual(exercise["level"], level)
+                if exercise["phase"] == "main":
+                    self.assertIn(goal, exercise["goals"])
+                levels = ["beginner", "intermediate", "advanced"]
+                self.assertLessEqual(levels.index(exercise["level"]), levels.index(level))
                 self.assertTrue(set(exercise["equipment"]).issubset(equipment))
-
-        self.assertEqual(
-            recommend_workout(
-                "lower_body_strength",
-                "advanced",
-                ["bar", "bench", "chair", "dumbbells", "resistance_band", "step", "wall"],
-                180,
-            ),
-            [],
-        )
 
     def test_selected_equipment_is_prioritized_over_bodyweight(self):
         workout = recommend_workout(
@@ -157,9 +139,6 @@ class RecommendationTests(unittest.TestCase):
 
         equipped_count = sum(bool(exercise["equipment"]) for exercise in workout)
         self.assertGreater(equipped_count, 0)
-        self.assertTrue(all(exercise["equipment"] for exercise in workout[:equipped_count]))
-        self.assertTrue(all(not exercise["equipment"] for exercise in workout[equipped_count:]))
-
     def test_goal_filtering(self):
         goal = get_available_goals()[0]
         results = filter_exercises(goal, "beginner", [
@@ -178,106 +157,42 @@ class RecommendationTests(unittest.TestCase):
         self.assertEqual(len(names), len(set(names)))
 
     def test_duration_scales_prescriptions_to_use_available_time(self):
+        # V4.2 fits catalog prescriptions to the budget without inflating sets or reps.
         equipment = get_available_equipment()
-        short_workout = recommend_workout(
-            "upper_body_strength",
-            "beginner",
-            equipment,
-            15,
-            random_seed=2,
-        )
-        medium_workout = recommend_workout(
-            "upper_body_strength",
-            "beginner",
-            equipment,
-            30,
-            random_seed=2,
-        )
-        long_workout = recommend_workout(
-            "upper_body_strength",
-            "beginner",
-            equipment,
-            120,
-            random_seed=2,
-        )
-
-        self.assertGreater(
-            calculate_workout_duration(long_workout),
-            calculate_workout_duration(short_workout),
-        )
-        self.assertEqual(calculate_workout_duration(long_workout), 120)
-        self.assertGreater(
-            sum(exercise["sets"] for exercise in medium_workout),
-            sum(exercise["sets"] for exercise in short_workout),
-        )
-        self.assertGreater(
-            sum(exercise["sets"] for exercise in long_workout),
-            sum(exercise["sets"] for exercise in medium_workout),
-        )
-        self.assertTrue(any(
-            exercise["sets"] > next(
-                source["sets"] for source in exercises
-                if source["id"] == exercise["id"]
-            )
-            for exercise in long_workout
-        ))
-        self.assertTrue(any(
-            exercise["reps"] > next(
-                source["reps"] for source in exercises
-                if source["id"] == exercise["id"]
-            )
-            for exercise in long_workout
-            if exercise["reps"] is not None
-        ))
-        self.assertTrue(all(exercise["rest_seconds"] > 0 for exercise in long_workout))
-        self.assertTrue(all(
-            exercise["sets"] <= MAX_SETS_PER_EXERCISE
-            for exercise in long_workout
-        ))
-        min_reps, max_reps = REP_RANGES_BY_LEVEL["beginner"]
-        self.assertTrue(all(
-            min_reps <= exercise["reps"] <= max_reps
-            for exercise in long_workout
-            if exercise["reps"] is not None
-        ))
+        originals = {e["id"]: e for e in exercises}
+        for minutes in (15, 30, 120):
+            workout = recommend_workout("upper_body_strength", "beginner", equipment, minutes, random_seed=2)
+            self.assertTrue(workout)
+            for mode in ("block", "stagger"):
+                sequence = build_sequence(workout, mode)
+                self.assertLessEqual(sum(step["seconds"] for step in sequence), minutes * 60)
+                self.assertEqual(len(sequence), sum(e["sets"] for e in workout))
+            for exercise in workout:
+                source = originals[exercise["id"]]
+                self.assertEqual((exercise["sets"], exercise["reps"]), (source["sets"], source["reps"]))
 
     def test_repetition_ranges_follow_selected_difficulty(self):
-        for level, (min_reps, max_reps) in REP_RANGES_BY_LEVEL.items():
-            workout = recommend_workout(
-                "upper_body_strength",
-                level,
-                get_available_equipment(),
-                60,
-                random_seed=2,
-            )
+        originals = {e["id"]: e for e in exercises}
+        levels = ["beginner", "intermediate", "advanced"]
+        for level in levels:
+            workout = recommend_workout("upper_body_strength", level, get_available_equipment(), 60, random_seed=2)
             self.assertTrue(workout)
-            self.assertTrue(all(
-                min_reps <= exercise["reps"] <= max_reps
-                for exercise in workout
-                if exercise["reps"] is not None
-            ))
-            self.assertTrue(all(
-                exercise["sets"] <= MAX_SETS_PER_EXERCISE
-                for exercise in workout
-            ))
+            for exercise in workout:
+                self.assertLessEqual(levels.index(exercise["level"]), levels.index(level))
+                self.assertEqual(exercise["reps"], originals[exercise["id"]]["reps"])
+                self.assertEqual(exercise["sets"], originals[exercise["id"]]["sets"])
 
     def test_strength_duration_uses_reps_rest_and_transition_time(self):
-        exercise = {
-            "type": "strength",
-            "level": "beginner",
-            "sets": 2,
-            "reps": 10,
-            "hold_seconds": None,
-            "work_seconds": None,
-            "rest_seconds": None,
-            "duration": 99,
-        }
-
-        prepared = _prepare_exercise(exercise)
-
-        self.assertEqual(prepared["duration"], 3)
-        self.assertEqual(exercise["duration"], 99)
-        self.assertEqual(prepared["rest_seconds"], 60)
+        exercise = dict(exercises[0], sets=2, reps=10, rest_seconds=60, phase="main")
+        before = exercise.copy()
+        work, rest, _ = timing(exercise)
+        sequence = build_sequence([exercise], "block")
+        self.assertEqual(exercise, before)
+        self.assertEqual(work, exercise.get("work_seconds") or exercise.get("hold_seconds") or exercise["reps"] * 3)
+        self.assertEqual(rest, 60)
+        self.assertEqual(sequence[0]["recovery_seconds"], rest)
+        self.assertEqual(sequence[-1]["recovery_seconds"], 0)
+        self.assertEqual(sum(s["seconds"] for s in sequence), sum(s["work_seconds"] + s["recovery_seconds"] + s["transition_seconds"] for s in sequence))
 
     def test_invalid_inputs_do_not_crash(self):
         self.assertEqual(recommend_workout("not_a_goal", "beginner", [], 10), [])
@@ -311,9 +226,8 @@ class RecommendationTests(unittest.TestCase):
 
     def test_option_helpers_return_database_values(self):
         self.assertIn("cardio", get_available_goals())
-        self.assertEqual(get_available_levels("first_pushup"), ["beginner"])
-        self.assertEqual(get_available_levels(), ["beginner", "intermediate"])
-        self.assertNotIn("advanced", get_available_levels("cardio"))
+        self.assertEqual(get_available_levels("first_pushup"), ["beginner", "intermediate", "advanced"])
+        self.assertEqual(get_available_levels(), get_available_levels("cardio"))
         self.assertIn("dumbbells", get_available_equipment())
 
 

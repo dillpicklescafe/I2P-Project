@@ -196,8 +196,8 @@ class WorkoutUiTests(unittest.TestCase):
                 "duration": 180,
             })
             self.assertEqual(unavailable.status_code, 200)
-            self.assertEqual(unavailable.get_json()["exercises"], [])
-            self.assertIn("No exercises", unavailable.get_json()["empty_message"])
+            self.assertTrue(unavailable.get_json()["exercises"])
+            self.assertIsNone(unavailable.get_json()["empty_message"])
 
             duplicate = second_client.post("/api/auth/register", json={
                 "username": "RUNNER_1",
@@ -214,10 +214,12 @@ class WorkoutUiTests(unittest.TestCase):
             })
             self.assertEqual(second_registration.status_code, 201)
 
-            saved = first_client.post("/api/workouts", json={
-                "goal": "first_pushup",
-                "completed_exercises": [1],
-            })
+            workout = first_client.post("/api/active-workout", json={
+                "goal": "first_pushup", "level": "beginner", "duration": 15, "equipment": []
+            }).get_json()["active_workout"]
+            progress = {**workout, "completed_set_keys": [s["key"] for s in workout["sequence"]]}
+            updated = first_client.put("/api/active-workout", json=progress).json["active_workout"]
+            saved = first_client.post("/api/workouts", json=updated)
             self.assertEqual(saved.status_code, 201)
             session_id = saved.get_json()["session_id"]
 
@@ -290,17 +292,14 @@ class WorkoutUiTests(unittest.TestCase):
                 sum(exercise["duration"] for exercise in active_workout["exercises"]),
                 preferences["duration"],
             )
-            self.assertTrue(all(
-                exercise["sets"] <= 6
-                and (
-                    exercise["reps"] is None
-                    or 10 <= exercise["reps"] <= 12
-                )
-                for exercise in active_workout["exercises"]
-            ))
+            catalog = {exercise["id"]: exercise for exercise in exercises}
+            for exercise in active_workout["exercises"]:
+                self.assertEqual(exercise["sets"], catalog[exercise["id"]]["sets"])
+                self.assertEqual(exercise["reps"], catalog[exercise["id"]]["reps"])
             self.assertEqual(active_workout["structure_mode"], "stagger")
             exercise_id = active_workout["exercises"][0]["id"]
             progress = {
+                "revision": active_workout["revision"],
                 "session_id": active_workout["session_id"],
                 "structure_mode": "stagger",
                 "completed_set_keys": [f"{exercise_id}:1"],
@@ -322,6 +321,8 @@ class WorkoutUiTests(unittest.TestCase):
             self.assertEqual(restored["completed_set_keys"], [f"{exercise_id}:1"])
             self.assertEqual(restored["notes"], "Keep going")
 
+            progress.update(revision=restored["revision"], completed_set_keys=[step["key"] for step in restored["sequence"]])
+            progress = client.put("/api/active-workout", json=progress).json["active_workout"]
             saved = client.post("/api/workouts", json=progress)
             self.assertEqual(saved.status_code, 201)
             self.assertEqual(
@@ -330,7 +331,7 @@ class WorkoutUiTests(unittest.TestCase):
             )
             history = client.get("/api/history").get_json()
             self.assertEqual(len(history), 1)
-            self.assertEqual(history[0]["total_sets"], 1)
+            self.assertEqual(history[0]["total_sets"], len(restored["sequence"]))
 
     def test_save_and_clear_pauses_and_resumes_workout_progress(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -371,6 +372,7 @@ class WorkoutUiTests(unittest.TestCase):
             exercise_id = paused_candidate["exercises"][0]["id"]
             progress = {
                 "session_id": paused_candidate["session_id"],
+                "revision": paused_candidate["revision"],
                 "structure_mode": "stagger",
                 "completed_set_keys": [f"{exercise_id}:1"],
                 "notes": "Saved progress",
@@ -379,6 +381,131 @@ class WorkoutUiTests(unittest.TestCase):
                 client.put("/api/active-workout", json=progress).status_code,
                 200,
             )
+
+            self.assertEqual(client.post("/api/active-workout/pause", json=progress).status_code, 409)
+            progress["revision"] = client.get("/api/active-workout").json["active_workout"]["revision"]
+            paused = client.post("/api/active-workout/pause", json=progress)
+            self.assertEqual(paused.status_code, 201)
+            self.assertEqual(
+                paused.get_json()["paused_workout"]["completed_set_keys"],
+                progress["completed_set_keys"],
+            )
+            self.assertIsNone(
+                client.get("/api/active-workout").get_json()["active_workout"]
+            )
+            self.assertEqual(
+                client.get("/api/paused-workouts").get_json()["paused_workouts"][0]["session_id"],
+                paused_candidate["session_id"],
+            )
+
+            stranger = app.test_client()
+            resume_url = f"/api/paused-workouts/{paused_candidate['session_id']}/resume"
+            self.assertEqual(stranger.post(resume_url).status_code, 401)
+            self.assertEqual(stranger.post("/api/auth/register", json={
+                "username":"other_runner", "password":"temporary-test-password",
+                "first_name":"Other", "last_name":"Runner"
+            }).status_code, 201)
+            self.assertEqual(stranger.get("/api/paused-workouts").json["paused_workouts"], [])
+            self.assertEqual(stranger.post(resume_url).status_code, 404)
+            second_started = client.post("/api/active-workout", json=start_payload)
+            self.assertEqual(second_started.status_code, 201)
+            self.assertEqual(
+                client.post(
+                    f"/api/paused-workouts/{paused_candidate['session_id']}/resume"
+                ).status_code,
+                409,
+            )
+            second_workout = second_started.get_json()["active_workout"]
+            second_pause = client.post("/api/active-workout/pause", json={
+                "session_id": second_workout["session_id"],
+                "revision": second_workout["revision"],
+                "structure_mode": second_workout["structure_mode"],
+                "completed_set_keys": [],
+                "notes": "",
+            })
+            self.assertEqual(second_pause.status_code, 201)
+
+            third_started = client.post("/api/active-workout", json=start_payload)
+            self.assertEqual(third_started.status_code, 201)
+            third_workout = third_started.get_json()["active_workout"]
+            third_pause = client.post("/api/active-workout/pause", json={
+                "session_id": third_workout["session_id"],
+                "revision": third_workout["revision"],
+                "structure_mode": third_workout["structure_mode"],
+                "completed_set_keys": [],
+                "notes": "",
+            })
+            self.assertEqual(third_pause.status_code, 201)
+
+            resumed = client.post(
+                f"/api/paused-workouts/{paused_candidate['session_id']}/resume"
+            )
+            self.assertEqual(resumed.status_code, 200)
+            self.assertEqual(client.put("/api/active-workout", json=progress).status_code, 409)
+            self.assertEqual(resumed.json["active_workout"]["sequence"], paused_candidate["sequence"])
+            self.assertEqual(resumed.json["active_workout"]["current_key"], paused.json["paused_workout"]["current_key"])
+            self.assertEqual(
+                resumed.get_json()["active_workout"]["completed_set_keys"],
+                progress["completed_set_keys"],
+            )
+            self.assertEqual(
+                {
+                    workout["session_id"]
+                    for workout in client.get(
+                        "/api/paused-workouts"
+                    ).get_json()["paused_workouts"]
+                },
+                {second_workout["session_id"], third_workout["session_id"]},
+            )
+
+    def test_save_and_clear_multiple_sessions_revision_checked(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            app = create_app({
+                "TESTING": True,
+                "SECRET_KEY": "test-secret-key",
+                "DATABASE": str(Path(temp_dir) / "paused-workout.db"),
+            })
+            client = app.test_client()
+            registration = client.post("/api/auth/register", json={
+                "username": "paused_runner",
+                "password": "test-password-123",
+                "first_name": "Paused",
+                "last_name": "Runner",
+            })
+            self.assertEqual(registration.status_code, 201)
+
+            preferences = {
+                "goal": "first_pushup",
+                "level": "beginner",
+                "equipment": [],
+                "duration": 30,
+            }
+            preview = client.post("/api/recommendations", json=preferences)
+            self.assertEqual(preview.status_code, 200)
+            start_payload = {
+                **preferences,
+                "structure_mode": "stagger",
+                "recommendation_seed": preview.get_json()["recommendation_seed"],
+            }
+            started = client.post("/api/active-workout", json=start_payload)
+            self.assertEqual(started.status_code, 201)
+            paused_candidate = started.get_json()["active_workout"]
+            self.assertEqual(
+                client.post("/api/active-workout", json=start_payload).status_code,
+                409,
+            )
+            exercise_id = paused_candidate["exercises"][0]["id"]
+            progress = {
+                "session_id": paused_candidate["session_id"],
+                "revision": paused_candidate["revision"],
+                "structure_mode": "stagger",
+                "completed_set_keys": [f"{exercise_id}:1"],
+                "notes": "Saved progress",
+            }
+            updated = client.put("/api/active-workout", json=progress)
+            self.assertEqual(updated.status_code, 200)
+            self.assertEqual(client.put("/api/active-workout", json=progress).status_code, 409)
+            progress["revision"] = updated.json["active_workout"]["revision"]
 
             paused = client.post("/api/active-workout/pause", json=progress)
             self.assertEqual(paused.status_code, 201)
@@ -405,6 +532,7 @@ class WorkoutUiTests(unittest.TestCase):
             second_workout = second_started.get_json()["active_workout"]
             second_pause = client.post("/api/active-workout/pause", json={
                 "session_id": second_workout["session_id"],
+                "revision": second_workout["revision"],
                 "structure_mode": second_workout["structure_mode"],
                 "completed_set_keys": [],
                 "notes": "",
@@ -416,6 +544,7 @@ class WorkoutUiTests(unittest.TestCase):
             third_workout = third_started.get_json()["active_workout"]
             third_pause = client.post("/api/active-workout/pause", json={
                 "session_id": third_workout["session_id"],
+                "revision": third_workout["revision"],
                 "structure_mode": third_workout["structure_mode"],
                 "completed_set_keys": [],
                 "notes": "",
