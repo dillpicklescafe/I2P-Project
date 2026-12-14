@@ -550,6 +550,11 @@ function openExercisePreviewDialog(trigger, exercise) {
     "exercise-preview-dialog-title",
     true
   );
+  if ([4, 11, 17].includes(exercise.id)) {
+    const link = makeElement("a", "coach-learn-link", "Learn with Coach");
+    link.href = "/coach?movement=" + exercise.id;
+    exercisePreviewDialogContent.append(link);
+  }
   exercisePreviewDialog.showModal();
 }
 
@@ -2142,6 +2147,7 @@ logoutButton.addEventListener("click", async () => {
     clearTimeout(profileTimer);
     await saveProfile();
     await requestJson("/api/auth/logout", { method: "POST" });
+    if (window.BroadcastChannel) { const channel = new BroadcastChannel("lockin-auth"); channel.postMessage("logout"); channel.close(); }
     accountPreferences = null; accountIdentity = null; profileAvailable = false;
     appContent.hidden = true;
     appNav.hidden = true;

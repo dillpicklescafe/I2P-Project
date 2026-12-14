@@ -568,6 +568,9 @@ def create_app(test_config=None):
             return handler(*args, **kwargs)
         return wrapped
 
+    from coach_storage import register_coach
+    register_coach(app, authenticated_api)
+
     def json_body():
         data = request.get_json(silent=True)
         if not isinstance(data, dict):

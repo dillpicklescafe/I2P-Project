@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="coach-context" content="{{ coach_context }}" />
+    <title>LockIn Coach</title>
+    <link rel="stylesheet" href="/static/app.css" />
+    <link rel="stylesheet" href="/static/coach/coach.css" />
+    <script>
+      document.documentElement.dataset.theme =
+        localStorage.getItem("lockin-theme") ||
+        (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    </script>
+    <script defer src="/static/workout-audio.js"></script>
+    <script type="module" src="/static/coach/app.mjs"></script>
+  </head>
+  <body class="coach-page">
+    <main>
+      <header class="coach-header">
+        <a class="brand" href="/" aria-label="LockIn home">
+          <span class="brand-mark" aria-hidden="true">L</span>
+          <span>LockIn<span class="brand-period">.</span></span>
+        </a>
+        <h1>Coach</h1>
+        <nav aria-label="Coach navigation">
+          <a href="#setup">Practice setup</a>
+          <a href="#sessions-title">My sessions</a>
+          <a href="#progress-title">My progress</a>
+        </nav>
+        <p id="recent" hidden></p>
+      </header>
+      <section id="setup" aria-label="Practice setup">
+        <div class="row">
+          <label
+            >Mode<select id="mode">
+              <option>Learn</option>
+              <option>Exercise</option>
+            </select></label
+          ><label
+            >Movement<select id="move">
+              <option value="4">Push-up</option>
+              <option value="11">Squat</option>
+              <option value="17">Plank</option>
+            </select></label
+          >
+        </div>
+        <details id="movement-lesson" open>
+          <summary>Movement demonstration</summary>
+          <div id="lesson"></div>
+          <button id="listen-lesson" hidden>Listen to instructions</button>
+        </details>
+        <div id="planner" hidden>
+          <h2>Session sequence</h2>
+          <label
+            >Configuration<select id="sequence-type">
+              <option value="single">Single exercise</option>
+              <option value="mixed">Mixed session</option>
+            </select></label
+          >
+          <div id="mix-editor" hidden>
+            <button id="add">Add selected movement</button>
+            <ol id="sequence"></ol>
+          </div>
+          <label
+            >Configuration name<input id="preset-name" maxlength="60" /></label
+          ><button id="save-preset">Save configuration</button>
+          <div id="presets"></div>
+        </div>
+      </section>
+      <section id="studio" aria-labelledby="live-exercise">
+        <div class="studio-heading">
+          <div>
+            <p id="source">Camera off</p>
+            <h2 id="live-exercise">Push-up</h2>
+          </div>
+          <button id="open-settings" type="button" aria-haspopup="dialog">
+            Settings
+          </button>
+        </div>
+        <div class="workspace">
+          <div class="preview">
+            <video id="video" muted playsinline></video>
+            <canvas id="overlay" aria-hidden="true"></canvas>
+            <p id="preview-note" hidden></p>
+          </div>
+          <aside class="session-readout" aria-label="Practice readout">
+            <div class="session-count">
+              <span id="live-value">0</span>
+              <span id="live-unit">Observed cycles</span>
+              <span id="live-adjustment" hidden></span>
+            </div>
+            <dl class="session-totals">
+              <div>
+                <dt>Set</dt>
+                <dd id="live-set">1</dd>
+              </div>
+              <div>
+                <dt>Session time</dt>
+                <dd id="live-time">0:00</dd>
+              </div>
+            </dl>
+            <p id="status" role="status">
+              Start the camera to track movement, or begin practice without it.
+            </p>
+            <div class="coach-feedback">
+              <img id="coach-portrait" hidden alt="" />
+              <div>
+                <strong id="coach-name">Alex</strong>
+                <p id="feedback" aria-live="polite"></p>
+              </div>
+            </div>
+            <details id="inspector">
+              <summary>Vision Inspector</summary>
+              <dl id="vision-readout">
+                <dt>Tracking</dt>
+                <dd id="vision-state">Waiting for observations</dd>
+                <dt>Measurement</dt>
+                <dd id="vision-angle">Unavailable</dd>
+                <dt>Confidence</dt>
+                <dd id="vision-confidence">Unavailable</dd>
+                <dt>Processing</dt>
+                <dd id="vision-backend">Unavailable</dd>
+                <dt>Inference</dt>
+                <dd id="vision-speed">Unavailable</dd>
+              </dl>
+              <details id="movement-trace">
+                <summary>Movement diagnostics</summary>
+                <pre id="movement-data">Waiting for a frame.</pre>
+              </details>
+              <details id="technical-data">
+                <summary>Coordinates and event trace</summary>
+                <pre id="metrics">Waiting for observations.</pre>
+              </details>
+              <details id="camera-trace">
+                <summary>Camera diagnostic trace</summary>
+                <pre id="camera-trace-data"></pre>
+              </details>
+              <button id="copy-diagnostic">Copy diagnostic report</button>
+              <button id="export">Review diagnostic export</button>
+              <pre id="safe"></pre>
+              <button id="download" hidden>Download JSON</button>
+            </details>
+          </aside>
+        </div>
+        <div id="between-sets" class="recovery-controls" hidden>
+          <span>Take the time you need.</span>
+          <button id="next" disabled>Finish movement</button>
+        </div>
+        <div class="controls" aria-label="Practice controls">
+          <button id="camera">Start camera</button>
+          <button id="play-preview" hidden>Play preview</button>
+          <button id="retry-tracking" hidden>Retry tracking</button>
+          <button id="begin">Begin practice</button>
+          <button id="pause" disabled hidden>Pause</button>
+          <button id="set" disabled hidden>Finish set</button>
+          <button id="end" disabled hidden>End session</button>
+        </div>
+      </section>
+      <dialog id="coach-settings" aria-labelledby="settings-title">
+        <div class="settings-content">
+          <div class="settings-heading">
+            <h2 id="settings-title">Settings</h2>
+            <button id="close-settings" type="button" autofocus>Done</button>
+          </div>
+          <fieldset>
+            <legend>Camera</legend>
+            <p>
+              Camera processing stays on this device. For tracking, frame one
+              person from the side.
+            </p>
+            <label
+              >Camera<select id="device">
+                <option value="front">Front or default camera</option>
+                <option value="rear">Rear camera if available</option>
+              </select></label
+            >
+            <div class="row">
+              <button id="stop" disabled>Stop camera</button>
+              <button id="sample">Sample data demo</button>
+              <button id="sample-pause" hidden>Pause sample</button>
+              <button id="sample-rewind" hidden>Replay sample</button>
+            </div>
+            <div class="setting-toggles">
+              <label
+                ><input type="checkbox" id="skeleton" checked />Skeleton
+                overlay</label
+              >
+              <label><input type="checkbox" id="mirror" />Mirror preview</label>
+              <label
+                ><input type="checkbox" id="measurement" />Joint angles</label
+              >
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Coach and audio</legend>
+            <label
+              >Coach<select id="persona">
+                <option>Alex</option>
+                <option>Luna</option>
+                <option>Blaze</option>
+              </select></label
+            >
+            <label
+              >Feedback<select id="voice">
+                <option>Guided</option>
+                <option>Minimal</option>
+                <option>Off</option>
+              </select></label
+            ><label
+              >Voice volume<input
+                id="volume"
+                type="range"
+                min="0"
+                max="1"
+                value=".8"
+                step=".05" /></label
+            ><button id="preview-voice" disabled>Preview voice</button
+            ><button id="random" disabled>Random recorded coach</button
+            ><button id="music" aria-pressed="false">Music</button
+            ><button id="shuffle">Shuffle track</button
+            ><button id="favorite">Save coach preferences</button>
+
+            <details id="gallery">
+              <summary>Coach gallery</summary>
+              <div id="characters"></div>
+            </details>
+          </fieldset>
+          <details id="advanced-settings">
+            <summary>Practice options</summary>
+            <label
+              >Manual count adjustment<input
+                type="number"
+                min="-999"
+                max="999"
+                step="1"
+                value="0"
+                id="adjust"
+            /></label>
+            <div class="row">
+              <button id="rest" disabled>Rest</button
+              ><button id="finish-in-settings" disabled>Finish movement</button>
+            </div>
+          </details>
+        </div>
+      </dialog>
+      <section id="summary" hidden>
+        <h2 id="summary-title" tabindex="-1">Review your practice</h2>
+        <p id="summary-text"></p>
+        <label
+          >Learning notes<textarea maxlength="800" id="notes"></textarea></label
+        ><button id="save">Save session</button
+        ><button id="discard">Discard</button>
+      </section>
+      <section id="session-records">
+        <h2 id="sessions-title">My sessions</h2>
+        <div id="drafts"></div>
+        <label
+          >View<select id="filter">
+            <option>All</option>
+            <option>Learn</option>
+            <option>Exercise</option>
+          </select></label
+        ><label
+          >Exercise filter<select id="exercise-filter">
+            <option value="">All movements</option>
+            <option value="4">Push-up</option>
+            <option value="11">Squat</option>
+            <option value="17">Plank</option>
+          </select></label
+        ><label>Session date<input type="date" id="date-filter" /></label>
+        <div id="history"></div>
+        <button id="clear">Clear Coach history</button>
+        <h2 id="progress-title">My progress</h2>
+        <label
+          >Period<select id="period">
+            <option value="1">Day</option>
+            <option value="7">Week</option>
+            <option value="30">Month</option>
+          </select></label
+        >
+        <label
+          >Calendar date (UTC)<input id="progress-date" type="date"
+        /></label>
+        <div id="progress"></div>
+      </section>
+      <p id="notice" role="status"></p>
+    </main>
+  </body>
+</html>

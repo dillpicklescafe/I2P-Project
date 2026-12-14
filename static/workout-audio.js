@@ -22,10 +22,11 @@ function createWorkoutAudio(tracks, host = window, deviceStorage = true) {
   function persist() {
     if (deviceStorage) try { host.localStorage.setItem("lockin-audio", JSON.stringify(preferences)); } catch {}
   }
+  let externalSpeech = false;
   function volume() {
     host.cancelAnimationFrame(fade);
     const from = media.volume;
-    const to = preferences.music ? preferences.volume * (active ? 0.35 : 1) : 0;
+    const to = preferences.music ? preferences.volume * (active || externalSpeech ? 0.35 : 1) : 0;
     if (!preferences.music || preferences.volume === 0) { media.volume = 0; return; }
     const start = host.performance.now();
     const duration = to < from ? 300 : 1000;
@@ -139,7 +140,7 @@ function createWorkoutAudio(tracks, host = window, deviceStorage = true) {
       tone.start(); tone.stop(context.currentTime + .1);
     } catch {}
   }
-  return {preferences, voiceSupported, configure, changeTrack, start, pause, cue, say, cancel,
+  return {setExternalSpeech(value) { externalSpeech = Boolean(value); volume(); }, preferences, voiceSupported, configure, changeTrack, start, pause, cue, say, cancel,
     selectTrack(value) { if (!Number.isInteger(value) || value < 0 || value >= tracks.length || value === index) return; index = value; loadGeneration++; media.src = tracks[index][1]; message = ""; resumeMusic(); notify(); },
     get trackIndex() { return index; },
     toggleMusic() { transportPaused = !transportPaused; if (transportPaused) media.pause(); else resumeMusic(); notify(); },

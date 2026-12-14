@@ -2,6 +2,16 @@
 
 LockIn is a Flask and SQLite workout planner. An account stores your name, unfinished workout and history. Choose a goal, a maximum difficulty, equipment, a time budget and a set order. Start the previewed plan, follow each scheduled set and save the completed workout. Sign in again to resume on another browser connected to the same server.
 
+## Coach V5 Beta
+
+Sign in and open **LockIn Coach** on the HTTPS site. Choose Push-up, Squat or Plank, start the camera, and select **Begin practice**. Coach shows observed movement cycles or hold time. Camera frames and landmarks stay in the browser. Saved sessions contain counts, durations, manual adjustments and optional notes.
+
+Camera behavior and movement detection accuracy are still being tested on laptops and mobile devices. Technique-specific corrections are disabled. Higgsfield portraits, voice recordings and lip-sync clips are pending. Coach displays text feedback when those assets are unavailable.
+
+Coach adds an account-owned SQLite table when its records endpoint is first used. Keep using the service's configured persistent SQLite location. The V4.2 rollback reference is `66372fcac2132fba2be7fcf9c9282a9855ebd89d`.
+
+The browser runtime is MediaPipe Tasks Vision 0.10.22-rc.20250304 under Apache 2.0. The bundled Pose Landmarker Lite float16 model is Google's version 1 build (SHA-256 `59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a`). Its Apache 2.0 terms are identified in the [BlazePose model card](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20BlazePose%20GHUM%203D.pdf). The license text is included under `static/coach/runtime/`.
+
 ## Following a plan
 
 Choose **Same Exercise** for consecutive sets or **Alternate Exercises** to switch between movements. Open **Your Plan** or **About Your Plan** for details. **Swap** looks for a replacement that fits your goal, equipment, difficulty and time.
