@@ -17,24 +17,26 @@ from workout_storage import get_user_by_username, recent_counts, initialize_data
 class PlannerTests(unittest.TestCase):
     def test_rest_actions_validate_and_preserve_revisions(self):
         from app import update_active_workout_progress
-        a, b = [dict(e, sets=2, phase="main", level="beginner", body_area=[m])
+        a, b = [dict(e, sets=4, phase="main", level="beginner", body_area=[m])
                 for e, m in zip(exercises[:2], ["arms", "legs"])]
         seq = build_sequence([a, b])
+        rest_index = next(i for i, step in enumerate(seq) if step.get("recovery_kind") == "optional")
+        after = seq[rest_index]["key"]
         base = dict(session_id="session", revision=4, exercises=[a,b], structure_mode="stagger",
-                    sequence=seq, timing_version=2, completed_set_keys=[s["key"] for s in seq[:3]],
-                    current_key=seq[3]["key"], clock=dict(phase="Rest", remaining=15, total=15, ready=5))
+                    sequence=seq, timing_version=2, completed_set_keys=[s["key"] for s in seq[:rest_index+1]],
+                    current_key=seq[rest_index+1]["key"], clock=dict(phase="Rest", remaining=15, total=15, ready=5, after=after))
         request = dict(session_id="session", revision=4, structure_mode="stagger", notes="",
                        completed_set_keys=base["completed_set_keys"], current_key=base["current_key"],
-                       clock=dict(phase="Rest", remaining=10, total=15, ready=5))
+                       clock=dict(phase="Rest", remaining=10, total=15, ready=5, after=after))
         extended = update_active_workout_progress(base, {**request, "rest_action":"extend"})
         self.assertEqual(extended["clock"]["remaining"], 25)
         self.assertEqual(extended["clock"]["total"], 30)
         self.assertEqual(extended["estimated_seconds"], sum(s["seconds"] for s in seq) + 15)
         extended["revision"] = 5
         skipped = update_active_workout_progress(extended, {**request, "revision":5,
-            "clock":dict(phase="Rest", remaining=20, total=30, ready=5), "rest_action":"skip"})
+            "clock":dict(phase="Rest", remaining=20, total=30, ready=5, after=after), "rest_action":"skip"})
         self.assertEqual(skipped["clock"]["phase"], "Get Ready")
-        self.assertEqual(skipped["rest_events"][seq[2]["key"]]["actual_seconds"], 10)
+        self.assertEqual(skipped["rest_events"][after]["actual_seconds"], 10)
         self.assertEqual(skipped["estimated_seconds"], sum(s["seconds"] for s in seq) - 5)
         required = {**base, "sequence":[{**s, "recovery_kind":"required"} for s in seq]}
         with self.assertRaisesRegex(ValueError, "cannot be skipped"):
@@ -43,7 +45,7 @@ class PlannerTests(unittest.TestCase):
         with self.assertRaises(WorkoutConflict):
             update_active_workout_progress(extended, {**request, "rest_action":"skip"})
         # An out-of-order selection can return to an earlier unfinished set.
-        after = seq[2]["key"]
+        after = seq[rest_index]["key"]
         out_of_order = {**base, "completed_set_keys":[after], "current_key":seq[0]["key"],
                         "clock":{**base["clock"], "after":after}}
         changed = {**request, "completed_set_keys":[after], "current_key":seq[0]["key"],
@@ -66,20 +68,25 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(len(build_sequence([a])), 3)
 
     def test_rest_groups_and_explicit_rest(self):
-        a, b = [dict(e, sets=2, phase="main", level="beginner", body_area=[m])
-                for e, m in zip(exercises[:2], ["arms", "legs"])]
-        mixed = build_sequence([a,b])
-        self.assertEqual([step["recovery_seconds"] for step in mixed], [0,0,15,0])
-        self.assertEqual(mixed[2]["recovery_kind"], "optional")
-        self.assertEqual([step["transition_seconds"] for step in mixed], [5,5,5,0])
-        block = build_sequence([a,b], "block")
-        self.assertEqual([step["recovery_seconds"] for step in block], [15,0,15,0])
-        self.assertEqual(block[0]["recovery_kind"], "required")
-        self.assertEqual([step["transition_seconds"] for step in block], [0,5,0,0])
-        self.assertEqual(sum(step["seconds"] for step in block), sum(step["work_seconds"] + step["recovery_seconds"] + step["transition_seconds"] for step in block))
+        a, b = [dict(e, sets=4, phase="main", level="beginner", body_area=["arms"], equipment=[])
+                for e in exercises[:2]]
+        for mode in ("block", "stagger"):
+            with self.subTest(mode=mode):
+                steps = build_sequence([a, b], mode)
+                self.assertEqual([i + 1 for i, step in enumerate(steps) if step["recovery_seconds"]], [3, 6])
+                self.assertTrue(all(step.get("recovery_kind") == "optional" for step in steps if step["recovery_seconds"]))
+                self.assertEqual([step["transition_seconds"] for step in steps], [5] * 7 + [0])
+                self.assertTrue(all(step["seconds"] == step["work_seconds"] + step["recovery_seconds"]
+                                    + step["transition_seconds"] for step in steps))
+        short = build_sequence([dict(a, sets=4)])
+        self.assertEqual([step["recovery_seconds"] for step in short], [0, 15, 0, 0])
         a["rest_seconds"] = 30
         self.assertEqual(build_sequence([a,b])[0]["recovery_seconds"], 30)
-        self.assertEqual(build_sequence([a,b], "block")[0]["transition_seconds"], 0)
+        self.assertEqual(build_sequence([a,b], "block")[0]["recovery_kind"], "required")
+        loaded = dict(a, rest_seconds=None, level="intermediate", type="strength", equipment=["dumbbells"])
+        self.assertEqual(build_sequence([loaded], "block")[0]["recovery_kind"], "required")
+        light_advanced = dict(a, rest_seconds=None, level="advanced", type="mobility")
+        self.assertEqual(build_sequence([light_advanced], "block")[0]["recovery_seconds"], 0)
 
     def test_preview_swaps_and_invalid_ids(self):
         from app import build_recommendation
@@ -159,11 +166,14 @@ class TimedProgressTests(unittest.TestCase):
 
 class RestartTests(unittest.TestCase):
     def test_rest_controls_round_trip_and_reject_required_recovery(self):
-        with tempfile.TemporaryDirectory() as directory, patch("app.secrets.randbits", return_value=3):
+        with tempfile.TemporaryDirectory() as directory, patch("app.secrets.randbits", return_value=1):
             path = str(Path(directory) / "rest.db")
             client = create_app({"TESTING":True,"DATABASE":path}).test_client()
             client.post("/api/auth/register", json=dict(username="rest_test", password="test-password", first_name="Test", last_name="User"))
-            w = client.post("/api/active-workout", json=dict(goal="overall_fitness",level="beginner",duration=60,equipment=[])).json["active_workout"]
+            payload = dict(goal="cardio",level="beginner",duration=15,equipment=[])
+            preview = client.post("/api/recommendations", json=payload).json
+            w = client.post("/api/active-workout", json={**payload,
+                "recommendation_seed":preview["recommendation_seed"]}).json["active_workout"]
             seq = w["sequence"]
             required = next(i for i,s in enumerate(seq[:-1]) if s.get("recovery_kind") == "required")
             optional = next(i for i,s in enumerate(seq[:-1]) if s.get("recovery_kind") == "optional")
@@ -171,7 +181,7 @@ class RestartTests(unittest.TestCase):
                 step = seq[index]
                 return dict(session_id=w["session_id"], revision=revision, structure_mode="stagger", notes="",
                     completed_set_keys=[s["key"] for s in seq[:index+1]], current_key=seq[index+1]["key"],
-                    clock=dict(phase="Rest",remaining=step["recovery_seconds"],total=step["recovery_seconds"],ready=step["transition_seconds"]))
+                clock=dict(phase="Rest",remaining=step["recovery_seconds"],total=step["recovery_seconds"],ready=step["transition_seconds"],after=step["key"]))
             request = checkpoint(required, 0)
             self.assertEqual(client.put("/api/active-workout", json=request).status_code, 200)
             request["revision"] = 1
@@ -191,6 +201,112 @@ class RestartTests(unittest.TestCase):
             self.assertEqual(result.json["active_workout"]["rest_events"][seq[optional]["key"]]["status"], "skipped")
             self.assertEqual(client.get("/api/active-workout").json["active_workout"]["clock"], result.json["active_workout"]["clock"])
 
+    def test_opening_clock_and_preview_use_the_same_schedule(self):
+        with tempfile.TemporaryDirectory() as directory, patch("app.secrets.randbits", return_value=1):
+            client = create_app({"TESTING": True, "DATABASE": str(Path(directory) / "opening.db")}).test_client()
+            client.post("/api/auth/register", json=dict(username="opening", password="test-password",
+                                                        first_name="Test", last_name="User"))
+            for mode, continuation in (("stagger", "auto"), ("block", "manual")):
+                payload = dict(goal="overall_fitness", level="beginner", duration=30, equipment=[],
+                               structure_mode=mode, continue_mode=continuation)
+                preview = client.post("/api/recommendations", json=payload).json
+                active = client.post("/api/active-workout",
+                                     json={**payload, "recommendation_seed": preview["recommendation_seed"]}).json["active_workout"]
+                self.assertEqual(active["sequence"], preview["sequences"][mode])
+                self.assertEqual(preview["estimated_seconds"], active["estimated_seconds"])
+                opening = 5 if continuation == "auto" else 0
+                self.assertEqual(active["estimated_seconds"], sum(s["seconds"] for s in active["sequence"]) + opening)
+                self.assertEqual(active["opening_ready_seconds"], opening)
+                if opening:
+                    self.assertEqual(active["clock"], dict(phase="Get Ready", remaining=5, total=5, ready=0))
+                    self.assertEqual(client.get("/api/active-workout").json["active_workout"]["clock"], active["clock"])
+                else:
+                    self.assertIsNone(active.get("clock"))
+                result = client.delete("/api/active-workout", json=dict(session_id=active["session_id"], revision=active["revision"]))
+                self.assertEqual(result.status_code, 200)
+
+    def test_added_rest_and_skipped_set_survive_reload_and_save(self):
+        with tempfile.TemporaryDirectory() as directory, patch("app.secrets.randbits", return_value=3):
+            app = create_app({"TESTING": True, "DATABASE": str(Path(directory) / "controls.db")})
+            client = app.test_client()
+            client.post("/api/auth/register", json=dict(username="controls", password="test-password",
+                                                         first_name="Test", last_name="User"))
+            active = client.post("/api/active-workout", json=dict(goal="overall_fitness", level="beginner",
+                                 duration=30, equipment=[], continue_mode="auto")).json["active_workout"]
+            step = active["sequence"][0]
+            key = step["key"]
+            work = dict(phase="Workout", remaining=13, total=step["work_seconds"], ready=0)
+            payload = dict(session_id=active["session_id"], structure_mode="stagger", notes="",
+                           current_key=key, completed_set_keys=[], clock=work, revision=0)
+            # Auto starts with the server-persisted five-second Get Ready clock.
+            # Model its automatic expiry before testing controls that apply to work.
+            started = client.put("/api/active-workout", json={**payload, "clock": work})
+            self.assertEqual(started.status_code, 200, started.json)
+            active = started.json["active_workout"]
+            payload["revision"] = active["revision"]
+            response = client.put("/api/active-workout", json={**payload, "rest_action": "add"})
+            self.assertEqual(response.status_code, 200, response.json)
+            resting = response.json["active_workout"]
+            self.assertEqual(resting["clock"]["resume"], work)
+            self.assertEqual(resting["estimated_seconds"], active["estimated_seconds"] + 15)
+            self.assertEqual(client.put("/api/active-workout", json={**payload, "rest_action": "add"}).status_code, 409)
+            self.assertEqual(client.get("/api/active-workout").json["active_workout"]["clock"], resting["clock"])
+            extension = client.put("/api/active-workout", json={**payload, "clock": resting["clock"],
+                                   "revision": resting["revision"], "rest_action": "extend_added"})
+            self.assertEqual(extension.status_code, 200, extension.json)
+            self.assertEqual(extension.json["active_workout"]["clock"]["total"], 30)
+            resumed = client.put("/api/active-workout", json={**payload, "revision": extension.json["active_workout"]["revision"]})
+            self.assertEqual(resumed.status_code, 200, resumed.json)
+            skipped = client.put("/api/active-workout", json={**payload, "revision": resumed.json["active_workout"]["revision"], "rest_action": "skip_work"})
+            self.assertEqual(skipped.status_code, 200, skipped.json)
+            result = skipped.json["active_workout"]
+            self.assertEqual(result["completed_set_keys"], [])
+            self.assertEqual(result["skipped_work"], {key: 13})
+            self.assertNotEqual(result["current_key"], key)
+            self.assertEqual(result["estimated_seconds"], active["estimated_seconds"] + 30 - 13)
+            finished = {**payload, "revision": result["revision"], "current_key": result["current_key"],
+                        "completed_set_keys": [row["key"] for row in result["sequence"][1:]]}
+            self.assertEqual(client.put("/api/active-workout", json=finished).status_code, 200)
+            finished["revision"] += 1
+            self.assertEqual(client.post("/api/workouts", json=finished).status_code, 201)
+            self.assertEqual(client.post("/api/workouts", json=finished).status_code, 200)
+            history = client.get("/api/history").json
+            self.assertEqual(len(history), 1)
+            self.assertEqual(history[0]["total_sets"], len(result["sequence"]) - 1)
+            path = "/api/history/" + active["session_id"]
+            self.assertEqual(client.patch(path + "/feedback", json={"feedback": "Comfortable"}).status_code, 200)
+            self.assertEqual(client.get(path).json["plan"]["feedback"], "Comfortable")
+            other = app.test_client()
+            other.post("/api/auth/register", json=dict(username="other_controls", password="test-password",
+                                                        first_name="Other", last_name="User"))
+            self.assertEqual(other.patch(path + "/feedback", json={"feedback": "Easy"}).status_code, 404)
+
+    def test_skipping_every_set_records_zero_performed_sets(self):
+        with tempfile.TemporaryDirectory() as directory:
+            client = create_app({"TESTING": True, "DATABASE": str(Path(directory) / "skip.db")}).test_client()
+            client.post("/api/auth/register", json=dict(username="skip_all", password="test-password",
+                                                        first_name="Test", last_name="User"))
+            active = client.post("/api/active-workout", json=dict(goal="overall_fitness", level="beginner",
+                                                                 duration=15, equipment=[], continue_mode="auto")).json["active_workout"]
+            def progress(clock):
+                return dict(session_id=active["session_id"], revision=active["revision"],
+                            structure_mode=active["structure_mode"], current_key=active["current_key"],
+                            completed_set_keys=[], clock=clock)
+            for step in active["sequence"]:
+                clock = dict(phase="Workout", remaining=step["work_seconds"], total=step["work_seconds"], ready=0)
+                response = client.put("/api/active-workout", json=progress(clock))
+                self.assertEqual(response.status_code, 200, response.json)
+                active = response.json["active_workout"]
+                response = client.put("/api/active-workout", json={**progress(clock), "rest_action": "skip_work"})
+                self.assertEqual(response.status_code, 200, response.json)
+                active = response.json["active_workout"]
+            saved = client.post("/api/workouts", json=progress(active["clock"]))
+            self.assertEqual(saved.status_code, 201, saved.json)
+            self.assertEqual(client.get("/api/history").json[0]["total_sets"], 0)
+            detail = client.get("/api/history/" + active["session_id"]).json
+            self.assertEqual(detail["exercises"], [])
+            self.assertEqual(len(detail["plan"]["skipped_work"]), len(active["sequence"]))
+
     def test_profile_preferences_are_validated_and_isolated(self):
         from recommendation import get_available_goals, get_available_equipment
         with tempfile.TemporaryDirectory() as directory:
@@ -202,7 +318,7 @@ class RestartTests(unittest.TestCase):
             values = dict(goal=get_available_goals()[0], level="beginner", duration=30, structure_mode="stagger",
                 continue_mode="auto", equipment=get_available_equipment()[:1], theme="dark",
                 audio=dict(voice="guided", effects=False, music=True, volume=.65, shuffle=False, loop=False, track=0))
-            self.assertEqual(first.put("/api/profile/preferences", json=values).status_code, 200)
+            self.assertEqual(first.put("/api/profile/preferences", json={**values, "equipment": ["Low-Bar"]}).status_code, 200)
             self.assertEqual(second.get("/api/profile/preferences").json["preferences"], {})
             changed = {**values,"theme":"light","equipment":[],"goal":""}
             self.assertEqual(second.put("/api/profile/preferences", json=changed).status_code, 200)

@@ -399,7 +399,7 @@ def save_workout(session, db_path=DATABASE_NAME, user_id=None, expected_revision
     if not session.get("completed"):
         raise ValueError("Only completed workouts can be saved.")
 
-    if not session.get("exercises"):
+    if not session.get("exercises") and not session.get("plan", {}).get("skipped_work"):
         raise ValueError("Workout must contain at least one exercise.")
     if user_id is not None and (
         not isinstance(user_id, int)

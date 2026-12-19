@@ -96,6 +96,41 @@ class RecommendationTests(unittest.TestCase):
         for exercise in results:
             self.assertEqual(exercise["equipment"], [])
 
+    def test_equipment_aliases_preserve_low_bar_and_reject_distinct_bar_types(self):
+        from recommendation import normalize_equipment
+        self.assertEqual(normalize_equipment([" Low-Bar ", "dumbbell", "Bands"]),
+                         ["bar", "dumbbells", "resistance_band"])
+        self.assertEqual(normalize_equipment(["No Equipment"]), [])
+        for item in ["barbell", "pull-up bar"]:
+            with self.assertRaises(ValueError):
+                normalize_equipment([item])
+
+    def test_joint_equipment_targets_count_distinct_exercises(self):
+        for seed in (3, 17):
+            plan = recommend_workout("upper_body_strength", "advanced",
+                                     ["Dumbbell", "Resistance Bands"], 60, random_seed=seed)
+            for item in ("dumbbells", "resistance_band"):
+                ids = {e["id"] for e in plan if item in e["equipment"]}
+                self.assertGreaterEqual(len(ids), 3)
+            self.assertGreaterEqual(sum(e["level"] == "advanced" for e in plan[1:-1]), 2)
+            for style in ("block", "stagger"):
+                self.assertLessEqual(sum(s["seconds"] for s in build_sequence(plan, style)), 3600)
+
+        kit = ["bench", "dumbbells", "resistance_band"]
+        plan = recommend_workout("upper_body_strength", "advanced", kit, 60, random_seed=17)
+        self.assertGreater(len(plan[1:-1]), 6)
+        self.assertTrue(all(len({e["id"] for e in plan if item in e["equipment"]}) >= 3 for item in kit))
+
+    def test_short_plan_recovers_joint_equipment_coverage(self):
+        kit = ["bar", "dumbbells", "resistance_band"]
+        plan = recommend_workout("upper_body_strength", "advanced", kit, 15, random_seed=17)
+        required = {"bar": 1, "dumbbells": 3, "resistance_band": 3}
+        self.assertTrue(any(e["level"] == "advanced" for e in plan[1:-1]))
+        for item, target in required.items():
+            self.assertGreaterEqual(len({e["id"] for e in plan if item in e["equipment"]}), target)
+        for style in ("block", "stagger"):
+            self.assertLessEqual(sum(s["seconds"] for s in build_sequence(plan, style)), 900)
+
     def test_difficulty_filtering(self):
         results = filter_exercises("cardio", "intermediate", [])
         for exercise in results:

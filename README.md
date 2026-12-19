@@ -16,11 +16,14 @@ The browser runtime is MediaPipe Tasks Vision 0.10.22-rc.20250304 under Apache 2
 
 Choose **Same Exercise** for consecutive sets or **Alternate Exercises** to switch between movements. Open **Your Plan** or **About Your Plan** for details. **Swap** looks for a replacement that fits your goal, equipment, difficulty and time.
 
-Focus Mode shows the exercise, instructions, timer and next step. The instruction timeline highlights a sentence when Voice Coach starts speaking it. Open Set list to see the planned rest and preparation periods. Auto moves through timed work and scheduled rest. Use **Done** to confirm repetitions. Manual lets you start the next step yourself after rest. Saved records distinguish elapsed timed intervals from user-confirmed sets. The timer restores at its latest saved checkpoint with playback paused.
+Focus Mode shows the exercise, instructions, timer and next step. Auto advances through scheduled work, recovery and preparation from one Start, then saves the recap. The recap accepts optional feedback after saving. For repetition sets the timer uses an estimated pace and history records the timed interval. Manual keeps the user's controls for repetition confirmation and continuation. A restored timer opens paused at its latest saved checkpoint.
+
+Use **Add rest +15s** to pause the current work interval for timed rest. **Skip set** advances the schedule and records the skip separately from performed sets. Required recovery stays in the schedule. Open Set list to review the sequence.
 
 Open **Audio** for Guided, Minimal or Off, music playback and sound effects. Guided uses the exercise catalog’s instructions. Use **Replay instructions** or open **Instructions** on screen. **Settings** holds continuation mode, wake lock and keyboard shortcuts. Fullscreen depends on browser support.
 
-After the last set, **Finish workout** saves the session and optional feedback. The recap shows the recorded progress, planned time and elapsed time.
+The planner considers selected equipment and tries to include three distinct movements per item within the selected goal, difficulty and time. Low Bar is the sturdy low bar used in the inverted-row instructions. Library filters match any selected equipment and display every item an exercise requires. Search, target, difficulty and goal narrow those results.
+
 
 ## Local music
 

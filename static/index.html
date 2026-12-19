@@ -210,6 +210,7 @@
         </p>
       </div>
       <section class="journey-panel"><details><summary>Your Plan</summary><ol id="journey"></ol></details>
+        <details id="preview-schedule" hidden><summary>Set list and timing</summary><ol id="preview-timeline"></ol></details>
         <details><summary>About Your Plan</summary><p id="why"></p></details></section>
       <div id="workout-actions" class="workout-actions" hidden>
         <button id="start-button" class="button button-primary" type="button" hidden>
@@ -242,11 +243,21 @@
         </label>
         <div class="library-filter-group">
           <h2 id="library-equipment-title">Equipment</h2>
+          <p class="library-filter-hint">Select equipment to show exercises that use any selected item. Cards list all required equipment.</p>
           <div id="library-equipment-filters" class="library-filter-options" role="group" aria-labelledby="library-equipment-title"></div>
         </div>
         <div class="library-filter-group">
           <h2 id="library-target-title">Target</h2>
           <div id="library-target-filters" class="library-filter-options" role="group" aria-labelledby="library-target-title"></div>
+        </div>
+        <div class="library-extra-filters">
+          <label for="library-level">Difficulty
+            <select id="library-level"><option value="">All difficulties</option></select>
+          </label>
+          <label for="library-goal">Goal
+            <select id="library-goal"><option value="">All goals</option></select>
+          </label>
+          <button type="button" id="library-clear" class="library-filter-chip" disabled>Clear filters</button>
         </div>
       </section>
       <p id="library-status" class="status-message" role="status" aria-live="polite"></p>
@@ -255,7 +266,7 @@
         <p id="library-result-count" aria-live="polite"></p>
       </div>
       <div id="library-exercise-grid" class="library-exercise-grid"></div>
-      <p id="library-empty" class="empty-state library-empty" hidden>No exercises match these filters.</p>
+      <p id="library-empty" class="empty-state library-empty" hidden>No exercises match these filters. Try clearing a filter or changing the search.</p>
     </section>
 
     <section id="page-tracker" class="app-page" hidden>
@@ -435,7 +446,7 @@
             <ol id="instruction-timeline" class="instruction-timeline" aria-label="Exercise instructions"></ol>
             <div id="clock-card">
               <div class="clock-face" aria-hidden="true"></div><div><strong id="clock-phase"></strong><span id="clock-time" role="timer" aria-live="off"></span><small id="clock-caption">Time left · <span id="clock-percent"></span> complete</small></div>
-              <p id="clock-next"></p><div class="clock-controls"><button type="button" id="clock-toggle">Start</button><button type="button" id="clock-extra">Take more rest</button><button type="button" id="clock-skip" hidden>Skip optional rest</button></div>
+              <p id="clock-next"></p><div class="clock-controls"><button type="button" id="clock-toggle">Start</button><button type="button" id="clock-extra">Take more rest</button><button type="button" id="clock-skip" hidden>Skip optional rest</button><button type="button" id="work-skip" hidden>Skip set</button></div>
             </div>
             <button id="complete-step-button" class="button button-primary" type="button">
               Complete set
@@ -450,6 +461,7 @@
             <p id="workout-completion-message" class="workout-completion-message" role="status" aria-live="polite"></p>
             <label id="feel-label">How did your workout feel?
               <select id="feel"><option value="">Optional</option><option>Easy</option><option>Comfortable</option><option>Challenging</option></select></label>
+            <p id="feedback-save-status" class="status-message" role="status" hidden></p>
             <button id="recap-history" hidden>View Workout History</button><button id="recap-home" hidden>Back to Home</button>
             <button id="finish-workout-button" class="button button-primary" type="button" hidden>
               Finish workout

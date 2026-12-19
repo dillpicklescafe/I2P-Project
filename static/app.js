@@ -107,7 +107,8 @@ function openWorkoutSheet() {
   requestAnimationFrame(() => {
     if (!workoutSheet.hidden) workoutSheet.classList.add("is-open");
   });
-  el("clock-toggle").focus();
+  if (allSetsSettled() && continuation === "auto" && currentWorkoutSessionId) void finishWorkout();
+  else el("clock-toggle").focus();
   updateWakeLock();
 }
 
@@ -187,7 +188,9 @@ function makeElement(tag, className, text) {
   return element;
 }
 
+let equipmentLabels = {};
 function prettyLabel(value) {
+  if (Object.hasOwn(equipmentLabels, value)) return equipmentLabels[value];
   return value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
@@ -619,11 +622,24 @@ let clockSaving = false;
 let continuation = "manual";
 let swaps = [];
 let previewEstimates = {};
+let previewSequences = {};
+let previewOpeningReady = 0;
+let openingReady = 0;
 let timedSets = new Set();
+let recapSessionId = null;
+let skippedWork = {};
+let addedRest = {};
+
+function settled(key) {
+  return completedWorkoutSteps.has(key) || Object.hasOwn(skippedWork, key);
+}
+
+function allSetsSettled() {
+  return workoutSteps.length > 0 && workoutSteps.every(({key}) => settled(key));
+}
 let restEvents = {};
 let spokenExercises = new Set();
 let preparedKey = null;
-let waitingForSpeech = false;
 const playerAudio = createWorkoutAudio(workoutTracks, window, false);
 let accountPreferences = null, accountIdentity = null, profileHydrating = false, profileAvailable = false, profileTimer = null;
 let profileWrites = Promise.resolve();
@@ -691,7 +707,7 @@ function exerciseGuidance(step, replay = false) {
   return movement.length && preparedKey === step.key ? movement : [intro, ...lines];
 }
 el("replay").onclick = () => {
-  if (!currentWorkoutSessionId || waitingForSpeech) return;
+  if (!currentWorkoutSessionId) return;
   playerAudio.cancel();
   speakGuidance(workoutSteps[currentWorkoutStepIndex], true);
 };
@@ -725,7 +741,6 @@ playerAudio.onSpeech = (event, instruction) => {
 
 function freezeClock(stopAudio = true) {
   clockGeneration++;
-  waitingForSpeech = false;
   if (deadline && clockState) clockState.remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
   deadline = 0;
   clearInterval(stepTimer);
@@ -754,31 +769,36 @@ function paintClock() {
   el("clock-card").dataset.phase = phase;
   el("clock-card").style.setProperty("--remaining", percent + "%");
   const previous = workoutSteps.find(item => item.key === clockState.after) || workoutSteps[currentWorkoutStepIndex - 1];
-  el("clock-phase").textContent = waitingForSpeech ? "Get Ready" : phase === "Rest" && previous?.recovery_kind !== "optional" ? "Recovery" : phase;
+  el("clock-phase").textContent = phase !== "Rest" ? phase
+    : clockState.resume ? "Added rest" : previous?.recovery_kind === "optional" ? "Rest" : "Recovery";
   el("clock-percent").textContent = (100 - percent) + "%";
-  el("clock-caption").hidden = waitingForSpeech;
-  el("clock-time").textContent = waitingForSpeech ? "Listen" : [Math.floor(remaining / 60), remaining % 60].map(n => String(n).padStart(2,"0")).join(":");
-  const prefix = phase === "Get Ready" ? "Get ready for" : phase === "Rest" ? "Rest before" : "Next:";
+  el("clock-time").textContent = [Math.floor(remaining / 60), remaining % 60].map(n => String(n).padStart(2,"0")).join(":");
+  const prefix = phase === "Rest" && clockState.resume ? "Resume:" : "Next:";
   el("clock-next").textContent = next ? `${prefix} ${next.exercise.name}, set ${next.setNumber}` : "Final set";
   let label = "Resume";
-  if (deadline || waitingForSpeech) label = "Pause";
-  else if (phase === "Workout" && !remaining) label = "Confirm your set below";
+  if (deadline) label = "Pause";
+  else if (phase === "Workout" && !remaining) label = continuation === "auto" ? "Retry saving progress" : "Confirm your set below";
+  else if (!remaining) label = "Retry transition";
   else if (phase === "Get Ready" || (phase === "Workout" && completedWorkoutSteps.size)) label = "Start next";
-  if (!deadline && !waitingForSpeech && phase === "Workout" && !completedWorkoutSteps.size && remaining === total) label = "Start";
+  if (!deadline && phase === "Workout" && !completedWorkoutSteps.size && remaining === total) label = "Start";
   el("clock-toggle").textContent = label;
-  completeStepButton.hidden = phase !== "Workout" || (step?.exercise.reps == null && continuation === "auto" && remaining > 0 && !completedWorkoutSteps.has(step.key));
-  el("clock-toggle").hidden = phase === "Workout" && !remaining && !waitingForSpeech;
+  const performed = completedWorkoutSteps.has(step?.key);
+  completeStepButton.textContent = performed ? "Mark set incomplete" : continuation === "auto" ? "Finish set early" : "Done";
+  completeStepButton.hidden = phase !== "Workout" || Object.hasOwn(skippedWork, step?.key)
+    || (step?.exercise.reps == null && continuation === "auto" && remaining > 0 && !performed);
+  el("clock-toggle").hidden = allSetsSettled() || (phase === "Workout" && !remaining && continuation !== "auto");
   completeStepButton.disabled = workoutProgressSaving || clockSaving || phase !== "Workout";
-  el("clock-toggle").disabled = clockSaving || workoutProgressSaving || (!remaining && phase === "Workout");
+  el("clock-toggle").disabled = clockSaving || workoutProgressSaving || (phase === "Workout" && !remaining && completedWorkoutSteps.has(step?.key));
   el("session-mode").value = continuation;
-  el("session-mode-tip").textContent = continuation === "auto" ? "Timed sets advance automatically. Confirm repetitions when finished." : "Start each next step when you are ready.";
+  el("session-mode-tip").textContent = continuation === "auto" ? "Start once. Your workout continues automatically." : "Start each next step when you are ready.";
   el("session-mode").disabled = clockSaving || workoutProgressSaving;
   el("clock-extra").disabled = clockSaving || workoutProgressSaving;
-  el("clock-skip").hidden = phase !== "Rest" || previous?.recovery_kind !== "optional";
+  el("clock-skip").hidden = phase !== "Rest" || !!clockState.resume || previous?.recovery_kind !== "optional";
+  el("work-skip").hidden = phase !== "Workout" || settled(step?.key);
+  el("work-skip").disabled = clockSaving || workoutProgressSaving;
   el("clock-skip").disabled = clockSaving || workoutProgressSaving;
-  el("clock-extra").hidden = false;
-  completeStepButton.disabled ||= waitingForSpeech;
-  el("clock-extra").textContent = phase === "Rest" ? "Extend rest +15s" : "Take a break";
+  el("clock-extra").hidden = phase === "Get Ready" || (phase === "Workout" && settled(step?.key));
+  el("clock-extra").textContent = phase === "Rest" ? "Extend rest +15s" : "Add rest +15s";
 }
 
 async function checkpointClock() {
@@ -796,7 +816,7 @@ async function clockExpired() {
   freezeClock(false);
   playerAudio.endSentence();
   if (clockState.phase === "Workout") {
-    if (workoutSteps[currentWorkoutStepIndex].exercise.reps == null) {
+    if (continuation === "auto" || workoutSteps[currentWorkoutStepIndex].exercise.reps == null) {
       await completeSet(true);
       return;
     }
@@ -805,8 +825,10 @@ async function clockExpired() {
     return; // Repetitions require user confirmation.
   }
   const generation = clockGeneration;
+  const expired = clockState;
   const wasReady = clockState.phase === "Get Ready";
-  if (clockState.phase === "Rest" && clockState.ready) clockState = newClock("Get Ready", clockState.ready, 0, clockState.after);
+  if (clockState.phase === "Rest" && clockState.resume) clockState = clockState.resume;
+  else if (clockState.phase === "Rest" && clockState.ready) clockState = newClock("Get Ready", clockState.ready, 0, clockState.after);
   else clockState = newClock("Workout", workoutSteps[currentWorkoutStepIndex].work_seconds);
   paintClock();
   renderWorkoutStepCarousel();
@@ -814,7 +836,14 @@ async function clockExpired() {
     await checkpointClock();
     if (generation === clockGeneration && continuation === "manual" && !wasReady) playerAudio.say(["Start when you are ready."]);
     if (generation === clockGeneration && (continuation === "auto" || wasReady) && !el("end-dialog").open && workoutSheet.classList.contains("is-open")) runClock();
-  } catch (error) { activeStepMessage.textContent = error.message; }
+  } catch (error) {
+    if (generation === clockGeneration) {
+      clockState = expired;
+      paintClock();
+      renderWorkoutStepCarousel();
+      activeStepMessage.textContent = error.message;
+    }
+  }
 }
 
 function speakSetup(step) {
@@ -824,8 +853,11 @@ function speakSetup(step) {
 }
 
 function runClock() {
-  if (deadline || waitingForSpeech || !clockState) return;
-  if (!clockState.remaining && clockState.phase === "Workout") return paintClock();
+  if (deadline || !clockState) return;
+  if (!clockState.remaining) {
+    if ((continuation === "auto" || clockState.phase !== "Workout") && !workoutProgressSaving && !clockSaving) void clockExpired();
+    return paintClock();
+  }
   const step = workoutSteps[currentWorkoutStepIndex];
   const needsSetup = playerAudio.voiceSupported && playerAudio.preferences.voice === "guided" &&
     preparedKey !== step.key && !spokenExercises.has(step.exercise.id) &&
@@ -844,7 +876,9 @@ function runClock() {
     });
   } else speakGuidance(step);
   paintClock();
+  const generation = clockGeneration;
   stepTimer = setInterval(() => {
+    if (generation !== clockGeneration || !deadline) return;
     clockState.remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
     paintClock();
     if (!clockState.remaining) clockExpired();
@@ -852,7 +886,7 @@ function runClock() {
 }
 
 el("clock-toggle").onclick = async () => {
-  if (deadline || waitingForSpeech) {
+  if (deadline) {
     freezeClock();
     paintClock();
     try { await checkpointClock(); } catch (error) { activeStepMessage.textContent = error.message; }
@@ -872,31 +906,43 @@ el("session-mode").onchange = async () => {
     activeStepMessage.textContent = error.message;
   }
 };
-async function adjustRest(action) {
-  if (clockSaving || workoutProgressSaving || clockState?.phase !== "Rest") return;
+async function changeInterval(action) {
+  const step = workoutSteps[currentWorkoutStepIndex];
+  if (!currentWorkoutSessionId || !step || clockSaving || workoutProgressSaving) return;
   const wasRunning = Boolean(deadline);
+  const expectedPhase = action === "add" || action === "skip_work" ? "Workout" : "Rest";
+  if (clockState?.phase !== expectedPhase) return;
   freezeClock(false);
   clockSaving = true;
   paintClock();
   try {
-    const saved = await saveProgress(workoutSteps[currentWorkoutStepIndex].key, false, action);
+    const saved = await saveProgress(step.key, false, action);
     clockState = saved.clock;
     restEvents = saved.rest_events || {};
-    el("workout-duration").textContent = `${Math.ceil(saved.estimated_seconds / 60)} min estimated`;
-    if (action === "skip") playerAudio.cancel();
-    renderWorkoutStepCarousel();
-    activeStepMessage.textContent = action === "extend" ? "Rest extended by 15 seconds." : "Optional rest skipped.";
-    if (wasRunning && (action === "extend" || continuation === "auto")) runClock();
-  } catch (error) { activeStepMessage.textContent = error.message; }
-  finally { clockSaving = false; paintClock(); }
+    skippedWork = saved.skipped_work || {};
+    addedRest = saved.added_rest || {};
+    currentWorkoutStepIndex = workoutSteps.findIndex(entry => entry.key === saved.current_key);
+    el("workout-duration").textContent = `${formatDuration(saved.estimated_seconds)} planned`;
+    if (action === "skip" || action === "skip_work") playerAudio.endSentence();
+    renderCurrentWorkoutStep(allSetsSettled() ? "All scheduled intervals finished." : "", true);
+    if (allSetsSettled() && continuation === "auto") await finishWorkout();
+    else if (!allSetsSettled() && (action === "add"
+      || action === "skip_work" && clockState.phase === "Rest"
+      || wasRunning && (continuation === "auto" || clockState.phase === "Rest"))) runClock();
+  } catch (error) {
+    activeStepMessage.textContent = error.message;
+    if (wasRunning) runClock();
+  } finally {
+    clockSaving = false;
+    if (clockState) paintClock();
+  }
 }
-el("clock-skip").onclick = () => adjustRest("skip");
-el("clock-extra").onclick = async () => {
-  if (clockState.phase === "Rest") return adjustRest("extend");
-  freezeClock(); paintClock();
-  activeStepMessage.textContent = "Take as much time as you need. Resume when ready.";
-  try { await checkpointClock(); } catch (error) { activeStepMessage.textContent = error.message; }
-};
+
+el("clock-skip").onclick = () => changeInterval("skip");
+el("work-skip").onclick = () => changeInterval("skip_work");
+el("clock-extra").onclick = () => changeInterval(
+  clockState.phase === "Rest" ? (clockState.resume ? "extend_added" : "extend") : "add"
+);
 
 function renderCurrentWorkoutStep(message = "", keepSpeech = false) {
   const step = workoutSteps[currentWorkoutStepIndex];
@@ -904,6 +950,8 @@ function renderCurrentWorkoutStep(message = "", keepSpeech = false) {
 
   el("recap-history").hidden = el("recap-home").hidden = true;
   el("feel-label").hidden = false;
+  el("feedback-save-status").hidden = true;
+  recapSessionId = null;
   const { exercise, exerciseIndex, setNumber } = step;
   freezeClock(!keepSpeech);
   activeStepPosition.textContent = `Exercise ${exerciseIndex + 1} of ${currentExercises.length}`;
@@ -915,7 +963,7 @@ function renderCurrentWorkoutStep(message = "", keepSpeech = false) {
 
   activeStepPrescription.replaceChildren();
   let prescription = "";
-  if (exercise.reps !== null) prescription = `${exercise.reps} reps`;
+  if (exercise.reps !== null) prescription = `${exercise.reps} reps target`;
   else if (exercise.hold_seconds !== null) prescription = `${formatDuration(exercise.hold_seconds)} hold`;
   else if (exercise.work_seconds !== null) prescription = `${formatDuration(exercise.work_seconds)} work`;
   if (prescription) activeStepPrescription.append(makeElement("li", "active-step-main-prescription", prescription));
@@ -937,11 +985,8 @@ function renderCurrentWorkoutStep(message = "", keepSpeech = false) {
   activeStepAnimation.replaceChildren(
     createExerciseMedia(exercise, "active-exercise-media", "active-step-placeholder", true)
   );
-  const isComplete = completedWorkoutSteps.has(step.key);
-  const workoutComplete = workoutSteps.length > 0
-    && completedWorkoutSteps.size === workoutSteps.length;
+  const workoutComplete = allSetsSettled();
   const shouldFocusFinishButton = workoutComplete && workoutCompletionOverlay.hidden;
-  completeStepButton.textContent = isComplete ? "Mark set incomplete" : "Done";
   finishWorkoutButton.hidden = !workoutComplete;
   workoutCompletionOverlay.hidden = !workoutComplete;
   workoutSheetPanel.classList.toggle("workout-complete", workoutComplete);
@@ -957,11 +1002,14 @@ function renderWorkoutProgress() {
     const segment = makeElement("span", "workout-progress-segment");
     segment.setAttribute("aria-hidden", "true");
     segment.classList.toggle("is-complete", completedWorkoutSteps.has(step.key));
+    segment.classList.toggle("is-skipped", Object.hasOwn(skippedWork, step.key));
     segment.classList.toggle("is-current", index === currentWorkoutStepIndex);
     return segment;
   }));
   workoutProgress.setAttribute("aria-valuemax", String(workoutSteps.length));
-  workoutProgress.setAttribute("aria-valuenow", String(completedWorkoutSteps.size));
+  const skipped = Object.keys(skippedWork).length;
+  workoutProgress.setAttribute("aria-valuenow", String(completedWorkoutSteps.size + skipped));
+  workoutProgress.setAttribute("aria-valuetext", `${completedWorkoutSteps.size} performed, ${skipped} skipped`);
   renderWorkoutStepCarousel();
 }
 
@@ -1042,6 +1090,7 @@ function createExerciseThumbnail(exercise, mediaClass, placeholderClass) {
 function renderWorkoutStepCarousel() {
   workoutStepCarousel.replaceChildren(...workoutSteps.flatMap((step, index) => {
     const completed = completedWorkoutSteps.has(step.key);
+    const skipped = Object.hasOwn(skippedWork, step.key);
     const thumbnail = makeElement("button", "workout-step-thumbnail");
     thumbnail.type = "button";
     thumbnail.classList.toggle("is-current", index === currentWorkoutStepIndex);
@@ -1049,7 +1098,7 @@ function renderWorkoutStepCarousel() {
     thumbnail.setAttribute("aria-current", index === currentWorkoutStepIndex ? "step" : "false");
     thumbnail.setAttribute(
       "aria-label",
-      `${step.exercise.name}, set ${step.setNumber}${completed ? ", completed" : ""}`
+      `${step.exercise.name}, set ${step.setNumber}${completed ? ", completed" : skipped ? ", skipped" : ""}`
     );
 
     thumbnail.append(createExerciseThumbnail(
@@ -1061,12 +1110,12 @@ function renderWorkoutStepCarousel() {
     details.append(
       makeElement("span", "workout-step-thumbnail-name", step.exercise.name),
       makeElement("span", "workout-step-thumbnail-set", `Set ${step.setNumber}`),
-      makeElement("span", "workout-step-thumbnail-status", completed ? "Complete" : index === currentWorkoutStepIndex ? "Current" : "Upcoming")
+      makeElement("span", "workout-step-thumbnail-status", completed ? "Complete" : skipped ? "Skipped" : index === currentWorkoutStepIndex ? "Current" : "Upcoming")
     );
     thumbnail.append(details);
     thumbnail.append(makeElement("span", "workout-step-thumbnail-check", completed ? "✓" : ""));
     thumbnail.addEventListener("click", async () => {
-      if (completeStepButton.disabled || finishWorkoutButton.disabled || workoutProgressSaving || clockSaving) return;
+      if (completeStepButton.disabled || finishWorkoutButton.disabled || workoutProgressSaving || clockSaving || skipped || clockState?.phase !== "Workout") return;
       workoutProgressSaving = true;
       freezeClock();
       const previousClock = clockState;
@@ -1086,6 +1135,12 @@ function renderWorkoutStepCarousel() {
       }
     });
     const rows = [thumbnail];
+    if (addedRest[step.key]) {
+      const current = index === currentWorkoutStepIndex && !!clockState?.resume;
+      const row = makeElement("div", "schedule-period", `Added rest · ${formatDuration(addedRest[step.key])}`);
+      row.classList.toggle("is-current", current);
+      rows.unshift(row);
+    }
     for (const [phase, duration] of [["Rest", step.recovery_seconds], ["Get Ready", step.transition_seconds]]) {
       if (!duration) continue;
       const event = phase === "Rest" ? restEvents[step.key] : null;
@@ -1093,16 +1148,23 @@ function renderWorkoutStepCarousel() {
       const shownDuration = duration + (event?.added_seconds || 0);
       const row = makeElement("div", "schedule-period", `${label} · ${formatDuration(shownDuration)}`);
       const nextIsCurrent = clockState?.after ? clockState.after === step.key : index + 1 === currentWorkoutStepIndex;
-      const current = nextIsCurrent && clockState?.phase === phase;
+      const current = nextIsCurrent && !clockState?.resume && clockState?.phase === phase;
       row.classList.toggle("is-current", current);
-      const periodComplete = completed && !current && (!nextIsCurrent || (phase === "Rest" && clockState?.phase !== "Rest"));
+      const periodComplete = (completed || skipped) && !current && (!nextIsCurrent || (phase === "Rest" && clockState?.phase !== "Rest"));
       row.classList.toggle("is-complete", periodComplete);
       row.textContent += event?.status === "skipped" ? ` · Skipped after ${formatDuration(event.actual_seconds)}` : current ? " · Current" : periodComplete ? " · Complete" : " · Upcoming";
       rows.push(row);
     }
     return rows;
   }));
-  const currentThumbnail = workoutStepCarousel.querySelector(".is-current");
+  if (openingReady) {
+    const row = makeElement("div", "schedule-period", `Get Ready · ${formatDuration(openingReady)}`);
+    const firstReady = currentWorkoutStepIndex === 0 && clockState?.phase === "Get Ready" && !clockState.after;
+    row.classList.toggle("is-current", firstReady);
+    row.classList.toggle("is-complete", !firstReady);
+    workoutStepCarousel.prepend(row);
+  }
+  const currentThumbnail = workoutStepCarousel.querySelector(".workout-step-thumbnail.is-current");
   if (currentThumbnail && currentThumbnail.closest("details")?.open) {
     currentThumbnail.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "nearest", inline: "center" });
   }
@@ -1128,8 +1190,11 @@ function renderActiveWorkout(workout) {
   spokenExercises = new Set();
   preparedKey = null;
   timedSets = new Set(workout.timed_set_keys || []);
+  skippedWork = workout.skipped_work || {};
+  addedRest = workout.added_rest || {};
   restEvents = workout.rest_events || {};
   clockState = workout.clock || null;
+  openingReady = workout.opening_ready_seconds || 0;
   el("feel").value = "";
   continuation = workout.continue_mode || "manual";
   currentRevision = workout.revision;
@@ -1158,7 +1223,7 @@ function renderActiveWorkout(workout) {
   });
   document.querySelector("#workout-focus").textContent = prettyLabel(workout.goal);
   document.querySelector("#workout-level").textContent = prettyLabel(workout.level);
-  document.querySelector("#workout-duration").textContent = `${Math.ceil(workout.estimated_seconds / 60)} min estimated`;
+  document.querySelector("#workout-duration").textContent = `${formatDuration(workout.estimated_seconds)} planned`;
   workoutActions.hidden = false;
   startButton.hidden = true;
   saveAndClearButton.hidden = false;
@@ -1190,6 +1255,8 @@ function hideGeneratedWorkout() {
   workoutSteps = [];
   currentWorkoutStepIndex = 0;
   completedWorkoutSteps.clear();
+  skippedWork = {};
+  addedRest = {};
   finishWorkoutButton.hidden = true;
   workoutCompletionOverlay.hidden = true;
   workoutSheetPanel.classList.remove("workout-complete");
@@ -1301,6 +1368,32 @@ function renderJourney() {
   el("why").textContent = `Goal: ${prettyLabel(currentGoal)}. Difficulty ceiling: ${prettyLabel(currentLevel)}. ${kit.length ? "Equipment used: " + kit.join(", ") : "No equipment required"}. ${el("workout-duration").textContent} within your ${currentDuration}-minute budget.`;
 }
 
+function renderPreviewSchedule() {
+  const mode = el("structure-mode").value;
+  const steps = previewSequences[mode];
+  const panel = el("preview-schedule");
+  panel.hidden = Boolean(currentWorkoutSessionId) || !currentExercises.length || !steps?.length;
+  if (panel.hidden) return;
+  const ready = el("continue-mode").value === "auto" ? previewOpeningReady : 0;
+  const rows = [];
+  const add = (label, seconds) => rows.push(makeElement("li", "", `${label} · ${formatDuration(seconds)}`));
+  if (ready) add("Get Ready", ready);
+  for (const step of steps) {
+    const exercise = currentExercises.find(item => item.id === step.exercise_id);
+    add(`${exercise.name}, set ${step.set_number}`, step.work_seconds);
+    if (step.recovery_seconds) add(step.recovery_kind === "required" ? "Recovery" : "Rest", step.recovery_seconds);
+    if (step.transition_seconds) add("Get Ready", step.transition_seconds);
+  }
+  el("preview-timeline").replaceChildren(...rows);
+  el("workout-duration").textContent = `${formatDuration(previewEstimates[mode] + ready)} planned`;
+}
+
+function loadPreviewTiming(data) {
+  previewEstimates = data.estimates;
+  previewSequences = data.sequences;
+  previewOpeningReady = data.opening_ready_seconds;
+}
+
 async function swapExercise(id) {
   if (startButton.disabled || currentWorkoutSessionId) return;
   const originalPreview = currentExercises;
@@ -1311,12 +1404,12 @@ async function swapExercise(id) {
   try {
     const data = await requestJson("/api/recommendations", {method:"POST", headers:{"Content-Type":"application/json"},
       body:JSON.stringify({goal:currentGoal, level:currentLevel, duration:currentDuration, equipment:currentEquipment,
-        structure_mode:el("structure-mode").value, swaps:next, recommendation_seed:currentRecommendationSeed})});
+        structure_mode:el("structure-mode").value, continue_mode:el("continue-mode").value, swaps:next, recommendation_seed:currentRecommendationSeed})});
     if (currentWorkoutSessionId || currentExercises !== originalPreview) return;
-    previewEstimates = data.estimates;
+    loadPreviewTiming(data);
     swaps = next;
     currentExercises = data.exercises;
-    el("workout-duration").textContent = Math.ceil(previewEstimates[el("structure-mode").value] / 60) + " min estimated";
+    renderPreviewSchedule();
     plannerMessage.textContent = data.limitation || "";
     renderExercises();
   } catch (error) {
@@ -1339,22 +1432,51 @@ function renderExercises() {
     }
     return card;
   }));
+  renderPreviewSchedule();
   renderJourney();
 }
 
 
+function sameClockCheckpoint(saved, expected) {
+  if (!saved || !expected) return saved === expected;
+  return ["phase", "remaining", "total", "ready", "after"].every(field => saved[field] === expected[field])
+    && sameClockCheckpoint(saved.resume, expected.resume);
+}
+
 async function saveProgress(currentKey, keepalive = false, restAction = null) {
-  const saved = await requestJson("/api/active-workout", {
+  const payload = {
+    session_id: currentWorkoutSessionId, revision: currentRevision,
+    structure_mode: currentWorkoutStructureMode, completed_set_keys: [...completedWorkoutSteps],
+    continue_mode: continuation, timed_set_keys: [...timedSets], clock: clockState, current_key: currentKey, notes: currentWorkoutNotes,
+    ...(restAction ? {rest_action:restAction} : {}),
+  };
+  const request = {
     keepalive, method: "PUT", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      session_id: currentWorkoutSessionId, revision: currentRevision,
-      structure_mode: currentWorkoutStructureMode, completed_set_keys: [...completedWorkoutSteps],
-      continue_mode: continuation, timed_set_keys: [...timedSets], clock: clockState, current_key: currentKey, notes: currentWorkoutNotes,
-      ...(restAction ? {rest_action:restAction} : {}),
-    }),
-  });
-  if (currentWorkoutSessionId === saved.active_workout.session_id) currentRevision = saved.active_workout.revision;
-  return saved.active_workout;
+    body: JSON.stringify(payload),
+  };
+  let workout;
+  try {
+    ({active_workout: workout} = await requestJson("/api/active-workout", request));
+  } catch (error) {
+    if (keepalive || restAction || (error.status && error.status < 500)) throw error;
+    // A lost response can follow a committed write. Inspect its revision before retrying.
+    const {active_workout: latest} = await requestJson("/api/active-workout");
+    const equalKeys = (saved, expected) => saved.length === expected.length && expected.every(key => saved.includes(key));
+    if (!latest || latest.session_id !== payload.session_id) throw error;
+    if (latest.revision === payload.revision) {
+      ({active_workout: workout} = await requestJson("/api/active-workout", request));
+    } else if (latest.revision === payload.revision + 1 && latest.current_key === payload.current_key
+        && latest.continue_mode === payload.continue_mode && latest.structure_mode === payload.structure_mode
+        && latest.notes === payload.notes && sameClockCheckpoint(latest.clock, payload.clock)
+        && equalKeys(latest.completed_set_keys, payload.completed_set_keys)
+        && equalKeys(latest.timed_set_keys || [], payload.timed_set_keys)) {
+      workout = latest;
+    } else {
+      throw error;
+    }
+  }
+  if (currentWorkoutSessionId === workout.session_id) currentRevision = workout.revision;
+  return workout;
 }
 
 completeStepButton.addEventListener("click", () => completeSet(false));
@@ -1362,7 +1484,7 @@ completeStepButton.addEventListener("click", () => completeSet(false));
 async function completeSet(fromTimer) {
   if (workoutCloseInProgress) return;
   const step = workoutSteps[currentWorkoutStepIndex];
-  if (!step || clockState?.phase !== "Workout" || workoutProgressSaving) return;
+  if (!step || clockState?.phase !== "Workout" || workoutProgressSaving || clockSaving || Object.hasOwn(skippedWork, step.key)) return;
 
   if (!currentWorkoutSessionId) {
     activeStepMessage.textContent = "Please start your workout first.";
@@ -1384,8 +1506,8 @@ async function completeSet(fromTimer) {
     if (fromTimer) timedSets.add(step.key);
 
     const next = workoutSteps.findIndex((item, index) =>
-      index > currentWorkoutStepIndex && !completedWorkoutSteps.has(item.key));
-    const firstRemaining = workoutSteps.findIndex((item) => !completedWorkoutSteps.has(item.key));
+      index > currentWorkoutStepIndex && !settled(item.key));
+    const firstRemaining = workoutSteps.findIndex((item) => !settled(item.key));
     if (firstRemaining >= 0) currentWorkoutStepIndex = next >= 0 ? next : firstRemaining;
   }
 
@@ -1397,22 +1519,25 @@ async function completeSet(fromTimer) {
     playerAudio.endSentence();
     const nextStep = workoutSteps[currentWorkoutStepIndex];
     clockState = newClock("Workout", nextStep.work_seconds);
-    if (completedWorkoutSteps.has(step.key) && completedWorkoutSteps.size < workoutSteps.length) {
+    if (completedWorkoutSteps.has(step.key) && !allSetsSettled()) {
       if (step.recovery_seconds) clockState = newClock("Rest", step.recovery_seconds, step.transition_seconds, step.key);
       else if (step.transition_seconds) clockState = newClock("Get Ready", step.transition_seconds, 0, step.key);
     }
     await saveProgress(workoutSteps[currentWorkoutStepIndex].key);
-    const message = completedWorkoutSteps.size === workoutSteps.length
-      ? "All workout sets are complete. Progress saved!"
+    const message = allSetsSettled()
+      ? (continuation === "auto" ? "All scheduled intervals finished." : "All workout sets are complete. Progress saved!")
       : completedWorkoutSteps.has(step.key)
         ? "Set completed. Progress saved!"
         : "Set marked incomplete. Progress saved!";
 
-    renderCurrentWorkoutStep(completedWorkoutSteps.size === workoutSteps.length ? message : "", true);
-    if (completedWorkoutSteps.size === workoutSteps.length) playerAudio.afterSentence(() => {
-      if (completedWorkoutSteps.size === workoutSteps.length) { playerAudio.pause(); updateWakeLock(); }
+    renderCurrentWorkoutStep(allSetsSettled() ? message : "", true);
+    if (allSetsSettled() && continuation === "auto") {
+      await finishWorkout();
+    }
+    if (allSetsSettled()) playerAudio.afterSentence(() => {
+      if (allSetsSettled()) { playerAudio.pause(); updateWakeLock(); }
     });
-    if (completedWorkoutSteps.size < workoutSteps.length && (clockState.phase === "Rest" || continuation === "auto")) runClock();
+    if (!allSetsSettled() && (clockState.phase === "Rest" || continuation === "auto")) runClock();
 
   } catch (error) {
     // Restore the previous state if saving fails.
@@ -1452,9 +1577,12 @@ el("end-now").addEventListener("click", async (event) => {
   }
 });
 
-finishWorkoutButton.addEventListener("click", async () => {
-  if (completedWorkoutSteps.size !== workoutSteps.length) {
-    activeStepMessage.textContent = "Complete all sets before finishing.";
+finishWorkoutButton.addEventListener("click", () => finishWorkout());
+
+async function finishWorkout() {
+  if (!currentWorkoutSessionId || finishWorkoutButton.disabled) return;
+  if (!allSetsSettled()) {
+    activeStepMessage.textContent = "Finish or skip each scheduled set before saving.";
     return;
   }
 
@@ -1463,7 +1591,7 @@ finishWorkoutButton.addEventListener("click", async () => {
   finishWorkoutButton.textContent = "Saving...";
 
   try {
-    const saved = await requestJson("/api/workouts", {
+    const completionRequest = {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
@@ -1475,7 +1603,15 @@ finishWorkoutButton.addEventListener("click", async () => {
         completed_set_keys: [...completedWorkoutSteps],
         notes: currentWorkoutNotes
       })
-    });
+    };
+    let saved;
+    try {
+      saved = await requestJson("/api/workouts", completionRequest);
+    } catch (error) {
+      if (error.status && error.status < 500) throw error;
+      // The session ID makes resubmission safe if the response was lost.
+      saved = await requestJson("/api/workouts", completionRequest);
+    }
 
     const detail = await requestJson("/api/history/" + encodeURIComponent(saved.session_id));
     currentWorkoutSessionId = null;
@@ -1485,10 +1621,13 @@ finishWorkoutButton.addEventListener("click", async () => {
     workoutCompletionOverlay.hidden = false;
     workoutSheetPanel.classList.add("workout-complete");
     el("recap-history").hidden = el("recap-home").hidden = false;
-    el("feel-label").hidden = true;
+    recapSessionId = continuation === "auto" ? saved.session_id : null;
+    el("feel-label").hidden = !recapSessionId;
     const sets = detail.exercises.reduce((n,e) => n + e.sets_completed, 0);
     const elapsed = detail.elapsed_seconds == null ? "" : " · " + formatDuration(detail.elapsed_seconds) + " — Total time";
-    workoutCompletionMessage.textContent = `Saved · ${prettyLabel(detail.goal)} · ${detail.exercises.length} exercises · ${sets} sets (${detail.plan.timed_set_keys?.length || 0} timed) · ${Math.ceil(detail.plan.estimated_seconds/60)} min planned${elapsed}`;
+    const skipped = Object.keys(detail.plan.skipped_work || {}).length;
+    const skippedLabel = skipped ? ` · ${skipped} skipped` : "";
+    workoutCompletionMessage.textContent = `Saved · ${prettyLabel(detail.goal)} · ${detail.exercises.length} exercises · ${sets} sets (${detail.plan.timed_set_keys?.length || 0} finished by timer)${skippedLabel} · ${formatDuration(detail.plan.estimated_seconds)} planned${elapsed}`;
     playerAudio.say(["Session saved."]);
     el("recap-history").focus();
     await Promise.all([loadHistory(), loadStats()]);
@@ -1499,7 +1638,28 @@ finishWorkoutButton.addEventListener("click", async () => {
     finishWorkoutButton.disabled = false;
     finishWorkoutButton.textContent = "Finish workout";
   }
-});
+}
+
+el("feel").onchange = async (event) => {
+  const id = recapSessionId;
+  if (!id) return; // Manual mode submits the value with its Finish action.
+  const field = event.currentTarget;
+  const status = el("feedback-save-status");
+  field.disabled = true;
+  status.hidden = false;
+  status.textContent = "Saving feedback…";
+  try {
+    await requestJson(`/api/history/${encodeURIComponent(id)}/feedback`, {
+      method: "PATCH", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({feedback: field.value}),
+    });
+    if (recapSessionId === id) status.textContent = "Feedback saved.";
+  } catch (error) {
+    if (recapSessionId === id) status.textContent = error.message;
+  } finally {
+    field.disabled = false;
+  }
+};
 
 function renderEmptyWorkout(goal, level, duration, message) {
   currentGoal = goal;
@@ -1794,6 +1954,7 @@ async function loadOptions() {
     const options = await requestJson("/api/options");
     goalOptions.replaceChildren(...options.goals.map(renderGoalCard));
     goalTrigger.disabled = options.goals.length === 0;
+    equipmentLabels = options.equipment_labels;
     equipmentOptions.replaceChildren(...options.equipment.map(renderEquipmentOption));
   } catch (error) {
     plannerMessage.textContent = error.message;
@@ -1826,6 +1987,10 @@ function renderLibraryExercise(exercise) {
     "library-exercise-placeholder"
   ));
   card.append(makeElement("h3", "library-exercise-title", exercise.name));
+  const requiredEquipment = exercise.equipment.length
+    ? exercise.equipment.map(prettyLabel).join(", ")
+    : "No equipment";
+  card.append(makeElement("p", "library-exercise-equipment", requiredEquipment));
   attachExercisePreview(card, exercise);
   return card;
 }
@@ -1833,17 +1998,16 @@ function renderLibraryExercise(exercise) {
 function matchesLibraryEquipment(exercise) {
   if (selectedLibraryEquipment.size === 0) return true;
 
-  const availableEquipment = new Set(
-    [...selectedLibraryEquipment].filter((item) => item !== "__no_equipment__")
-  );
-  if (exercise.equipment.length === 0) {
-    return availableEquipment.size > 0 || selectedLibraryEquipment.has("__no_equipment__");
-  }
-  return exercise.equipment.every((item) => availableEquipment.has(item));
+  return (exercise.equipment.length === 0 && selectedLibraryEquipment.has("__no_equipment__"))
+    || exercise.equipment.some((item) => selectedLibraryEquipment.has(item));
 }
 
 function filterLibraryExercises() {
   const query = librarySearchInput.value.trim().toLowerCase();
+  const level = el("library-level").value;
+  const goal = el("library-goal").value;
+  el("library-clear").disabled = !(librarySearchInput.value || level || goal
+    || selectedLibraryEquipment.size || selectedLibraryTargets.size);
   const filteredExercises = libraryExercises.filter((exercise) => {
     const matchesName = exercise.name.toLowerCase().includes(query);
     const matchesEquipment = matchesLibraryEquipment(exercise);
@@ -1853,7 +2017,8 @@ function filterLibraryExercises() {
           ? exercise.type === "cardio"
           : exercise.body_area.includes(target)
       ));
-    return matchesName && matchesEquipment && matchesTarget;
+    return matchesName && matchesEquipment && matchesTarget
+      && (!level || exercise.level === level) && (!goal || exercise.goals.includes(goal));
   });
 
   libraryResultCount.textContent = `${filteredExercises.length} ${
@@ -1871,6 +2036,10 @@ async function loadLibrary() {
   try {
     const data = await requestJson("/api/library");
     libraryExercises = data.exercises;
+    for (const [select, values] of [["library-level", data.levels], ["library-goal", data.goals]]) {
+      el(select).append(...values.map(value => new Option(prettyLabel(value), value)));
+    }
+    equipmentLabels = data.equipment_labels;
     const equipmentOptions = data.equipment.map((item) => ({ value: item, label: prettyLabel(item) }));
     equipmentOptions.push({ value: "__no_equipment__", label: "No equipment" });
     renderLibraryFilterOptions(
@@ -2116,6 +2285,20 @@ appNav.addEventListener("click", (event) => {
 });
 
 librarySearchInput.addEventListener("input", filterLibraryExercises);
+for (const id of ["library-level", "library-goal"]) el(id).onchange = filterLibraryExercises;
+el("library-clear").onclick = () => {
+  librarySearchInput.value = el("library-level").value = el("library-goal").value = "";
+  selectedLibraryEquipment.clear();
+  selectedLibraryTargets.clear();
+  for (const container of [libraryEquipmentFilters, libraryTargetFilters]) {
+    for (const chip of container.querySelectorAll('[aria-pressed="true"]')) {
+      chip.setAttribute("aria-pressed", "false");
+      chip.classList.remove("is-selected");
+    }
+  }
+  filterLibraryExercises();
+  librarySearchInput.focus();
+};
 
 authForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -2237,7 +2420,7 @@ plannerForm.addEventListener("submit", async (event) => {
         goal: goalSelect.value,
         level,
         equipment: [...equipmentOptions.querySelectorAll("input:checked")].map((input) => input.value),
-        duration, structure_mode: el("structure-mode").value,
+        duration, structure_mode: el("structure-mode").value, continue_mode: el("continue-mode").value,
       }),
     });
     if (!data.exercises.length) {
@@ -2249,7 +2432,7 @@ plannerForm.addEventListener("submit", async (event) => {
     currentEquipment = [...equipmentOptions.querySelectorAll("input:checked")]
       .map((input) => input.value);
     swaps = [];
-    previewEstimates = data.estimates;
+    loadPreviewTiming(data);
     currentExercises = data.exercises;
     currentDuration = duration;
     currentRecommendationSeed = data.recommendation_seed;
@@ -2439,14 +2622,17 @@ checkSession();
 
 el("structure-mode").onchange = () => {
   if (!currentWorkoutSessionId && currentExercises.length && previewEstimates[el("structure-mode").value]) {
-    el("workout-duration").textContent = Math.ceil(previewEstimates[el("structure-mode").value] / 60) + " min estimated";
+    renderPreviewSchedule();
     plannerMessage.textContent = "";
     renderJourney();
   }
   el("style-tip").textContent = el("structure-mode").value === "block" ? "Finish one exercise before moving on." : "Switch between different exercises.";
 };
 el("continue-mode").onchange = () => {
-  el("mode-tip").textContent = el("continue-mode").value === "auto" ? "Timed sets advance on their own. Confirm reps with Done." : "Start the next exercise whenever you’re ready.";
+  el("mode-tip").textContent = el("continue-mode").value === "auto"
+    ? "Start once. Get Ready begins automatically."
+    : "Start the next exercise whenever you’re ready.";
+  if (!workoutSection.hidden && !currentWorkoutSessionId) renderPreviewSchedule();
 };
 
 for (const [id, page] of [["recap-home","build"],["recap-history","tracker"]]) {
@@ -2455,7 +2641,7 @@ for (const [id, page] of [["recap-home","build"],["recap-history","tracker"]]) {
 
 function saveLeavingCheckpoint() {
   if (!currentWorkoutSessionId || workoutProgressSaving || clockSaving) return;
-  if (!deadline && !waitingForSpeech) return;
+  if (!deadline) return;
   freezeClock();
   clockSaving = true;
   paintClock();

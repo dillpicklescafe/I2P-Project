@@ -63,10 +63,10 @@ def calculate_total_duration(session):
     return total
 
 
-def complete_workout(session):
+def complete_workout(session, *, allow_empty=False):
     """Mark a workout session as completed."""
 
-    if not session["exercises"]:
+    if not session["exercises"] and not allow_empty:
         raise ValueError("Cannot complete an empty workout.")
 
     session["completed"] = True

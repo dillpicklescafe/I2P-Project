@@ -13,9 +13,17 @@
  for(const theme of ['dark','light']) for(const width of [320,390,768,1024,1440,1920]) {
   await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
   await new Promise(resolve => setTimeout(resolve, 120));
-  const expr = `(() => { document.documentElement.dataset.theme='${theme}'; const dialog=document.querySelector('dialog[open]'); const root=dialog || document.documentElement; const overflow=dialog ? root.scrollWidth-root.clientWidth : root.scrollWidth-innerWidth; const rect=dialog?.getBoundingClientRect(); return {overflow,wide:rect && (rect.left < -1 || rect.right > innerWidth+1), focus:!!document.querySelector(':focus-visible'), w:innerWidth, rect:rect && {left:rect.left,right:rect.right,width:rect.width}, offenders:[...document.querySelectorAll("body *")].filter(e=>(e.getBoundingClientRect().right>innerWidth+1 || e.getBoundingClientRect().left< -1)).slice(0,8).map(e=>e.tagName+"."+e.className)}; })()`;
+  const expr = `(() => { document.documentElement.dataset.theme='${theme}'; const dialog=document.querySelector('dialog[open]'); const root=dialog || document.documentElement; const overflow=dialog ? root.scrollWidth-root.clientWidth : root.scrollWidth-innerWidth; const rect=dialog?.getBoundingClientRect(); return {overflow,wide:rect && (rect.left < -1 || rect.right > innerWidth+1), focus:!!document.querySelector(':focus-visible'), w:innerWidth, rect:rect && {left:rect.left,right:rect.right,width:rect.width}, offenders:[...document.querySelectorAll("body *")].filter(e=>(e.getBoundingClientRect().right>innerWidth+1 || e.getBoundingClientRect().left< -1)).slice(0,8).map(e=>e.tagName+"#"+e.id+"."+e.className+" in "+e.parentElement?.id+"."+e.parentElement?.className)}; })()`;
   const value=(await send('Runtime.evaluate',{expression:expr,returnByValue:true})).result.value;
   if(value.overflow>1 || value.wide) issues.push({theme,width,...value});
+  if (process.env.LOCKIN_MATRIX_CAPTURE === "1" &&
+      ["plan", "library", "player", "recap", "rest", "ready", "advanced-plan"].includes(label) &&
+      ((width === 390 && theme === "light") || (width === 1440 && theme === "dark"))) {
+    const fs = require("node:fs/promises");
+    await fs.mkdir("screenshots", {recursive:true});
+    const shot = await send("Page.captureScreenshot", {format:"png"});
+    await fs.writeFile(`screenshots/v51-${label}-${theme}-${width}.png`, Buffer.from(shot.data,"base64"));
+  }
  }
  await send('Runtime.evaluate',{expression:`document.documentElement.dataset.theme=${JSON.stringify(original.result.value)}`});
  await send('Emulation.clearDeviceMetricsOverride');

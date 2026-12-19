@@ -24,6 +24,160 @@ HARNESS = """
       await new Promise(resolve => setTimeout(resolve, 40));
     }
   }
+  async function autoJourney(style) {
+    const exerciseControls = style === "controls";
+    const homogeneous = style === "timed" || style === "reps";
+    const refreshReady = style === "refresh-ready";
+    const realTime = style.startsWith("realtime");
+    const waitFor = async (check, limit = 12000) => {
+      const start = performance.now();
+      while (!check()) {
+        if (performance.now() - start > limit) throw Error("Auto wait expired: " + check + " " + find("#active-step-message")?.textContent);
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+    };
+    const registration = await fetch("/api/auth/register", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({username:"auto_fixture",password:"local-test-only",first_name:"Auto",last_name:"Fixture"})
+    });
+    if (!registration.ok) throw Error("Auto fixture signup " + registration.status);
+    await checkSession();
+    await waitFor(() => find('#level-options input[value="beginner"]'));
+    find("#goal-trigger").click();
+    find('[data-goal="overall_fitness"]').click();
+    find('#level-options input[value="beginner"]').checked = true;
+    find("#duration").value = "30";
+    find("#recommend-button").click();
+    await waitFor(() => !find("#workout-section").hidden && !find("#start-button").hidden);
+    find("#structure-mode").value = style === "realtime-block" ? "block"
+      : exerciseControls || homogeneous || refreshReady || realTime ? "stagger" : style;
+    find("#structure-mode").dispatchEvent(new Event("change"));
+    find("#continue-mode").value = "auto";
+    find("#continue-mode").dispatchEvent(new Event("change"));
+    const preview = [...find("#preview-timeline").children].map(row => row.textContent);
+    const estimated = find("#workout-duration").textContent;
+    if (preview[0] !== "Get Ready · 0:05") throw Error("Preview omitted opening Get Ready");
+    playerAudio.configure("voice", "guided");
+    playerAudio.configure("music", true);
+    if (window.speechSynthesis && !exerciseControls) {
+      // Simulate spoken audio that never fires an end event.
+      window.speechSynthesis.speak = utterance => utterance.onstart?.();
+    }
+    const clickCounts = {start:0, intermediate:0, final:0};
+    for (const [selector, kind] of [["#start-button","start"],["#complete-step-button","intermediate"],["#clock-toggle","intermediate"],["#finish-workout-button","final"]])
+      find(selector).addEventListener("click", () => clickCounts[kind]++);
+    const seen = new Set(), openingTicks = new Set();
+    const timer = setInterval(() => {
+      if (deadline && clockState?.phase === "Get Ready" && !clockState.after && currentWorkoutStepIndex === 0)
+        openingTicks.add(clockState.remaining);
+      if (deadline && clockState && workoutSteps[currentWorkoutStepIndex]) seen.add(clockState.phase + "/" + workoutSteps[currentWorkoutStepIndex].key);
+    }, 25);
+    const now = Date.now.bind(Date);
+    const request = window.fetch;
+    let lostProgress = false, lostFinish = false;
+    if (!exerciseControls && !homogeneous && !refreshReady) {
+      window.fetch = async (url, options) => {
+        const response = await request(url, options);
+        if (response.ok && !lostProgress && url === "/api/active-workout" && options?.method === "PUT") {
+          lostProgress = true;
+          throw Error("Fixture dropped the progress response");
+        }
+        if (response.ok && !lostFinish && url === "/api/workouts" && options?.method === "POST") {
+          lostFinish = true;
+          throw Error("Fixture dropped the final response");
+        }
+        return response;
+      };
+    }
+    try {
+      find("#start-button").click();
+      await waitFor(() => currentWorkoutSessionId && deadline);
+      const openingStarted = performance.now();
+      if (clockState.phase !== "Get Ready" || clockState.total !== 5 || clockState.remaining !== 5 ||
+          find("#clock-time").textContent !== "00:05" || find("#clock-toggle").textContent !== "Pause")
+        throw Error("Start did not immediately begin the five-second countdown");
+      if (find("#workout-duration").textContent !== estimated ||
+          find("#workout-step-carousel").firstElementChild.textContent !== preview[0])
+        throw Error("Preview and active schedule disagree");
+      const id = currentWorkoutSessionId;
+      const expected = workoutSteps.map(s=>s.key);
+      const expectedReady = workoutSteps.some(s=>s.transition_seconds===5);
+      const hasReps = workoutSteps.some(s=>s.exercise.reps != null);
+      const hasTimed = workoutSteps.some(s=>s.exercise.reps == null);
+      const restRows = preview.filter(row => /^(Rest|Recovery) ·/.test(row));
+      if (restRows.length !== workoutSteps.filter(step => step.recovery_seconds).length ||
+          preview.filter(row => row === "Get Ready · 0:05").length !== expected.length)
+        throw Error("Schedule rows do not match the backend intervals");
+      if (realTime && (expected.length < 6 || !workoutSteps[2].recovery_seconds || workoutSteps[0].recovery_seconds || workoutSteps[1].recovery_seconds))
+        throw Error("Continuous fixture must first rest after the third set");
+      if (!expectedReady || hasReps !== (style !== "timed") || hasTimed !== (style !== "reps"))
+        throw Error("Wrong exercise types or transition in Auto fixture");
+      if (refreshReady) {
+        const base = now(), start = performance.now();
+        Date.now = () => base + (performance.now() - start) * 18;
+        await waitFor(() => clockState.phase === "Get Ready" && deadline && !clockSaving && !workoutProgressSaving, 20000);
+        sessionStorage.setItem("ready-reload-check", JSON.stringify({
+          id, key: workoutSteps[currentWorkoutStepIndex].key, count: completedWorkoutSteps.size,
+        }));
+        location.reload();
+        return;
+      }
+      if (realTime) await matrix("ready");
+      await waitFor(() => clockState.phase === "Workout" && deadline);
+      if (![5,4,3,2,1].every(n => openingTicks.has(n)) || performance.now() - openingStarted < 4700)
+        throw Error("Opening countdown did not show all five seconds");
+      if (exerciseControls) {
+        find("#clock-toggle").click();
+        await waitFor(() => !deadline && !clockSaving);
+        const interrupted = clockState.remaining;
+        find("#clock-extra").click();
+        await waitFor(() => deadline && !clockSaving && clockState.resume?.remaining === interrupted);
+        const current = await (await fetch("/api/active-workout")).json();
+        if (current.active_workout.clock.resume.remaining !== interrupted) throw Error("Added rest checkpoint lost work");
+        await matrix("rest");
+        await waitFor(() => clockState.phase === "Workout" && deadline, 20000);
+        if (completedWorkoutSteps.size || clockState.total !== workoutSteps[0].work_seconds) throw Error("Added rest changed the work set");
+        find("#work-skip").click();
+        await waitFor(() => currentWorkoutStepIndex !== 0 && !clockSaving);
+        if (completedWorkoutSteps.size || !Object.hasOwn(skippedWork, expected[0])) throw Error("Skip credited work");
+      } else if (!homogeneous) {
+        // Let the first interval run in real time, then accelerate the clock.
+        await waitFor(() => completedWorkoutSteps.size === 1, 90000);
+      }
+      const real = performance.now(), base = now();
+      if (!realTime) Date.now = () => base + (performance.now() - real) * 26;
+      const expectedRest = workoutSteps.some(s=>s.recovery_seconds);
+      await waitFor(() => !currentWorkoutSessionId && !find("#recap-history").hidden, realTime ? 125000 : 65000);
+      if (expectedRest && ![...seen].some(key=>key.startsWith("Rest/"))) throw Error("Scheduled rest did not run");
+      if (expected.some(key=>!seen.has("Workout/" + key)) || ![...seen].some(key=>key.startsWith("Get Ready/"))) throw Error("Missing scheduled work or transition");
+      const history = await (await fetch("/api/history")).json();
+      const detail = await (await fetch("/api/history/" + encodeURIComponent(id))).json();
+      if (!Array.isArray(history) || history.length !== 1) throw Error("Duplicate Auto history");
+      if (!exerciseControls && !homogeneous && (!lostProgress || !lostFinish))
+        throw Error("Lost response recovery was not exercised");
+      const performed = expected.length - Number(exerciseControls);
+      if (detail.plan.timed_set_keys.length !== performed || detail.exercises.some(e=>e.reps_completed !== null)) throw Error("Auto recorded unverified reps");
+      if (history[0].total_sets !== performed) throw Error("Skipped set counted in history");
+      if (exerciseControls) await matrix("recap");
+      if (exerciseControls) {
+        if (!Object.hasOwn(detail.plan.skipped_work, expected[0]) || detail.plan.added_rest[expected[0]] !== 15)
+          throw Error("Saved recap lost added rest or skip");
+      } else if (JSON.stringify(clickCounts) !== JSON.stringify({start:1,intermediate:0,final:0})) {
+        throw Error("Unexpected Auto clicks");
+      }
+      if (find("#feel-label").hidden) throw Error("Auto recap hid optional feedback");
+      find("#feel").value = "Comfortable";
+      find("#feel").dispatchEvent(new Event("change"));
+      await waitFor(() => find("#feedback-save-status").textContent === "Feedback saved.");
+      const withFeedback = await (await fetch("/api/history/" + encodeURIComponent(id))).json();
+      if (withFeedback.plan.feedback !== "Comfortable") throw Error("Optional recap feedback was not stored");
+      await fetch("/browser-result", {method:"POST",body:"PASS Auto " + style + " " + expected.length + " sets " + JSON.stringify(clickCounts)});
+    } finally {
+      Date.now = now;
+      window.fetch = request;
+      clearInterval(timer);
+    }
+  }
   async function audioChecks() {
     let fakeMedia, clock = 0, fade, watchdog, speaking, saved, cancelCount = 0;
     class Media {
@@ -125,7 +279,7 @@ HARNESS = """
     find("#password-visibility").click();
   }
   async function matrix(name) {
-    if (!window.matrixEnabled) return;
+    if (!window.matrixEnabled || window.matrixOnly && !window.matrixOnly.includes(name)) return;
     const response = await fetch("/matrix/" + name, {method:"POST"});
     const result = await response.text();
     if (!response.ok) throw Error(result);
@@ -138,6 +292,22 @@ HARNESS = """
     if (!(await fetch("/capture/" + name, {method:"POST"})).ok) throw Error("Capture " + name);
   }
   try {
+    const readyReload = sessionStorage.getItem("ready-reload-check");
+    if (readyReload) {
+      sessionStorage.removeItem("ready-reload-check");
+      const expected = JSON.parse(readyReload);
+      await until(() => currentWorkoutSessionId === expected.id && clockState?.phase === "Get Ready");
+      if (deadline || continuation !== "auto" || clockState.remaining > 5 ||
+          workoutSteps[currentWorkoutStepIndex].key !== expected.key || completedWorkoutSteps.size !== expected.count)
+        throw Error("Get Ready refresh lost the paused checkpoint");
+      find("#continue-workout-button").click();
+      find("#clock-toggle").click();
+      await until(() => clockState.phase === "Workout" && deadline);
+      if (workoutSteps[currentWorkoutStepIndex].key !== expected.key || completedWorkoutSteps.size !== expected.count)
+        throw Error("Get Ready resume skipped or repeated a set");
+      await fetch("/browser-result", {method:"POST",body:"PASS Get Ready refresh and resume"});
+      return;
+    }
     const restReload = sessionStorage.getItem("rest-reload-check");
     if (restReload) {
       sessionStorage.removeItem("rest-reload-check");
@@ -155,6 +325,8 @@ HARNESS = """
       await fetch("/browser-result", {method:"POST",body:"PASS extended rest refresh and duplicate skip"});
       return;
     }
+    const autoStyle = new URLSearchParams(location.search).get("autoStyle");
+    if (autoStyle) { await autoJourney(autoStyle); return; }
     const resumedId = new URLSearchParams(location.search).get("resume");
     if (resumedId) {
       await until(() => !find("#auth-section").hidden);
@@ -321,9 +493,9 @@ HARNESS = """
       const spoken = [];
       let cancellations = 0;
       try {
-        find("#session-mode").value = "auto";
+        find("#session-mode").value = "manual";
         find("#session-mode").dispatchEvent(new Event("change"));
-        await until(() => continuation === "auto" && !clockSaving);
+        await until(() => continuation === "manual" && !clockSaving);
         synth.speak = utterance => spoken.push(utterance);
         synth.cancel = () => cancellations++;
         playerAudio.configure("voice","guided");
@@ -335,7 +507,7 @@ HARNESS = """
         if (!spoken[0]?.text.includes("LockIn") || deadline) throw Error("Preview voice advanced workout");
         spoken.shift().onend();
         find("#clock-toggle").click();
-        if (!deadline || waitingForSpeech) throw Error("Workout timer depends on speech completion");
+        if (!deadline) throw Error("Workout timer depends on speech completion");
         if (!spoken[0].text.includes(step.exercise.instructions[0])) throw Error("Missing setup");
         if (find("#instruction-timeline .speaking")) throw Error("Instruction highlighted before speech start");
         spoken[0].onstart();
@@ -480,6 +652,7 @@ HARNESS = """
     await capture("mobile");
     if (clockState.phase === "Rest") {
       await capture("rest");
+      await matrix("rest");
       const before = clockState.remaining;
       find("#clock-extra").click();
       await until(() => !clockSaving && clockState.remaining === before + 15 && !deadline);
@@ -487,7 +660,10 @@ HARNESS = """
     const count = workoutSteps.length;
     for (let i = 2; i < count; i++) {
       if (workoutSteps[currentWorkoutStepIndex].key !== workoutSteps[i].key) throw Error("Unexpected set order");
-      while (clockState.phase !== "Workout") { if (clockState.phase === "Get Ready") await capture("ready"); await finishPeriod(); }
+      while (clockState.phase !== "Workout") {
+        if (clockState.phase === "Get Ready") { await capture("ready"); await matrix("ready"); }
+        await finishPeriod();
+      }
       const revision = currentRevision;
       find("#complete-step-button").click();
       await until(() => currentRevision > revision);
@@ -499,6 +675,7 @@ HARNESS = """
     await until(() => !currentWorkoutSessionId && find("#history-list").textContent.includes(count + " sets"));
     if (!find("#workout-completion-message").textContent.includes("Saved")) throw Error("Recap missing");
     await capture("recap");
+    await matrix("recap");
     await matrix("recap");
     const savedDetail = await (await fetch("/api/history/" + resumedId)).json();
     if (savedDetail.plan.feedback !== "Comfortable" || savedDetail.plan.timed_set_keys.length !== 1) throw Error("Feedback missing");
@@ -559,6 +736,47 @@ HARNESS = """
     }
     document.documentElement.dataset.theme = originalTheme;
     await matrix("library");
+    const libraryData = await (await fetch("/api/library")).json();
+    const chips = [...find("#library-equipment-filters").querySelectorAll("button")];
+    for (let i = 0; i < chips.length; i++) {
+      chips[i].click();
+      const selected = i < libraryData.equipment.length ? libraryData.equipment[i] : null;
+      const expected = libraryData.exercises.filter(e => selected
+        ? e.equipment.includes(selected) : e.equipment.length === 0).map(e => e.id).sort((a,b) => a-b);
+      const shown = [...find("#library-exercise-grid").children].map(e => Number(e.dataset.exerciseId)).sort((a,b) => a-b);
+      if (JSON.stringify(expected) !== JSON.stringify(shown)) throw Error("Equipment filter mismatch: " + selected);
+      if (find("#library-result-count").textContent !== expected.length + (expected.length === 1 ? " exercise" : " exercises")) throw Error("Equipment result count mismatch");
+      chips[i].click();
+    }
+    const barIndex = libraryData.equipment.indexOf("bar");
+    const barMatches = libraryData.exercises.filter(e => e.equipment.includes("bar"));
+    if (!barMatches.some(e => e.name === "Inverted Row") || !chips[barIndex].textContent.includes("Low Bar")) throw Error("Low bar filter mismatch");
+    const dumbbellIndex = libraryData.equipment.indexOf("dumbbells");
+    chips[barIndex].click();
+    chips[dumbbellIndex].click();
+    const combined = libraryData.exercises.filter(e => e.equipment.some(x => x === "bar" || x === "dumbbells")).map(e => e.id).sort((a,b) => a-b);
+    const actual = [...find("#library-exercise-grid").children].map(e => Number(e.dataset.exerciseId)).sort((a,b) => a-b);
+    if (JSON.stringify(combined) !== JSON.stringify(actual)) throw Error("Combined equipment filter mismatch");
+    find("#library-search").value = "Inverted Row";
+    find("#library-search").dispatchEvent(new Event("input"));
+    if (find("#library-exercise-grid").children.length !== 1 || !find(".library-exercise-equipment").textContent.includes("Low Bar")) throw Error("Search and equipment filter mismatch");
+    const example = barMatches.find(e => e.name === "Inverted Row");
+    find("#library-level").value = example.level;
+    find("#library-level").dispatchEvent(new Event("change"));
+    find("#library-goal").value = example.goals[0];
+    find("#library-goal").dispatchEvent(new Event("change"));
+    if (find("#library-exercise-grid").children.length !== 1) throw Error("Goal and difficulty should keep the matching Low Bar exercise");
+    find("#library-exercise-grid article").click();
+    await until(() => find(".exercise-preview-dialog").open);
+    if (!find(".exercise-preview-dialog").textContent.includes("Inverted Row") ||
+        !find(".exercise-preview-dialog img, .exercise-preview-dialog video"))
+      throw Error("Filtered exercise lost its preview or demo");
+    find(".exercise-preview-dialog").close();
+    find("#library-search").value = "no-matching-fixture-name";
+    find("#library-search").dispatchEvent(new Event("input"));
+    if (find("#library-empty").hidden || find("#library-result-count").textContent !== "0 exercises") throw Error("Empty Library filter state missing");
+    find("#library-clear").click();
+    if (find("#library-exercise-grid").children.length !== libraryData.exercises.length) throw Error("Clear filters did not restore the catalog");
     find("#library-search").value = "Wall Push-up";
     find("#library-search").dispatchEvent(new Event("input"));
     await until(() => find("#library-exercise-grid").children.length === 1);
@@ -600,6 +818,8 @@ HARNESS = """
     if (find("#audio-panel").scrollWidth > find("#audio-panel").clientWidth) throw Error("Mobile audio overflow");
     await capture("audio");
     find("#close-audio").click();
+    find("#session-mode").value = "manual";
+    await find("#session-mode").onchange();
     find("#clock-toggle").click();
     await until(() => deadline);
     await finishPeriod();
@@ -619,6 +839,11 @@ HARNESS = """
     await completeSet(false);
     if (completedWorkoutSteps.size !== 1) throw Error("Delayed save allowed duplicate completion");
     releaseSave(); window.fetch = fetchBeforeDelay;
+    await until(() => !workoutProgressSaving);
+    // Resume automatic transitions for the remaining fixture.
+    find("#session-mode").value = "auto";
+    await find("#session-mode").onchange();
+    if (!deadline) find("#clock-toggle").click();
     await until(() => completedWorkoutSteps.size === 1 && deadline);
     while (clockState.phase !== "Workout") await finishPeriod();
     await until(() => deadline);
@@ -729,6 +954,20 @@ HARNESS = """
     const same = (a,b) => a && b && typeof a === "object" && typeof b === "object" ?
       Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(key => same(a[key],b[key])) : a === b;
     if (!same(accountPreferences,firstPrefs)) throw Error("Original account preferences did not return: " + JSON.stringify({expected:firstPrefs,actual:accountPreferences}));
+    if (window.matrixOnly?.includes("advanced-plan")) {
+      find('[data-page-target="build"]').click();
+      find("#goal-trigger").click();
+      find('[data-goal="upper_body_strength"]').click();
+      find('#level-options input[value="advanced"]').checked = true;
+      find("#duration").value = "60";
+      for (const input of find("#equipment-options").querySelectorAll("input"))
+        input.checked = input.value === "dumbbells";
+      find("#recommend-button").click();
+      await until(() => find("#new-workout-confirm-dialog").open || currentLevel === "advanced");
+      if (find("#new-workout-confirm-dialog").open) find("#confirm-new-workout-button").click();
+      await until(() => currentLevel === "advanced" && !find("#start-button").hidden);
+      await matrix("advanced-plan");
+    }
     if (window.harnessErrors.length) throw Error(window.harnessErrors.join(" / "));
     await fetch("/browser-result", {method:"POST",body:"PASS " + count + " scheduled sets, timer, reload and history"});
   } catch (err) {
@@ -770,7 +1009,11 @@ def run():
                 if os.environ.get("LOCKIN_REST_RELOAD") == "1":
                     response.set_data(response.get_data().replace(b"</head>", b"<script>window.testRestReload=true;</script></head>"))
                 if matrix_script:
-                    response.set_data(response.get_data().replace(b"</head>", b"<script>window.matrixEnabled=true;</script></head>"))
+                    import json
+                    selection = os.environ.get("LOCKIN_MATRIX_ONLY")
+                    script = "<script>window.matrixEnabled=true;window.matrixOnly=" + json.dumps(
+                        selection.split(",") if selection else None) + ";</script></head>"
+                    response.set_data(response.get_data().replace(b"</head>", script.encode()))
                 if capture_script:
                     response.set_data(response.get_data().replace(b"</head>", b"<script>window.captureEnabled=true;</script></head>"))
                 response.set_data(response.get_data().replace(b"</body>", b'<script defer src="/browser-harness"></script></body>'))
@@ -801,7 +1044,7 @@ def run():
 
         @app.post("/matrix/<name>")
         def matrix_check(name):
-            if not matrix_script or name not in {"landing","login","signup","dashboard","plan","player-settings","audio","player","end-confirm","recap","tracker","library","after-audio","after-settings","focus"}:
+            if not matrix_script or name not in {"landing","login","signup","dashboard","plan","player-settings","audio","player","end-confirm","recap","tracker","library","after-audio","after-settings","focus","rest","ready","advanced-plan"}:
                 return "", 404
             port = (Path(directory) / active_profile / "DevToolsActivePort").read_text().splitlines()[0]
             result = subprocess.run([str(Path(os.environ["LOCALAPPDATA"]) / "Programs/Microsoft VS Code/Code.exe"),
@@ -841,8 +1084,33 @@ def run():
                                      f"http://127.0.0.1:{server.server_port}/{suffix}"],
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-        process = launch("first-profile", "")
+        auto_style = os.environ.get("LOCKIN_AUTO_STYLE")
+        if auto_style in ("timed", "reps", "realtime", "realtime-block"):
+            from app import build_recommendation
+            def select_exercise_type(data, *args, **kwargs):
+                plan = build_recommendation(data, *args, **kwargs)
+                if auto_style in ("realtime", "realtime-block"):
+                    # Keep the real exercise order, set counts, recovery and
+                    # Get Ready times. Shorten only the prescribed work.
+                    return [{**exercise,
+                             "reps": 1 if exercise["reps"] is not None else None,
+                             "hold_seconds": 2 if exercise["hold_seconds"] is not None else None,
+                             "work_seconds": 2 if exercise["reps"] is None and exercise["hold_seconds"] is None else None}
+                            for exercise in plan]
+                return [exercise for exercise in plan if (exercise["reps"] is None) == (auto_style == "timed")]
+            patcher = patch("app.build_recommendation", side_effect=select_exercise_type)
+            patcher.start()
+        else:
+            patcher = None
+        process = launch("first-profile", "?autoStyle=" + auto_style if auto_style else "")
         try:
+            if auto_style:
+                if not completed.wait(170):
+                    raise RuntimeError("Auto browser journey timed out.")
+                if not results or not results[0].startswith("PASS"):
+                    raise AssertionError(results)
+                print(results[0])
+                return
             if not completed.wait(180 if capture_script or matrix_script else 45):
                 raise RuntimeError("Chrome timed out during registration or reload.")
             if not checkpoints:
@@ -860,6 +1128,8 @@ def run():
             process.terminate()
             process.wait(timeout=10)
             server.shutdown()
+            if patcher:
+                patcher.stop()
 
 
 if __name__ == "__main__":

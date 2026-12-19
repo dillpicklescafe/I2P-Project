@@ -7,6 +7,7 @@ import sqlite3
 from contextlib import closing
 from datetime import datetime, timezone
 from functools import wraps
+from itertools import combinations
 from pathlib import Path
 
 from flask import (
@@ -23,9 +24,10 @@ from exercise_media import get_exercise_media
 from exercises import all_exercises, exercises
 from recommendation import (
     VALID_LEVELS,
-    get_available_equipment,
+    filter_exercises,
+    get_available_equipment, EQUIPMENT_LABELS, normalize_equipment, equipment_counts, EQUIPMENT_TARGET, fits_schedule,
     get_available_goals,
-    build_sequence, compatible, suitable_phase, timing,
+    build_sequence, compatible, suitable_phase, GET_READY_SECONDS,
     calculate_workout_duration,
     diagnose_empty_workout,
     recommend_workout,
@@ -84,11 +86,9 @@ def build_recommendation(data, random_seed=None, history=None):
         raise ValueError("Choose a fitness goal from the available options.")
     if not isinstance(level, str) or level not in VALID_LEVELS:
         raise ValueError("Choose beginner, intermediate, or advanced difficulty.")
-    if not isinstance(equipment, list) or any(
-        not isinstance(item, str) or item not in get_available_equipment()
-        for item in equipment
-    ):
+    if not isinstance(equipment, list):
         raise ValueError("Choose equipment from the available options.")
+    equipment = normalize_equipment(equipment)
     if (
         not isinstance(duration, int)
         or isinstance(duration, bool)
@@ -114,14 +114,19 @@ def build_recommendation(data, random_seed=None, history=None):
             raise ValueError("This preview has changed.")
         old = recommendations[index]
         others = recommendations[:index] + recommendations[index + 1:]
-        budget = duration * 60 - sum(timing(e)[2] * e["sets"] for e in others)
         choices = [e for e in exercises if e["id"] != exercise_id and e["level"] == old["level"]
                    and suitable_phase(e, old["phase"]) and set(e["equipment"]) <= set(equipment)
                    and (old["phase"] != "main" or goal in e["goals"])
-                   and compatible(e, others) and timing(e)[2] * e["sets"] <= budget]
+                   and compatible(e, others)
+                   and fits_schedule([*recommendations[:index], dict(e, phase=old["phase"]),
+                                      *recommendations[index + 1:]], duration * 60 - GET_READY_SECONDS)]
         if not choices:
             raise ValueError("No suitable replacement fits this phase, equipment and time budget.")
-        choice = min(choices, key=lambda e: ((history or {}).get(e["id"], 0),
+        def coverage_rank(exercise):
+            counts = equipment_counts([*others, exercise], equipment)
+            return tuple(-n for n in sorted(min(EQUIPMENT_TARGET, n) for n in counts.values()))
+
+        choice = min(choices, key=lambda e: (coverage_rank(e), (history or {}).get(e["id"], 0),
                      sum(o["movement_type"] == e["movement_type"] for o in others), e["id"]))
         recommendations[index] = dict(choice, phase=old["phase"])
     result = []
@@ -147,6 +152,7 @@ def build_recommendation(data, random_seed=None, history=None):
             "hold_seconds": exercise.get("hold_seconds"),
             "work_seconds": exercise.get("work_seconds"),
             "rest_seconds": exercise.get("rest_seconds"),
+            "type": exercise.get("type"),
             "duration": exercise["duration"],
             "instructions": exercise["instructions"],
             "equipment": exercise["equipment"],
@@ -240,7 +246,27 @@ def recommendation_empty_message(data):
     )
 
 
-def plan_limitation(workout, level):
+def plan_limitation(workout, level, goal=None, equipment=()):
+    selected = normalize_equipment(equipment)
+    if selected:
+        candidates = filter_exercises(goal, level, selected)
+        available = equipment_counts(candidates, selected)
+        used = equipment_counts(workout, selected)
+        gaps = []
+        for item in selected:
+            if used[item] >= EQUIPMENT_TARGET:
+                continue
+            label = EQUIPMENT_LABELS[item]
+            if available[item] < EQUIPMENT_TARGET:
+                gaps.append(f"{label}: {used[item]} included. {available[item]} goal and level matches with your equipment.")
+            else:
+                matching = [e for e in candidates if item in e["equipment"]]
+                if not any(compatible(b, [a]) and compatible(c, [a, b]) for a, b, c in combinations(matching, 3)):
+                    gaps.append(f"{label}: {used[item]} included. Matching variations overlap.")
+                else:
+                    gaps.append(f"{label}: {used[item]} included within this plan’s time and movement mix.")
+        if gaps:
+            return " ".join(gaps)
     main = [e for e in workout if e["phase"] == "main"]
     if main and all(e["level"] != level for e in main):
         return "The available time and equipment fit easier main movements."
@@ -256,11 +282,11 @@ def prepare_workout(workout):
     if "sequence" not in workout:
         workout["structure_mode"] = "block"
         workout["sequence"] = build_sequence(workout["exercises"], "block")
-    if workout.get("timing_version") != 2:
+    if workout.get("timing_version") not in (2, 3):
         # Existing sessions retain IDs, prescriptions, ordering and completion keys.
         workout["sequence"] = build_sequence(workout["exercises"], workout["structure_mode"])
         workout["timing_version"] = 2
-    completed = set(workout["completed_set_keys"])
+    completed = set(workout["completed_set_keys"]) | workout.get("skipped_work", {}).keys()
     pending = [step for step in workout["sequence"] if step["key"] not in completed]
     workout["remaining_sets"] = len(pending)
     workout["status"] = "active" if pending else "ready_to_finish"
@@ -269,7 +295,20 @@ def prepare_workout(workout):
     workout["estimated_seconds"] = sum(step["seconds"] for step in workout["sequence"]) + sum(
         event.get("added_seconds", 0) - event.get("skipped_seconds", 0)
         for event in workout.get("rest_events", {}).values())
+    workout["estimated_seconds"] += (workout.get("opening_ready_seconds", 0)
+                                     + sum(workout.get("added_rest", {}).values())
+                                     - sum(workout.get("skipped_work", {}).values()))
     return workout
+
+
+def schedule_new_workout(workout):
+    workout["sequence"] = build_sequence(workout["exercises"], workout["structure_mode"])
+    workout["timing_version"] = 3
+    ready = GET_READY_SECONDS if workout.get("continue_mode") == "auto" else 0
+    workout["opening_ready_seconds"] = ready
+    if ready:
+        workout["clock"] = dict(phase="Get Ready", remaining=ready, total=ready, ready=0)
+    return prepare_workout(workout)
 
 
 def build_active_workout(data, db_path=DATABASE_NAME, user_id=None, history=None):
@@ -305,15 +344,14 @@ def build_active_workout(data, db_path=DATABASE_NAME, user_id=None, history=None
         "goal": data["goal"],
         "level": data["level"],
         "duration": data["duration"],
-        "equipment": data["equipment"],
+        "equipment": normalize_equipment(data["equipment"]),
         "exercises": exercises_for_workout,
         "structure_mode": structure_mode,
         "completed_set_keys": [],
         "saved": False,
         "notes": "",
     }
-    active_workout["sequence"] = build_sequence(active_workout["exercises"], active_workout["structure_mode"])
-    prepare_workout(active_workout)
+    schedule_new_workout(active_workout)
     save_active_workout(user_id, active_workout, db_path)
     return active_workout
 
@@ -348,10 +386,11 @@ def build_redo_workout(session_id, db_path=DATABASE_NAME, user_id=None):
             workout.pop(key, None)
         workout.pop("feedback", None)
         workout.pop("timed_set_keys", None)
-        workout.pop("rest_events", None)
+        for key in ("rest_events", "skipped_work", "added_rest"):
+            workout.pop(key, None)
         workout.pop("clock", None)
         workout.pop("current_key", None)
-        prepare_workout(workout)
+        schedule_new_workout(workout)
         save_active_workout(user_id, workout, db_path)
         return workout
 
@@ -388,6 +427,7 @@ def build_redo_workout(session_id, db_path=DATABASE_NAME, user_id=None):
             "hold_seconds": exercise.get("hold_seconds"),
             "work_seconds": exercise.get("work_seconds"),
             "rest_seconds": exercise.get("rest_seconds"),
+            "type": exercise.get("type"),
             "duration": exercise["duration"],
             "instructions": exercise["instructions"],
             "equipment": exercise["equipment"],
@@ -422,11 +462,73 @@ def build_redo_workout(session_id, db_path=DATABASE_NAME, user_id=None):
         "notes": "",
     }
 
-    active_workout["sequence"] = build_sequence(active_workout["exercises"], active_workout["structure_mode"])
-    prepare_workout(active_workout)
+    schedule_new_workout(active_workout)
     save_active_workout(user_id, active_workout, db_path)
 
     return active_workout
+
+def valid_clock(clock):
+    return (isinstance(clock, dict)
+            and all(type(clock.get(k)) is int and 0 <= clock[k] <= 86400
+                    for k in ("remaining", "total", "ready"))
+            and clock["remaining"] <= clock["total"] and clock["ready"] in (0, 5))
+
+
+def next_work_clock(step):
+    seconds = step["work_seconds"]
+    return dict(phase="Workout", remaining=seconds, total=seconds, ready=0)
+
+
+def apply_work_action(active, updated, data, action):
+    """Update an interrupted or skipped work interval at its saved revision."""
+    key = active["current_key"]
+    sequence = active["sequence"]
+    index = next(i for i, step in enumerate(sequence) if step["key"] == key)
+    step = sequence[index]
+    clock, previous = data.get("clock"), active.get("clock")
+    if (data.get("current_key") != key or not clock
+            or updated["structure_mode"] != active["structure_mode"]
+            or set(updated["completed_set_keys"]) != set(active["completed_set_keys"])
+            or key in updated["completed_set_keys"] or key in active.get("skipped_work", {})):
+        raise ValueError("The current set has changed. Reload the workout and try again.")
+    added = dict(active.get("added_rest", {}))
+    if action == "extend_added":
+        if (not previous or not previous.get("resume") or clock.get("resume") != previous["resume"]
+                or clock["total"] != previous["total"] or clock["remaining"] > previous["remaining"]
+                or clock["total"] > 86385):
+            raise ValueError("Added rest has changed. Reload the workout and try again.")
+        updated["clock"] = {**clock, "remaining": clock["remaining"] + 15, "total": clock["total"] + 15}
+        added[key] = added.get(key, 0) + 15
+        updated["added_rest"] = added
+        return
+    if (clock["phase"] != "Workout" or (previous and previous["phase"] != "Workout")
+            or clock["total"] != step["work_seconds"]
+            or (previous and clock["remaining"] > previous["remaining"])):
+        raise ValueError("Finish the current rest or transition first.")
+    if action == "add":
+        updated["clock"] = dict(phase="Rest", remaining=15, total=15, ready=0, resume=clock)
+        added[key] = added.get(key, 0) + 15
+        updated["added_rest"] = added
+        return
+    skipped = {**active.get("skipped_work", {}), key: clock["remaining"]}
+    updated["skipped_work"] = skipped
+    settled = set(updated["completed_set_keys"]) | skipped.keys()
+    candidates = sequence[index+1:] + sequence[:index]
+    following = next((item for item in candidates if item["key"] not in settled), None)
+    if following is None:
+        updated["clock"] = next_work_clock(step)
+        return
+    data["current_key"] = following["key"]
+    if step["recovery_seconds"]:
+        seconds = step["recovery_seconds"]
+        updated["clock"] = dict(phase="Rest", remaining=seconds, total=seconds,
+                                ready=step["transition_seconds"], after=key)
+    elif step["transition_seconds"]:
+        seconds = step["transition_seconds"]
+        updated["clock"] = dict(phase="Get Ready", remaining=seconds, total=seconds, ready=0, after=key)
+    else:
+        updated["clock"] = next_work_clock(following)
+
 
 def update_active_workout_progress(active_workout, data):
     """Validate and apply progress updates to a user's active workout."""
@@ -456,6 +558,7 @@ def update_active_workout_progress(active_workout, data):
     if (
         any(not isinstance(key, str) or key not in valid_set_keys for key in completed_set_keys)
         or len(set(completed_set_keys)) != len(completed_set_keys)
+        or set(completed_set_keys) & active_workout.get("skipped_work", {}).keys()
     ):
         raise ValueError("The completed sets don't match this workout.")
 
@@ -465,12 +568,14 @@ def update_active_workout_progress(active_workout, data):
     updated_workout["structure_mode"] = structure_mode
     updated_workout["completed_set_keys"] = completed_set_keys
     eligible = {f"{exercise['id']}:{number}" for exercise in active_workout["exercises"]
-                if exercise.get("reps") is None for number in range(1, exercise["sets"] + 1)}
+                if exercise.get("reps") is None or active_workout.get("continue_mode") == "auto"
+                for number in range(1, exercise["sets"] + 1)}
+    eligible.update(active_workout.get("timed_set_keys", []))
     timed = data.get("timed_set_keys", [key for key in active_workout.get("timed_set_keys", [])
                                       if key in completed_set_keys])
     if (not isinstance(timed, list) or any(not isinstance(key, str) for key in timed)
             or len(set(timed)) != len(timed) or not set(timed) <= eligible.intersection(completed_set_keys)):
-        raise ValueError("Timed intervals must belong to finished time-based sets.")
+        raise ValueError("Timed intervals must belong to eligible finished sets.")
     updated_workout["timed_set_keys"] = timed
     if "continue_mode" in data:
         if data["continue_mode"] not in ("auto", "manual"):
@@ -479,13 +584,19 @@ def update_active_workout_progress(active_workout, data):
     if "clock" in data:
         clock = data["clock"]
         if clock is not None and (not isinstance(clock, dict) or clock.get("phase") not in ("Workout", "Rest", "Get Ready")
-                or any(type(clock.get(k)) is not int or not 0 <= clock[k] <= 86400 for k in ("remaining", "total", "ready"))
-                or clock["remaining"] > clock["total"] or clock["ready"] not in (0, 5)
+                or not valid_clock(clock)
+                or ("resume" in clock and (clock["phase"] != "Rest" or "after" in clock
+                    or not valid_clock(clock["resume"]) or clock["resume"].get("phase") != "Workout"
+                    or clock["resume"] != (active_workout.get("clock") or {}).get("resume")))
                 or ("after" in clock and (clock["phase"] not in ("Rest", "Get Ready") or clock["after"] not in valid_set_keys))):
             raise ValueError("Invalid timer checkpoint.")
         updated_workout["clock"] = clock
     action = data.get("rest_action")
-    if action is not None:
+    if action in ("add", "extend_added", "skip_work"):
+        # Copy before changing the selected key for a server-scheduled skip.
+        data = dict(data)
+        apply_work_action(active_workout, updated_workout, data, action)
+    elif action is not None:
         if action not in ("skip", "extend"):
             raise ValueError("Invalid rest action.")
         old_clock, clock = active_workout.get("clock"), data.get("clock")
@@ -500,7 +611,7 @@ def update_active_workout_progress(active_workout, data):
                 or set(completed_set_keys) != set(active_workout["completed_set_keys"])):
             raise ValueError("Rest has changed; reload the workout and try again.")
         prior = next((step for step in sequence if step["key"] == old_clock.get("after")), sequence[index - 1])
-        if prior["key"] not in completed_set_keys or not prior.get("recovery_seconds"):
+        if (prior["key"] not in completed_set_keys and prior["key"] not in active_workout.get("skipped_work", {})) or not prior.get("recovery_seconds"):
             raise ValueError("There is no scheduled rest to adjust.")
         if action == "skip" and prior.get("recovery_kind") != "optional":
             raise ValueError("This recovery period cannot be skipped.")
@@ -590,7 +701,10 @@ def create_app(test_config=None):
                 if request.method == "GET":
                     row = db.execute("SELECT value FROM app_settings WHERE name=?", (key,)).fetchone()
                     created = db.execute("SELECT created_at FROM users WHERE id=?", (session["user_id"],)).fetchone()
-                    return jsonify(preferences=json.loads(row[0]) if row else {}, member_since=created[0] if created else None)
+                    preferences = json.loads(row[0]) if row else {}
+                    if "equipment" in preferences:
+                        preferences["equipment"] = normalize_equipment(preferences["equipment"])
+                    return jsonify(preferences=preferences, member_since=created[0] if created else None)
                 data = json_body()
                 allowed = {"goal", "level", "duration", "structure_mode", "continue_mode", "equipment", "theme", "audio"}
                 if set(data) - allowed:
@@ -601,9 +715,9 @@ def create_app(test_config=None):
                     or data.get("continue_mode") not in ("auto", "manual") or data.get("theme") not in ("light", "dark")):
                     raise ValueError("Choose valid workout and appearance preferences.")
                 equipment = data.get("equipment")
-                if (not isinstance(equipment, list) or any(not isinstance(x, str) or x not in get_available_equipment() for x in equipment)
-                    or len(equipment) != len(set(equipment))):
+                if not isinstance(equipment, list):
                     raise ValueError("Choose valid equipment.")
+                data["equipment"] = normalize_equipment(equipment)
                 audio = data.get("audio")
                 if (not isinstance(audio, dict) or set(audio) != {"voice", "effects", "music", "volume", "shuffle", "loop", "track"}
                     or audio["voice"] not in ("guided", "minimal", "off")
@@ -740,6 +854,7 @@ def create_app(test_config=None):
             goals=goals,
             levels={goal: list(VALID_LEVELS) for goal in goals},
             equipment=get_available_equipment(),
+            equipment_labels=EQUIPMENT_LABELS,
         )
 
     @app.get("/api/library")
@@ -782,6 +897,9 @@ def create_app(test_config=None):
         return jsonify(
             exercises=library_exercises,
             equipment=get_available_equipment(),
+            equipment_labels=EQUIPMENT_LABELS,
+            goals=get_available_goals(),
+            levels=VALID_LEVELS,
             targets=targets,
         )
 
@@ -801,11 +919,19 @@ def create_app(test_config=None):
             workout = build_recommendation(data, recommendation_seed, counts)
             session["preview"] = [recommendation_seed, list(counts.items())]
             empty_message = recommendation_empty_message(data) if not workout else None
+            mode = data.get("structure_mode", "stagger")
+            if mode not in ("block", "stagger"):
+                raise ValueError("Choose block or stagger workout structure.")
+            sequences = {style: build_sequence(workout, style) for style in ("block", "stagger")}
+            estimates = {style: sum(step["seconds"] for step in sequence) for style, sequence in sequences.items()}
+            opening = GET_READY_SECONDS if workout else 0
             return jsonify(
                 exercises=workout,
-                estimates={mode: sum(step["seconds"] for step in build_sequence(workout, mode)) for mode in ("block", "stagger")},
-                estimated_seconds=sum(step["seconds"] for step in build_sequence(workout, data.get("structure_mode", "stagger"))),
-                limitation=plan_limitation(workout, data["level"]),
+                sequences=sequences,
+                estimates=estimates,
+                opening_ready_seconds=opening,
+                estimated_seconds=estimates[mode] + (opening if data.get("continue_mode") == "auto" else 0),
+                limitation=plan_limitation(workout, data["level"], data["goal"], data["equipment"]),
                 empty_message=empty_message,
                 recommendation_seed=recommendation_seed,
             )
@@ -992,6 +1118,26 @@ def create_app(test_config=None):
         return jsonify(workout)
 
     
+    @app.patch("/api/history/<session_id>/feedback")
+    @authenticated_api
+    def save_workout_feedback(session_id):
+        try:
+            feedback = json_body().get("feedback")
+            if feedback not in ("", "Easy", "Comfortable", "Challenging"):
+                raise ValueError("Choose one of the listed feedback options.")
+            with closing(sqlite3.connect(app.config["DATABASE"])) as db, db:
+                saved = db.execute("""
+                    UPDATE workouts SET plan_json = json_set(plan_json, '$.feedback', ?)
+                    WHERE session_id = ? AND user_id = ? AND plan_json IS NOT NULL
+                """, (feedback, session_id, session["user_id"]))
+                if saved.rowcount != 1:
+                    return jsonify(error="Workout not found."), 404
+            return jsonify(feedback=feedback)
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except sqlite3.Error:
+            return database_error()
+
     @app.post("/api/history/<session_id>/redo")
     @authenticated_api
     def redo_user_workout(session_id):
@@ -1059,9 +1205,11 @@ def create_app(test_config=None):
                 raise WorkoutConflict("This workout is no longer active.")
             progress = update_active_workout_progress(active_workout, data)
             planned_keys = {step["key"] for step in progress["sequence"]}
-            if (set(active_workout["completed_set_keys"]) != planned_keys
-                    or set(progress["completed_set_keys"]) != planned_keys):
-                raise ValueError("Complete every planned set before finishing.")
+            skipped = active_workout.get("skipped_work", {})
+            completed = set(active_workout["completed_set_keys"])
+            if completed | skipped.keys() != planned_keys or set(progress["completed_set_keys"]) != completed:
+                raise ValueError("Finish or skip each scheduled set before saving.")
+            progress["timed_set_keys"] = active_workout.get("timed_set_keys", [])
             record = start_workout(goal=progress["goal"], notes=progress["notes"])
             feedback = data.get("feedback")
             if feedback not in (None, "", "Easy", "Comfortable", "Challenging"):
@@ -1069,12 +1217,18 @@ def create_app(test_config=None):
             progress["feedback"] = feedback
             record.update(session_id=session_id, plan=progress)
             for exercise in progress["exercises"]:
-                add_exercise(record, exercise, exercise["sets"], exercise.get("reps"),
-                             sum(step["seconds"] for step in progress["sequence"] if step["exercise_id"] == exercise["id"]) / 60)
+                steps = [step for step in progress["sequence"] if step["exercise_id"] == exercise["id"]
+                         and step["key"] in completed]
+                if not steps:
+                    continue
+                estimated = any(step["key"] in progress["timed_set_keys"] for step in steps)
+                reps = None if estimated else exercise.get("reps")
+                add_exercise(record, exercise, len(steps), reps,
+                             sum(step["seconds"] for step in steps) / 60)
             if active_workout.get("started_at"):
                 started = datetime.fromisoformat(active_workout["started_at"])
                 record["elapsed_seconds"] = max(0, (datetime.now(timezone.utc) - started).total_seconds())
-            complete_workout(record)
+            complete_workout(record, allow_empty=bool(skipped) and not completed)
             save_workout(record, app.config["DATABASE"], session["user_id"], data["revision"])
 
         except WorkoutConflict:

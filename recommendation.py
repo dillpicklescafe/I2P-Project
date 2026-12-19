@@ -1,14 +1,44 @@
 import random
 from copy import deepcopy
-from itertools import groupby
+from itertools import combinations, groupby
+from functools import lru_cache
 from math import ceil
 from exercises import exercises
 
 
 VALID_LEVELS = ["beginner", "intermediate", "advanced"]
-SUPPORTED_EQUIPMENT = [
-    "bar", "bench", "chair", "dumbbells", "resistance_band", "step", "wall"
-]
+EQUIPMENT_LABELS = {
+    "bar": "Low Bar", "bench": "Bench", "chair": "Chair", "dumbbells": "Dumbbells",
+    "resistance_band": "Resistance Band", "step": "Step", "wall": "Wall",
+}
+SUPPORTED_EQUIPMENT = list(EQUIPMENT_LABELS)
+EQUIPMENT_ALIASES = {
+    "low_bar": "bar", "dumbbell": "dumbbells", "band": "resistance_band",
+    "bands": "resistance_band", "resistance_bands": "resistance_band",
+    "bodyweight": None, "no_equipment": None, "none": None,
+}
+
+
+def normalize_equipment(items):
+    if not isinstance(items, (list, tuple, set)):
+        raise ValueError("Choose equipment from the available options.")
+    normalized = []
+    no_equipment = False
+    for item in items:
+        if not isinstance(item, str):
+            raise ValueError("Choose equipment from the available options.")
+        key = "_".join(item.strip().lower().replace("-", " ").split())
+        key = EQUIPMENT_ALIASES.get(key, key)
+        if key is None:
+            no_equipment = True
+            continue
+        if key not in EQUIPMENT_LABELS:
+            raise ValueError("Choose equipment from the available options.")
+        if key not in normalized:
+            normalized.append(key)
+    if normalized and no_equipment:
+        raise ValueError("Choose either no equipment or specific equipment.")
+    return normalized
 
 
 def valid_metadata(e):
@@ -46,36 +76,16 @@ def filter_exercises(goal, level, available_equipment):
         return []
     if level not in VALID_LEVELS:
         return []
-    if not isinstance(available_equipment, (list, tuple, set)):
+    try:
+        equipment = set(normalize_equipment(available_equipment))
+    except ValueError:
         return []
-
-    normalized_equipment = []
-    valid_equipment = get_available_equipment()
-    for item in available_equipment:
-        if not isinstance(item, str):
-            return []
-        normalized_item = item.strip().lower().replace(" ", "_")
-        if normalized_item not in valid_equipment:
-            return []
-        if normalized_item not in normalized_equipment:
-            normalized_equipment.append(normalized_item)
-
-    matches = []
-
-    for exercise in CANDIDATES:
-        if goal not in exercise["goals"]:
-            continue
-        if VALID_LEVELS.index(exercise["level"]) > VALID_LEVELS.index(level):
-            continue
-
-        has_equipment = True
-        for item in exercise["equipment"]:
-            if item.lower().replace(" ", "_") not in normalized_equipment:
-                has_equipment = False
-
-        if has_equipment:
-            matches.append(exercise.copy())
-
+    matches = [
+        exercise.copy() for exercise in CANDIDATES
+        if goal in exercise["goals"]
+        and VALID_LEVELS.index(exercise["level"]) <= VALID_LEVELS.index(level)
+        and set(exercise["equipment"]) <= equipment
+    ]
     return matches
 
 
@@ -113,9 +123,16 @@ def compatible(e, selected):
     )
 
 
+GET_READY_SECONDS = 5
+ROUTINE_REST_SECONDS = 15
+MOVEMENT_TYPES = {e["id"]: e["type"] for e in CANDIDATES}
+RESISTANCE_EQUIPMENT = {"bar", "dumbbells", "resistance_band"}
+DEMANDING_MOVEMENTS = {"strength", "cardio", "plyometric"}
+
+
 def timing(e):
     sets = e["sets"]
-    rest = e.get("rest_seconds") or 15
+    rest = e.get("rest_seconds") or ROUTINE_REST_SECONDS
     work = e.get("work_seconds") or e.get("hold_seconds") or (e.get("reps") or 0) * 3
     # Preserve catalog estimates, including setup and pacing. Continuous
     # movements use the catalog time when they have no separate prescription.
@@ -123,12 +140,25 @@ def timing(e):
     return work or slot - rest - 5, rest, slot
 
 
+def recovery_required(current, following):
+    """Keep explicit recovery and protect consecutive demanding work."""
+    if current.get("rest_seconds", 0):
+        return True
+    hard_work = all(e["level"] == "advanced" and e.get("type", MOVEMENT_TYPES.get(e["id"])) in DEMANDING_MOVEMENTS
+                    for e in (current, following))
+    repeated = current["id"] == following["id"]
+    if repeated and current.get("type", MOVEMENT_TYPES.get(current["id"])) == "strength" and RESISTANCE_EQUIPMENT.intersection(current.get("equipment", [])):
+        return True
+    primary = current.get("body_area", [])[:1]
+    return hard_work and (repeated or bool(primary and primary == following.get("body_area", [])[:1]))
+
+
 def build_sequence(plan, mode="stagger"):
-    """Round-robin within adjacent phase and difficulty groups."""
+    """Keep phases in order and cycle across exercises in each phase."""
     if mode not in ("stagger", "block"):
         raise ValueError("Choose block or stagger workout structure.")
     steps = []
-    for _, group in groupby(plan, key=lambda e: (e.get("phase", "main"), e["level"])):
+    for _, group in groupby(plan, key=lambda e: e.get("phase", "main")):
         members = list(group)
         pairs = [(n, e) for e in members for n in range(1, e["sets"] + 1)]
         if mode == "stagger":
@@ -140,28 +170,251 @@ def build_sequence(plan, mode="stagger"):
                               recovery_seconds=rest, transition_seconds=5, seconds=slot))
     by_id = {e["id"]: e for e in plan}
     since_break = 0
+    cadence = (len(steps) + 1) // 2 if 4 <= len(steps) <= 5 else 3
     for index, step in enumerate(steps):
         since_break += 1
-        following = steps[index + 1] if index + 1 < len(steps) else None
-        current = by_id[step["exercise_id"]]
-        if following:
-            other = by_id[following["exercise_id"]]
-            required = bool(current.get("rest_seconds") or current["level"] == "advanced"
-                            or other["level"] == "advanced" or current["id"] == other["id"]
-                            or set(current.get("body_area", [])) & set(other.get("body_area", [])))
-            if required:
+        step.update(recovery_seconds=0, transition_seconds=0)
+        remaining = len(steps) - index - 1
+        if remaining:
+            current = by_id[step["exercise_id"]]
+            following = by_id[steps[index + 1]["exercise_id"]]
+            step["transition_seconds"] = GET_READY_SECONDS
+            if recovery_required(current, following):
                 step["recovery_kind"] = "required"
-            elif since_break >= 3:
+                step["recovery_seconds"] = current.get("rest_seconds") or ROUTINE_REST_SECONDS
+            elif since_break >= cadence and remaining >= 2:
                 step["recovery_kind"] = "optional"
-            else:
-                step["recovery_seconds"] = 0
+                step["recovery_seconds"] = ROUTINE_REST_SECONDS
             if step["recovery_seconds"]:
                 since_break = 0
-            step["transition_seconds"] = 5 if current["id"] != other["id"] else 0
-        else:
-            step.update(recovery_seconds=0, transition_seconds=0)
         step["seconds"] = step["work_seconds"] + step["recovery_seconds"] + step["transition_seconds"]
     return steps
+
+
+EQUIPMENT_TARGET = 3
+MAX_MAIN = 6
+
+
+def equipment_difficulty(group, level):
+    if level == "advanced":
+        return (sum(e["level"] == "advanced" for e in group),
+                sum(e["level"] == "intermediate" for e in group))
+    return (sum(e["level"] == level for e in group),)
+
+
+def plan_cost(exercise):
+    work, rest, _ = timing(exercise)
+    return (work + rest + 5) * exercise["sets"]
+
+
+def equipment_counts(exercises, equipment):
+    return {item: sum(item in exercise["equipment"] for exercise in exercises)
+            for item in equipment}
+
+
+@lru_cache(maxsize=512)
+def coverage_targets(candidate_ids, equipment):
+    candidates = [e for e in CANDIDATES if e["id"] in candidate_ids]
+    targets = {}
+    for item in equipment:
+        matching = [e for e in candidates if item in e["equipment"]]
+        targets[item] = int(bool(matching))
+        for size in range(min(EQUIPMENT_TARGET, len(matching)), 1, -1):
+            if any(all(compatible(e, group[:i]) for i, e in enumerate(group))
+                   for group in combinations(matching, size)):
+                targets[item] = size
+                break
+    limit = max(MAX_MAIN, sum(targets.values()))
+    budget = sum(sorted(map(plan_cost, candidates), reverse=True)[:limit])
+    return targets, limit, budget
+
+
+@lru_cache(maxsize=512)
+def equipment_prefixes(candidate_ids, equipment, budget, level):
+    """Keep the strongest compatible partial selections at each depth."""
+    candidate_set = set(candidate_ids)
+    candidates = [e for e in CANDIDATES if e["id"] in candidate_set]
+    targets, limit, _ = coverage_targets(candidate_ids, equipment)
+    ceiling = tuple(sorted(targets.values()))
+    costs = {e["id"]: plan_cost(e) for e in candidates}
+    beam = [((), 0)]
+    best = []
+    best_coverage = ()
+    for _ in range(limit):
+        options = {}
+        for chosen, used in beam:
+            for e in candidates:
+                total = used + costs[e["id"]]
+                if total > budget or not compatible(e, chosen):
+                    continue
+                group = (*chosen, e)
+                ids = tuple(sorted(x["id"] for x in group))
+                if ids in options:
+                    continue
+                counts = equipment_counts(group, equipment)
+                coverage = tuple(sorted(min(EQUIPMENT_TARGET, n) for n in counts.values()))
+                challenge = equipment_difficulty(group, level)
+                options[ids] = (coverage, challenge, -total, group)
+        if not options:
+            break
+        ranked = sorted(options.values(), key=lambda x: x[:3], reverse=True)
+        if ranked[0][0] > best_coverage:
+            best_coverage = ranked[0][0]
+            best = [row[3] for row in ranked[:16] if row[0] == best_coverage]
+        if best_coverage == ceiling:
+            break
+        beam = [(row[3], -row[2]) for row in ranked[:16]]
+    return best
+
+
+def coverage_rank(plan, equipment):
+    return tuple(sorted(min(EQUIPMENT_TARGET, n) for n in equipment_counts(plan, equipment).values()))
+
+
+def order_main(main, level):
+    ordered = sorted(main, key=lambda e: VALID_LEVELS.index(e["level"]))
+    medium = [e for e in ordered if e["level"] == "intermediate"]
+    if level == "advanced" and len(medium) >= 2:
+        ordered.remove(medium[-1])
+        ordered.append(medium[-1])
+    return ordered
+
+
+def fits_schedule(plan, budget):
+    return all(sum(step["seconds"] for step in build_sequence(plan, mode)) <= budget
+               for mode in ("block", "stagger"))
+
+
+def repair_coverage(main, support, candidates, equipment, budget, level):
+    """Try local replacements with exact schedule durations after the bounded search."""
+    targets, limit, _ = coverage_targets(tuple(e["id"] for e in candidates if e["equipment"]), tuple(sorted(equipment)))
+    while True:
+        plan = [support[0], *main, support[1]]
+        counts = equipment_counts(plan, equipment)
+        missing = {item for item in equipment if counts[item] < targets[item]}
+        if not missing:
+            return main
+        current_rank = coverage_rank(plan, equipment)
+        best_rank = (current_rank, equipment_difficulty(main, level))
+        best = None
+        for e in candidates:
+            if not missing.intersection(e["equipment"]):
+                continue
+            # Preserve both phase boundaries and the established complexity limit.
+            alternatives = [main[:i] + main[i+1:] for i in range(len(main))]
+            if len(main) < limit:
+                alternatives.append(main)
+            for others in alternatives:
+                if not compatible(e, [*support, *others]):
+                    continue
+                revised = order_main([*others, dict(e, phase="main")], level)
+                if level == "advanced" and sum(x["level"] == "advanced" for x in revised) < min(
+                        2, sum(x["level"] == "advanced" for x in main)):
+                    continue
+                proposal = [support[0], *revised, support[1]]
+                rank = (coverage_rank(proposal, equipment), equipment_difficulty(revised, level))
+                if rank[0] > current_rank and rank > best_rank and fits_schedule(proposal, budget):
+                    best, best_rank = revised, rank
+        if best is None:
+            return main
+        main = best
+
+
+def short_plan_repair(main, support, candidates, equipment, warm_pool, cool_pool, budget, level):
+    """Check joint coverage with actual schedules when a short plan falls short."""
+    equipped = tuple(e["id"] for e in candidates if e["equipment"])
+    targets, _, _ = coverage_targets(equipped, tuple(sorted(equipment)))
+    counts = equipment_counts([*main, *support], equipment)
+    deficient = sorted((item for item in equipment if counts[item] < targets[item]),
+                       key=lambda item: (counts[item], item))
+    if not deficient:
+        return main, support
+    warm = sorted(warm_pool, key=plan_cost)
+    cool = sorted(cool_pool, key=plan_cost)
+    repaired = False
+    for item in deficient:
+        if counts[item] >= targets[item]:
+            continue
+        required = {key: min(EQUIPMENT_TARGET, count) for key, count in counts.items() if count}
+        required[item] = targets[item]
+        choices = {key: [e for e in candidates if key in e["equipment"]] for key in required}
+        visited = set()
+        def find_group(group, work):
+            identity = frozenset(e["id"] for e in group)
+            if identity in visited or len(visited) >= 4096 or work >= budget:
+                return None
+            visited.add(identity)
+            have = equipment_counts(group, required)
+            pending = {key: [e for e in choices[key] if compatible(e, group)]
+                       for key, number in required.items() if have[key] < number}
+            if any(len(eligible) < required[key] - have[key] for key, eligible in pending.items()):
+                return None
+            if pending:
+                for e in min(pending.values(), key=len):
+                    found = find_group([*group, e], work + timing(e)[0] * e["sets"])
+                    if found:
+                        return found
+                return None
+            ordered = order_main([dict(e, phase="main") for e in group], level)
+            for before in warm:
+                if not compatible(before, ordered):
+                    continue
+                for after in cool:
+                    if not compatible(after, [before, *ordered]):
+                        continue
+                    ends = [dict(before, phase="warm-up"), dict(after, phase="cooldown")]
+                    if fits_schedule([ends[0], *ordered, ends[1]], budget):
+                        return ordered, ends
+            return None
+        found = find_group([], 0)
+        if found:
+            main, support = found
+            counts = equipment_counts([*main, *support], equipment)
+            repaired = True
+    if repaired and level == "advanced":
+        needed = 2 - sum(e["level"] == "advanced" for e in main)
+        hard = [e for e in candidates if e["level"] == "advanced" and compatible(e, [*main, *support])]
+        for amount in range(min(needed, len(hard)), 0, -1):
+            for extra in combinations(hard, amount):
+                if not all(compatible(e, extra[:i]) for i, e in enumerate(extra)):
+                    continue
+                trial = order_main([*main, *(dict(e, phase="main") for e in extra)], level)
+                if fits_schedule([support[0], *trial, support[1]], budget):
+                    return trial, support
+    return main, support
+
+
+def advanced_mix_distance(main):
+    hard = [e for e in main if e["level"] == "advanced"]
+    def work(exercise):
+        return timing(exercise)[0] * exercise["sets"]
+
+    shares = (len(hard) / len(main), sum(map(work, hard)) / sum(map(work, main)))
+    return sum(max(0.5 - share, share - 0.7, 0) for share in shares)
+
+
+def trim_advanced_fill(main, equipment, support):
+    """Remove easier filler when it dilutes both progression and training time."""
+    current = main
+    required_coverage = {item: min(EQUIPMENT_TARGET, n)
+                         for item, n in equipment_counts([*main, *support], equipment).items()}
+    while len(current) > 4:
+        best, distance = current, advanced_mix_distance(current)
+        medium = sum(e["level"] == "intermediate" for e in current)
+        for i, exercise in enumerate(current):
+            if exercise["level"] == "advanced" or (exercise["level"] == "intermediate" and medium <= 2):
+                continue
+            choice = current[:i] + current[i+1:]
+            counts = equipment_counts([*choice, *support], equipment)
+            if any(counts[item] < target for item, target in required_coverage.items()):
+                continue
+            score = advanced_mix_distance(choice)
+            if score < distance:
+                best, distance = choice, score
+        if best is current:
+            break
+        current = best
+    return order_main(current, "advanced")
 
 
 def recommend_workout(goal, level, available_equipment, duration, shuffle=True,
@@ -171,21 +424,25 @@ def recommend_workout(goal, level, available_equipment, duration, shuffle=True,
     mains = filter_exercises(goal, level, available_equipment)
     if not mains:
         return []
-    equipment = {item.strip().lower().replace(" ", "_") for item in available_equipment}
+    equipment = set(normalize_equipment(available_equipment))
     pool = [e for e in CANDIDATES if set(e["equipment"]) <= equipment]
     history = history or {}
     rng = random.Random(random_seed)
     selected = []
-    remaining = duration * 60
+    budget = duration * 60 - GET_READY_SECONDS
+    remaining = budget
 
-    def cost(e):
-        return timing(e)[2] * e["sets"]
+    cost = plan_cost
 
     def pick(candidates, phase, target, budget):
         feasible = [e for e in candidates if suitable_phase(e, phase)
                     and cost(e) <= budget and compatible(e, selected)]
         if not feasible:
             return None
+        if phase == "main" and level == "advanced":
+            appropriate = [e for e in feasible if e["level"] == target]
+            if appropriate:
+                feasible = appropriate
         used_moves = {e["movement_type"] for e in selected if e["phase"] == phase}
         used_muscles = {m for e in selected if e["phase"] == phase for m in e["body_area"]}
         scores = []
@@ -216,11 +473,30 @@ def recommend_workout(goal, level, available_equipment, duration, shuffle=True,
     if not warm_pool or not cool_pool:
         return []
     reserve = min(map(cost, warm_pool)) + min(map(cost, cool_pool))
-    anchor = pick(mains, "main", level, remaining - reserve)
-    if not anchor:
-        return []
-    selected.append(anchor)
-    remaining -= cost(anchor)
+    equipped = tuple(e["id"] for e in mains if e["equipment"])
+    kit = tuple(sorted(equipment))
+    prefixes = []
+    if equipped:
+        _, _, maximum_cost = coverage_targets(equipped, kit)
+        prefixes = equipment_prefixes(equipped, kit, min(remaining - reserve, maximum_cost), level)
+    if prefixes:
+        ranked = sorted(prefixes, key=lambda group: (
+            equipment_difficulty(group, level),
+            -sum(history.get(e["id"], 0) for e in group),
+        ), reverse=True)
+        best = ranked[0]
+        tied = [group for group in ranked if
+                equipment_difficulty(group, level) == equipment_difficulty(best, level)
+                and sum(history.get(e["id"], 0) for e in group) == sum(history.get(e["id"], 0) for e in best)]
+        main = [dict(deepcopy(e), phase="main") for e in (rng.choice(tied) if shuffle else best)]
+    else:
+        anchor = pick(mains, "main", level, remaining - reserve)
+        if not anchor:
+            return []
+        main = [anchor]
+    selected.extend(main)
+    remaining -= sum(map(cost, main))
+    support = []
     for phase, candidates, reserve in [
         ("warm-up", warm_pool, min(map(cost, cool_pool))), ("cooldown", cool_pool, 0)
     ]:
@@ -234,25 +510,42 @@ def recommend_workout(goal, level, available_equipment, duration, shuffle=True,
         if not choice:
             return []
         selected.append(choice)
+        support.append(choice)
         remaining -= cost(choice)
-    # Six distinct main movements bound session complexity even for long requests.
-    main = [anchor]
-    while len(main) < 6:
-        target = "intermediate" if level == "advanced" and len(main) in (1, 3) else level
+    while len(main) < MAX_MAIN:
+        hard = sum(e["level"] == "advanced" for e in main)
+        medium = sum(e["level"] == "intermediate" for e in main)
+        balance = hard >= 2 and (medium < 2 or hard / len(main) >= 0.6)
+        target = "intermediate" if level == "advanced" and balance else level
         choice = pick(mains, "main", target, remaining)
         if not choice:
             break
         main.append(choice)
         selected.append(choice)
         remaining -= cost(choice)
-    main.sort(key=lambda e: VALID_LEVELS.index(e["level"]))
+    if level == "advanced" and len(main) >= MAX_MAIN:
+        # A joint equipment target can fill all six places with easier
+        # movements. Add up to two distinct Hard movements if time allows.
+        while sum(e["level"] == "advanced" for e in main) < 2:
+            hard_candidates = [e for e in mains if e["level"] == "advanced"]
+            choice = pick(hard_candidates, "main", "advanced", remaining)
+            if not choice:
+                break
+            main.append(choice)
+            selected.append(choice)
+            remaining -= cost(choice)
+    main = order_main(main, level)
+    if equipment:
+        main = repair_coverage(main, support, mains, equipment, budget, level)
+        if duration <= 15:
+            main, support = short_plan_repair(main, support, mains, equipment, warm_pool,
+                                               cool_pool, budget, level)
     if level == "advanced":
-        middle = [e for e in main if e["level"] == "intermediate"]
-        if len(middle) >= 2:
-            main.remove(middle[-1])
-            main.append(middle[-1])
-    plan = [selected[1], *main, selected[2]]
-    if (sum(map(cost, plan)) > duration * 60
+        trimmed = trim_advanced_fill(main, equipment, support)
+        if fits_schedule([support[0], *trimmed, support[1]], budget):
+            main = trimmed
+    plan = [support[0], *main, support[1]]
+    if (not fits_schedule(plan, budget)
             or any(not compatible(e, plan[:i]) for i, e in enumerate(plan))
             or any(not set(e["equipment"]) <= equipment or
                    VALID_LEVELS.index(e["level"]) > VALID_LEVELS.index(level) or
