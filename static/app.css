@@ -1161,7 +1161,7 @@ button,input,select,textarea { font-family: inherit; }
   .workout-sheet-open .app-nav { visibility:hidden; }
   .topbar { padding:10px 16px; }
 }
-@media (prefers-reduced-motion: reduce) { *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; transition-duration:.01ms !important; } }
+@media (prefers-reduced-motion: reduce) { *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; transition:none !important; } }
 
 .auth-panel.panel { border:0; background:transparent; box-shadow:none; }
 .signup-welcome { text-align:left; color:var(--text-secondary); font-size:14px; }

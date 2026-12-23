@@ -160,6 +160,7 @@ async function closeWorkoutSheet() {
   workoutSheetClosing = true;
   workoutSheet.classList.remove("is-open");
   workoutSheetPanel.setAttribute("aria-hidden", "true");
+  if (reducedMotion.matches) finishWorkoutSheetClose();
 }
 
 workoutSheetPanel.addEventListener("transitionend", (event) => {
