@@ -1,0 +1,435 @@
+import assert from "node:assert/strict";
+import { Analyzer, movements, sample } from "./static/coach/analysis.mjs";
+import { angle } from "./static/coach/geometry.mjs";
+const p = (x, y) => ({ x, y });
+assert.equal(angle(p(0, 0), p(1, 0), p(1, 1), 16, 9), 90);
+assert.equal(angle(p(0, 0), p(0, 0), p(1, 1), 16, 9), null);
+assert.equal(angle(null, p(1, 1), p(2, 2), 16, 9), null);
+assert.equal(angle(p(Infinity, 0), p(1, 1), p(2, 2), 16, 9), null);
+assert.equal(angle(p(0, 0), p(0.5, 0.5), p(1, 1), 1, 1) > 179.99, true);
+for (const id of [4, 11, 17]) {
+  const a = new Analyzer(id);
+  let count = 0,
+    available = 0;
+  for (let t = 0; t < 8500; t += 100) {
+    const r = a.frame(sample(id, t), t, 640, 480);
+    count += Number(r.event);
+    available += r.observedMs;
+  }
+  assert(available > 5000, `sample id ${id} should accumulate valid observations; got ${available}`);
+  if (id === 17) assert.equal(count, 0);
+  else assert(count >= 1 && count <= 3);
+  const pose = sample(id, 500)[0];
+  assert.equal(a.frame([pose, pose], 8500, 640, 480).ready, false);
+  assert.equal(a.frame([pose], 8600, 640, 480).ready, false);
+  assert.equal(a.frame([], 8700, 640, 480).event, false);
+  for (let t = 9000; t < 15000; t += 100)
+    assert.equal(a.frame([pose], t, 640, 480, false).event, false);
+}
+// Preview can calibrate while leaving the first active frame as the baseline.
+const calibrated = new Analyzer(11);
+for (let t = 0; t <= 800; t += 100)
+  calibrated.frame(sample(11, 0), t, 480, 480, false);
+calibrated.beginActive();
+const initialActive = calibrated.frame(sample(11, 1200), 900, 480, 480, false);
+assert.equal(initialActive.ready, true);
+assert.equal(initialActive.event, false);
+assert.equal(initialActive.observedMs, 0);
+console.log(
+  "Geometry, three analyzers, calibration, ambiguity, interruption and pause passed.",
+);
+const { canTransition, reorder, SessionMachine } = await import("./static/coach/session.mjs");
+const { ActivityMonitor } = await import("./static/coach/activity-monitor.mjs");
+const { DebouncedHoldStatus } = await import("./static/coach/hold-status.mjs");
+
+const pointAt = (x, y, w = 640, h = 480) => ({ x: x / w, y: y / h, visibility: 0.96 });
+function poseFor(id, depth, w = 640, h = 480) {
+  const pose = [];
+  if (id === 11) {
+    pose[11] = pointAt(w * 0.47, h * 0.25 + depth * h * 0.02, w, h);
+    pose[23] = pointAt(w * 0.5, h * 0.45 + depth * h * 0.08, w, h);
+    pose[25] = pointAt(w * 0.5 + depth * w * 0.04, h * 0.65, w, h);
+    pose[27] = pointAt(w * (0.5 + depth * 0.4), h * 0.85, w, h);
+  } else if (id === 4) {
+    pose[11] = pointAt(w * 0.31, h * (0.42 + depth * 0.16), w, h);
+    pose[13] = pointAt(w * 0.39, h * (0.42 + depth * 0.01), w, h);
+    pose[15] = pointAt(w * 0.47, h * 0.42, w, h);
+    pose[23] = pointAt(w * 0.62, h * (0.42 + depth * 0.025), w, h);
+    pose[25] = pointAt(w * 0.78, h * 0.42, w, h);
+    pose[27] = pointAt(w * 0.9, h * 0.42, w, h);
+  } else {
+    pose[11] = pointAt(w * 0.3, h * 0.5, w, h);
+    pose[13] = pointAt(w * 0.34, h * 0.5, w, h);
+    pose[15] = pointAt(w * 0.38, h * 0.5, w, h);
+    pose[23] = pointAt(w * 0.58, h * (0.5 + depth * 0.2), w, h);
+    pose[27] = pointAt(w * 0.88, h * 0.5, w, h);
+  }
+  return [pose];
+}
+function runDynamic(id, depthValues, active = true, w = 640, h = 480) {
+  const analyzer = new Analyzer(id);
+  let t = 0, count = 0, cycleCompletions = 0, last;
+  for (let i = 0; i <= 12; i++) {
+    last = analyzer.frame(poseFor(id, 0, w, h), t, w, h, false);
+    t += 100;
+  }
+  assert.equal(last.positionReady, true, "stable exercise start position required");
+  analyzer.beginActive();
+  for (const depth of depthValues) {
+    last = analyzer.frame(poseFor(id, depth, w, h), t, w, h, active);
+    count += Number(last.event);
+    cycleCompletions += Number(last.cycleComplete);
+    t += 100;
+  }
+  return { count, cycleCompletions, last, analyzer, t };
+}
+function cycleDepths(reps, framesPerCycle = 30) {
+  return Array.from({ length: reps * framesPerCycle }, (_, i) =>
+    (1 - Math.cos((2 * Math.PI * ((i % framesPerCycle) + 1)) / framesPerCycle)) / 2,
+  );
+}
+for (const id of [11, 4]) {
+  const ten = runDynamic(id, cycleDepths(10));
+  assert.equal(ten.count, 10, movements[id].name + " complete cycles count exactly once");
+  assert.equal(runDynamic(id, cycleDepths(10), true, 1280, 960).count, 10, "normalized scale is resolution independent");
+  const partial = runDynamic(id, [...Array.from({length:10},(_,i)=>i*0.04), ...Array.from({length:10},(_,i)=>0.4-i*0.04)]);
+  assert.equal(partial.count, 0, "partial cycles do not count");
+  const jitter = runDynamic(id, Array.from({length:80},(_,i)=>0.012*Math.sin(i*1.7)));
+  assert.equal(jitter.count, 0, "small landmark jitter does not count");
+  const slow = runDynamic(id, Array.from({length:102},(_,i)=>(1-Math.cos(2*Math.PI*(i+1)/102))/2));
+  assert.equal(slow.count, 1, "slow valid exercise movement has no arbitrary maximum duration");
+  const inactive = runDynamic(id, cycleDepths(10), false);
+  assert.equal(inactive.count, 0, "calibration and countdown observations do not emit repetitions");
+  assert(inactive.cycleCompletions > 0, "valid paused cycles remain distinguishable for a hands-free resume frame");
+  const fast = runDynamic(id, cycleDepths(10, 15));
+  assert.equal(fast.count, 10, "fast complete cycles count once each");
+}
+for (const id of [11, 4]) {
+  const a = new Analyzer(id);
+  let t = 0;
+  for (let i = 0; i <= 12; i++, t += 100) a.frame(poseFor(id, 0), t, 640, 480, false);
+  a.beginActive();
+  for (let i = 0; i < 10; i++, t += 100) a.frame(poseFor(id, i * 0.07), t, 640, 480, true);
+  const lost = a.frame([], t, 640, 480, true);
+  assert.equal(lost.event, false, "tracking loss cannot complete an incomplete cycle");
+  t += 100;
+  assert.equal(a.frame(poseFor(id, 0), t, 640, 480, true).event, false, "returning to frame cannot create a repetition");
+}
+const armWave = new Analyzer(4);
+let waveTime = 0;
+for (let i = 0; i <= 12; i++, waveTime += 100) armWave.frame(poseFor(4, 0), waveTime, 640, 480, false);
+armWave.beginActive();
+let waveCount = 0;
+for (let i = 0; i < 120; i++, waveTime += 100) {
+  const pose = poseFor(4, 0)[0];
+  pose[13] = pointAt(640 * 0.39, 480 * (0.42 + Math.sin(i * 0.2) * 0.1));
+  waveCount += Number(armWave.frame([pose], waveTime, 640, 480, true).event);
+}
+assert.equal(waveCount, 0, "unrelated arm motion without shoulder displacement is not credited");
+const plank = new Analyzer(17);
+let plankTime = 0, holdMs = 0;
+for (let i = 0; i < 30; i++) {
+  const result = plank.frame(poseFor(17, 0), plankTime, 640, 480, true);
+  holdMs += result.observedMs;
+  plankTime += 100;
+}
+assert(holdMs >= 1700 && holdMs <= 2500, "only valid plank frames accumulate hold time");
+const invalidPlank = poseFor(17, 0.8);
+for (let i = 0; i < 10; i++) {
+  const result = plank.frame(invalidPlank, plankTime, 640, 480, true);
+  assert.equal(result.holdValid, false);
+  assert.equal(result.observedMs, 0);
+  plankTime += 100;
+}
+for (const id of [11, 4]) {
+  const a = new Analyzer(id);
+  const frame = poseFor(id, 0);
+  a.frame(frame, 0, 640, 480);
+  assert.equal(a.frame(frame, 0, 640, 480).reason, "STALE_FRAME");
+  const partial = poseFor(id, 0.7);
+  const stale = a.frame([partial[0], partial[0]], 100, 640, 480);
+  assert.equal(stale.confirmSubject, true, "ambiguous subjects suspend analysis");
+  const broken = poseFor(id, 0.4);
+  broken[0][a.config.left[1]].visibility = 0.1;
+  assert.equal(a.frame(broken, 200, 640, 480).confidenceGate, "failed");
+  assert.equal(a.frame([], 300, 640, 480).event, false);
+}
+assert(canTransition("paused", "active"));
+assert(!canTransition("summary", "active"));
+const machine = new SessionMachine();
+assert.equal(machine.begin().state, "waiting");
+assert.equal(machine.transition("countdown").accepted, true);
+assert.equal(machine.transition("waiting").accepted, true);
+assert.equal(machine.transition("active").accepted, false);
+assert.equal(machine.transition("countdown").accepted, true);
+assert.equal(machine.transition("active").accepted, true);
+assert.equal(machine.transition("manual-paused").accepted, true);
+assert.equal(machine.transition("active").accepted, true, "manual resume is an explicit transition");
+assert.equal(machine.end().state, "summary");
+assert.equal(machine.transition("active").accepted, false, "summary is terminal");
+const manualNext = new SessionMachine();
+manualNext.begin();
+manualNext.transition("countdown");
+manualNext.transition("active");
+assert.equal(manualNext.transition("waiting", "USER_FINISHED_MOVEMENT").accepted, true);
+const timed = new SessionMachine();
+timed.begin();
+timed.transition("countdown");
+assert.deepEqual(timed.startCountdown(5000, 3000), {accepted:true,deadline:8000});
+assert.equal(timed.countdownStatus(7999, {positionReady:true}).remainingMs, 1);
+assert.equal(timed.countdownStatus(8000, {positionReady:true}).type, "complete");
+const cancelled = new SessionMachine();
+cancelled.begin();
+cancelled.transition("countdown");
+cancelled.startCountdown(100, 3000);
+assert.deepEqual(cancelled.countdownStatus(500, {positionReady:false}), {type:"cancelled",reason:"START_POSITION_LOST"});
+const activity = new ActivityMonitor();
+activity.start(0);
+const suspendedActivity = new ActivityMonitor();
+suspendedActivity.start(0);
+assert.equal(suspendedActivity.observe(100000, { resting: true }).type, "ignored", "scheduled rest does not become inactivity");
+assert.equal(suspendedActivity.observe(100001, { manualPaused: true }).type, "ignored", "manual pause is not overridden");
+assert.equal(activity.observe(4999, { meaningfulMovement: false }).type, "waiting");
+assert.equal(activity.observe(5000, { meaningfulMovement: false }).type, "auto-pause");
+assert.equal(activity.observe(6100, { meaningfulMovement: true }).type, "auto-resume");
+assert.equal(activity.observe(66100, { meaningfulMovement: false }).type, "inactivity-confirmation");
+assert.equal(activity.observe(66101, { manualPaused: true }).type, "ignored");
+const plankActivity = new ActivityMonitor();
+plankActivity.start(0);
+assert.equal(plankActivity.observe(120000, { kind: "hold", holdValid: true }).type, "activity");
+assert.equal(plankActivity.observe(180000, { kind: "hold", holdValid: true }).type, "activity");
+assert.equal(plankActivity.observe(181000, { trackingValid: false }).type, "tracking-lost");
+const holdStatus = new DebouncedHoldStatus(1000);
+assert.equal(holdStatus.update(true, 0), false);
+assert.equal(holdStatus.update(true, 999), false);
+assert.equal(holdStatus.update(true, 1000), true);
+assert.equal(holdStatus.update(false, 1500), true, "status alone debounces brief invalid frames");
+assert.equal(holdStatus.update(false, 2500), false);
+assert.equal(holdStatus.update(true, 2600), false);
+assert.equal(holdStatus.update(true, 3100), false, "invalid time is never bridged in the display debounce");
+assert.deepEqual(reorder([4, 11, 17], 2, 0), [17, 4, 11]);
+const { normalizeTargets, targetReached, recordObservation, completeSet, advanceAfterRest } = await import("./static/coach/progression.mjs");
+assert.deepEqual(normalizeTargets({sets:99,repetitions:0,holdSeconds:Infinity,restSeconds:-4}), {
+  sets:12,repetitions:1,holdSeconds:30,restSeconds:0,
+});
+const planned = {
+  phase:"active", setOpen:true,
+  data:{sequence:[11,17],index:0,targets:normalizeTargets({sets:2,repetitions:2,holdSeconds:1,restSeconds:0}),items:[
+    {count:2,setCount:2,setObserved:0,sets:0,adjust:0,ms:2000,observed:0,losses:0},
+    {count:0,setCount:0,setObserved:1000,sets:1,adjust:0,ms:1000,observed:1000,losses:0},
+  ]},
+};
+assert.equal(targetReached(11, planned.data.items[0], planned.data.targets), true);
+const resumeProgress = {setOpen:true,data:{autoProgression:true,targets:planned.data.targets,index:0,items:[{count:0,setCount:0,setObserved:0,sets:0,observed:0}]}};
+const validResumeCycle = {ready:true,event:false,cycleComplete:true,observedMs:0};
+assert.equal(recordObservation(resumeProgress,11,validResumeCycle,{active:false,resumed:true}).accepted,false,"paused progress stays frozen");
+assert.equal(recordObservation(resumeProgress,11,validResumeCycle,{active:true,resumed:true}).repetition,true,"the completed cycle on an automatic resume frame is preserved");
+assert.equal(resumeProgress.data.items[0].setCount,1);
+const openEndedProgress = {setOpen:true,data:{autoProgression:false,sequence:[11],targets:normalizeTargets({sets:1,repetitions:1}),index:0,items:[{count:0,setCount:0,setObserved:0,sets:0,observed:0}]}};
+recordObservation(openEndedProgress,11,{ready:true,event:true,observedMs:0},{active:true});
+assert.equal(recordObservation(openEndedProgress,11,{ready:true,event:true,observedMs:0},{active:true}).targetReached,false,"open-ended practice is not auto-completed at configured target values");
+openEndedProgress.data.items[0].setCount = 1;
+assert.equal(completeSet(openEndedProgress).kind,"rest","open-ended practice can finish a set without ending at the set target");
+assert.equal(advanceAfterRest(openEndedProgress).index,0,"open-ended progression stays on the current exercise");
+assert.deepEqual(completeSet(planned), {accepted:true,kind:"rest",manual:false,next:"set",restSeconds:0});
+assert.deepEqual(Object.keys(planned.data.items[0]).sort(),["adjust","count","losses","ms","observed","setCount","setObserved","sets"],"set completion keeps the server-supported persistence shape");
+assert.equal(completeSet(planned).accepted, false, "duplicate completion is rejected");
+assert.equal(advanceAfterRest(planned).index, 0);
+planned.data.items[0].setCount = 2;
+assert.equal(completeSet(planned).next, "exercise");
+assert.equal(advanceAfterRest(planned).movement, 17);
+assert.equal(targetReached(17, planned.data.items[1], planned.data.targets), true);
+assert.equal(completeSet(planned).kind, "complete", "final set ends without an unnecessary rest");
+assert.equal(advanceAfterRest(planned).accepted, false);
+const { Feedback } = await import("./static/coach/feedback.mjs");
+const display = {};
+const voice = new Feedback(display);
+assert.match(voice.event("rest", "Luna", "Guided"), /unavailable/);
+assert.match(display.textContent, /Rest/);
+assert.match(voice.event("rest", "Alex", "Off"), /suppressed/);
+
+const speechQueue = [];
+globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+globalThis.speechSynthesis = { speak(utterance) { speechQueue.push(utterance); }, cancel() {} };
+const fallback = new Feedback(display);
+const fallbackDuck = [];
+fallback.duck = (value) => fallbackDuck.push(value);
+assert.match(fallback.event("start", "Luna", "Guided"), /Speech fallback/);
+speechQueue.at(-1).onstart();
+assert.equal(fallbackDuck.at(-1), true);
+speechQueue.at(-1).onend();
+assert.equal(fallbackDuck.at(-1), false);
+delete globalThis.speechSynthesis;
+delete globalThis.SpeechSynthesisUtterance;
+
+// Simulated media elements exercise playback arbitration without claiming recorded assets.
+const played = [];
+globalThis.matchMedia = () => ({ matches: false });
+globalThis.document = {
+  createElement(type) {
+    const media = {
+      type,
+      play() {
+        played.push(this);
+        this.onplaying?.();
+        return Promise.resolve();
+      },
+      pause() {},
+      load() {},
+      remove() {},
+      removeAttribute() {},
+    };
+    return media;
+  },
+};
+const panel = { append() {} };
+const track = new Feedback(panel, {
+  Alex: { ready: { video: "test.mp4", audio: "test.mp3" } },
+});
+const duck = [];
+track.duck = (value) => duck.push(value);
+track.event("ready", "Alex", "Guided");
+assert.equal(played.at(-1).type, "video");
+played.at(-1).onerror();
+assert.equal(played.at(-1).type, "audio");
+assert.equal(duck.at(-1), true);
+const old = played.at(-1);
+track.cancel();
+old.onended();
+assert.equal(duck.at(-1), false);
+assert.equal(track.media, null);
+const { Camera } = await import("./static/coach/camera.mjs");
+globalThis.cancelAnimationFrame = () => {};
+Object.defineProperty(globalThis, "isSecureContext", { value: true });
+let resolveCamera,
+  stopped = 0;
+Object.defineProperty(globalThis, "navigator", {
+  configurable: true,
+  value: {
+    mediaDevices: {
+      getUserMedia: () => new Promise((r) => (resolveCamera = r)),
+    },
+  },
+});
+const camera = new Camera(
+  { srcObject: null },
+  () => {},
+  () => {},
+  () => {},
+);
+const pending = camera.start("");
+camera.stop();
+resolveCamera({
+  getTracks: () => [
+    {
+      stop() {
+        stopped++;
+      },
+    },
+  ],
+});
+await pending;
+assert.equal(stopped, 1);
+assert.equal(camera.stream, null);
+console.log(
+  "Voice interruption/fallback, ducking and late camera permission cleanup passed.",
+);
+
+const lessonPlayback = new Feedback(panel, {
+  Alex: {
+    "lesson-11": {
+      caption: "Fixture transcript",
+      audio: "fixture.wav",
+      video: "fixture.mp4",
+    },
+  },
+});
+lessonPlayback.event("lesson-11", "Alex", "Guided", {
+  preview: true,
+  audioOnly: true,
+});
+assert.equal(panel.textContent, "Fixture transcript");
+assert.equal(played.at(-1).type, "audio");
+lessonPlayback.cancel();
+const failedClipSpeech = [];
+globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+globalThis.speechSynthesis = { speak(utterance) { failedClipSpeech.push(utterance); }, cancel() {} };
+const failedAudioFallback = new Feedback(panel, { Alex: { ready: { audio: "broken.wav" } } });
+failedAudioFallback.event("ready", "Alex", "Guided");
+played.at(-1).onerror();
+assert.equal(failedClipSpeech.at(-1).text, "Tracking is ready.", "a failed recorded clip falls back to speech when available");
+failedAudioFallback.cancel();
+delete globalThis.speechSynthesis;
+delete globalThis.SpeechSynthesisUtterance;
+assert.equal(
+  lessonPlayback.event("lesson-11", "Alex", "Off"),
+  "Text per voice setting",
+);
+
+const { trackingLabel } = await import("./static/coach/progress.mjs");
+assert.match(trackingLabel([{}]), /not recorded/);
+assert.match(
+  trackingLabel([{ cameraFrames: 0, usableFrames: 0 }]),
+  /No camera frames/,
+);
+assert.match(
+  trackingLabel([
+    { cameraFrames: 2, usableFrames: 1 },
+    { cameraFrames: 8, usableFrames: 7 },
+  ]),
+  /80%/,
+);
+
+const { periodDates } = await import("./static/coach/progress.mjs");
+assert.deepEqual(periodDates(1, "2024-02-29"), ["2024-02-29"]);
+assert.equal(periodDates(7, "2023-01-01")[0], "2022-12-26");
+assert.equal(periodDates(30, "2024-02-01").length, 29);
+assert.equal(periodDates(30, "2025-02-28").length, 28);
+const { recordedCoaches } = await import("./static/coach/feedback.mjs");
+assert.deepEqual(
+  recordedCoaches({
+    Nova: { ready: { variants: [{ audio: "fixture.wav" }] } },
+    Mochi: { portrait: {} },
+    Unknown: { ready: { audio: "fixture.wav" } },
+  }),
+  ["Nova"],
+);
+
+let requests = 0,
+  finishPermission;
+navigator.mediaDevices.getUserMedia = () => {
+  requests++;
+  if (requests === 1)
+    return new Promise((resolve) => {
+      finishPermission = resolve;
+    });
+  return Promise.reject(new DOMException("fixture denied", "NotAllowedError"));
+};
+const serialized = new Camera(
+  { srcObject: null },
+  () => {},
+  () => {},
+  () => {},
+);
+const firstOpen = serialized.start("front");
+assert.equal(serialized.start("front"), firstOpen);
+serialized.stop("Test cancellation");
+const secondOpen = serialized.start("rear");
+assert.equal(requests, 1);
+let retired = 0;
+finishPermission({
+  getTracks: () => [
+    {
+      stop() {
+        retired++;
+      },
+    },
+  ],
+});
+await Promise.all([firstOpen, secondOpen]);
+assert.equal(requests, 2);
+assert.equal(retired, 1);
+assert.equal(serialized.stream, null);
+console.log(
+  "Duplicate capture, pending permission serialization and retired track cleanup passed.",
+);

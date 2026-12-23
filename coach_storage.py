@@ -22,6 +22,18 @@ def valid(kind, data):
     if kind == "preset":
         return set(data) == {"name", "sequence"} and isinstance(data["name"], str) and 1 <= len(data["name"].strip()) <= 60 and sequence(data["sequence"])
     fields = {"sequence", "mode", "persona", "items", "index", "notes"}
+    if "autoProgression" in data:
+        if type(data["autoProgression"]) is not bool:
+            return False
+        fields.add("autoProgression")
+    if "targets" in data:
+        fields.add("targets")
+        targets = data["targets"]
+        if not isinstance(targets, dict) or set(targets) != {"sets", "repetitions", "holdSeconds", "restSeconds"}:
+            return False
+        limits = {"sets": (1, 12), "repetitions": (1, 100), "holdSeconds": (1, 600), "restSeconds": (0, 300)}
+        if any(type(targets[key]) is not int or not low <= targets[key] <= high for key, (low, high) in limits.items()):
+            return False
     if kind == "draft" and "setOpen" in data:
         if type(data["setOpen"]) is not bool:
             return False
@@ -38,13 +50,23 @@ def valid(kind, data):
         return False
     keys = {"count", "adjust", "sets", "ms", "observed", "losses"}
     for item in data["items"]:
-        if not isinstance(item, dict) or set(item) not in (keys, keys | {"cameraFrames", "usableFrames"}):
+        if not isinstance(item, dict):
+            return False
+        item_keys = set(item)
+        progression_keys = {"setCount", "setObserved"}
+        valid_keys = (keys, keys | {"cameraFrames", "usableFrames"}, keys | progression_keys, keys | progression_keys | {"cameraFrames", "usableFrames"})
+        if not any(item_keys == allowed for allowed in valid_keys):
             return False
         for key, value in item.items():
             lower, upper = (-999, 999) if key == "adjust" else (0, 2147483647)
             if type(value) is not int or not lower <= value <= upper:
                 return False
         if item.get("usableFrames", 0) > item.get("cameraFrames", 0):
+            return False
+        if "targets" in data and data.get("autoProgression", True) and (
+            item.get("setCount", 0) > data["targets"]["repetitions"]
+            or item.get("setObserved", 0) > data["targets"]["holdSeconds"] * 1000
+        ):
             return False
     return True
 

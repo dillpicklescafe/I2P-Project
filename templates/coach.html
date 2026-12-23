@@ -48,6 +48,18 @@
             </select></label
           >
         </div>
+        <fieldset class="coach-targets" aria-describedby="target-help">
+          <legend>Set targets</legend>
+          <p id="target-help">Targets are estimates for hands-free progression. Camera estimates are not proof of exercise form.</p>
+          <label class="coach-auto-progression"><input id="automatic-progression" type="checkbox" checked /> Automatically finish sets and start rest at these targets</label>
+          <p id="open-ended-help">Uncheck for open-ended practice. Use Finish set, Rest, and End practice when you choose.</p>
+          <div class="row">
+            <label>Sets<input id="target-sets" type="number" min="1" max="12" step="1" value="3" /></label>
+            <label>Repetitions per set<input id="target-repetitions" type="number" min="1" max="100" step="1" value="8" /></label>
+            <label>Plank hold seconds<input id="target-hold" type="number" min="1" max="600" step="1" value="30" /></label>
+            <label>Rest seconds<input id="target-rest" type="number" min="0" max="300" step="1" value="30" /></label>
+          </div>
+        </fieldset>
         <details id="movement-lesson" open>
           <summary>Movement demonstration</summary>
           <div id="lesson"></div>
@@ -91,6 +103,8 @@
             <div class="session-count">
               <span id="live-value">0</span>
               <span id="live-unit">Observed cycles</span>
+              <span id="target-progress">Target: 8 reps</span>
+              <span id="live-total"></span>
               <span id="live-adjustment" hidden></span>
             </div>
             <dl class="session-totals">
@@ -106,6 +120,11 @@
             <p id="status" role="status">
               Start the camera to track movement, or begin practice without it.
             </p>
+            <p id="state-label" aria-hidden="true">CAMERA PREPARATION</p>
+            <div id="smart-countdown" class="smart-countdown" role="timer" aria-live="assertive" hidden>
+              <span>Starting in</span><strong id="smart-countdown-value">3</strong>
+            </div>
+            <button id="confirm-continue" hidden>Continue practice</button>
             <div class="coach-feedback">
               <img id="coach-portrait" hidden alt="" />
               <div>
@@ -147,7 +166,10 @@
           </aside>
         </div>
         <div id="between-sets" class="recovery-controls" hidden>
-          <span>Take the time you need.</span>
+          <span id="rest-message">Take the time you need.</span>
+          <strong id="rest-clock" aria-live="off">0:00</strong>
+          <button id="skip-rest" hidden>Skip rest</button>
+          <button id="extend-rest" hidden>Extend rest by 15 seconds</button>
           <button id="next" disabled>Finish movement</button>
         </div>
         <div class="controls" aria-label="Practice controls">
@@ -157,6 +179,7 @@
           <button id="begin">Begin practice</button>
           <button id="pause" disabled hidden>Pause</button>
           <button id="set" disabled hidden>Finish set</button>
+          <button id="confirm-subject" hidden>Continue with one person in frame</button>
           <button id="end" disabled hidden>End session</button>
         </div>
       </section>
