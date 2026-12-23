@@ -26,7 +26,7 @@ Statuses distinguish implementation from verification. “Implemented; browser/m
 | Camera engine / MediaPipe retained | IMPLEMENTED; hardware validation pending | Existing `camera.mjs`, `model.mjs`, and worker remain in use; no physical camera available to this agent. |
 | Performance measurements | NOT VERIFIED | No benchmark was run; no improvement claim made. |
 | Full backend suite, browser integration, responsive screenshots | BLOCKED | `python.exe`/`py.exe` resolve to inaccessible WindowsApps aliases. Browser harness requires Python/Flask; prior headless Chrome/Edge launch also failed at GPU startup. |
-| Feature branch isolation and Git identity | VERIFIED | Current branch is the required feature branch and local author is confirmed. Any commit remains on this branch; no `main` operation is authorized. |
+| Feature branch isolation and Git identity | VERIFIED | Implementation commit `4b0c6166c6702d3e41009ed33221ee588cff9fef` was pushed to the required feature branch; local and upstream HEAD matched. `main` was not changed. |
 
 ## Remaining acceptance work
 
@@ -34,4 +34,4 @@ Statuses distinguish implementation from verification. “Implemented; browser/m
 2. Run `python coach_browser_check.py` with Chrome and temporary databases. Exercise the single-Start sample auto-completion path, open-ended mode, persistence/reload, camera recovery, audio, and responsive viewports.
 3. Review actual browser screenshots and resolve any UI regression.
 4. Complete physical laptop webcam checks for squat, push-up, plank, interruption recovery, auto-pause/resume, and target progression. Do not claim recognition accuracy before this review.
-5. After the blocked checks are completed, publish only `feature/lockin-v5.2-smart-coach` if accepted. Never merge `main`.
+5. Record any follow-up fixes only on `feature/lockin-v5.2-smart-coach`; do not merge `main`.

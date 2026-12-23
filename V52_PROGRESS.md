@@ -5,6 +5,7 @@
 - Base: V5.1 `fcd5f35133b788c78a5a96aed041fb9b96bb36a5`.
 - Branch: `feature/lockin-v5.2-smart-coach`; `main` has not been merged or modified.
 - Repository-local author verified as `Jesslyn <jesslyn.one@gmail.com>`. Global Git configuration and GitHub authentication were left untouched.
+- Implementation commit `4b0c6166c6702d3e41009ed33221ee588cff9fef` is pushed to `origin/feature/lockin-v5.2-smart-coach`; local and upstream commit IDs matched after push. No pull request was opened.
 - Private database and existing exercise media were not changed.
 
 ## Implemented since the earlier checkpoint
@@ -32,5 +33,5 @@
 1. Run the updated Python suite in an environment with a working Python interpreter.
 2. Run the existing Chrome Coach harness against temporary databases, including its one-Start automatic completion and open-ended cases; inspect screenshots at desktop/mobile sizes.
 3. Resolve any failures, then perform physical webcam checks. Keep movement accuracy and physical-device support marked unverified until those tests happen.
-4. The staged scope is limited to V5.2 code, tests, and checkpoint docs. `.lockin-integration/`, `fitness_tracker.db`, debug logs, screenshots, unrelated V5/V51 files, and other private/temp artifacts remain unstaged.
-5. After the blocked checks are completed, publish only the development branch if accepted. Never merge into `main`.
+4. The V5.2 commit contains only implementation code, tests, and checkpoint docs. `.lockin-integration/`, `fitness_tracker.db`, debug logs, screenshots, unrelated V5/V51 files, and other private/temp artifacts were excluded.
+5. Any follow-up fixes must remain on the feature branch. Never merge into `main`.
