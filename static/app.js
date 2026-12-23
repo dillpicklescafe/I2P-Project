@@ -2184,7 +2184,7 @@ async function loadProfile() {
     const chip = renderEquipmentOption(input.value); chip.querySelector("input").name = "profile-equipment"; return chip;
   }));
   const defaults = {goal:"", level:"beginner", duration:30, structure_mode:"stagger", continue_mode:"auto", equipment:[],
-    theme:matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
+    theme:document.documentElement.dataset.theme,
     audio:{voice:"guided", effects:false, music:true, volume:.65, shuffle:false, loop:false, track:0}};
   try {
     const result = await requestJson("/api/profile/preferences");

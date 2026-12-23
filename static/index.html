@@ -3,12 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#24201a">
+  <meta name="theme-color" content="#0e081a">
   <title>LockIn — Your workout, your pace</title>
   <script>
     try {
-      document.documentElement.dataset.theme = localStorage.getItem("lockin-theme") ||
-        (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+      document.documentElement.dataset.theme = localStorage.getItem("lockin-theme") === "light" ? "light" : "dark";
     } catch { document.documentElement.dataset.theme = "dark"; }
   </script>
   <link rel="preload" href="/static/vendor/manrope.ttf" as="font" type="font/ttf" crossorigin>

@@ -1392,3 +1392,199 @@ button,input,select,textarea { font-family: inherit; }
 :root[data-theme="dark"] :is(.library-filter-chip:focus-visible,.profile-panel .button-primary:focus-visible) { outline:3px solid #dccbef; outline-offset:3px; }
 :root[data-theme="light"] #profile-equipment input:focus-visible + .equipment-chip-content { outline:3px solid #493556; outline-offset:3px; }
 :root[data-theme="dark"] #profile-equipment input:focus-visible + .equipment-chip-content { outline:3px solid #dccbef; outline-offset:3px; }
+
+/* Dark purple glass */
+:root[data-theme="dark"] {
+  --canvas: #0e081a;
+  --surface: #211439;
+  --surface-elevated: #30204c;
+  --text: #faf5ff;
+  --text-secondary: #d5c6e7;
+  --accent: #d6b5ff;
+  --border: #624a81;
+  --ink: var(--text);
+  --muted: var(--text-secondary);
+  --paper: var(--surface);
+  --line: var(--border);
+  --green: #6036ae;
+  --green-dark: #e3cbff;
+  --mint: #3a235f;
+  --orange: #b384f1;
+  --glass-shine: #e7ceff47;
+  --liquid-tint: #1a102bcc;
+  --liquid-elevated: #201234f2;
+  --liquid-secondary: #39245080;
+  --glass-sheen: radial-gradient(ellipse at 96% 108%, #b35bfa59, transparent 57%),
+    radial-gradient(ellipse at 0% 110%, #533aff53, transparent 54%),
+    linear-gradient(143deg, #e3caff1f, transparent 46%);
+  --glass-rim: #c9a4ff4d;
+  --glass-shadow: 0 18px 55px #08041266, inset 0 1px 0 #ead3ff29,
+    inset 0 -1px 0 #d8a3ff26;
+  --purple-action: #5e37a2;
+  --purple-action-hover: #7549bd;
+}
+
+:root[data-theme="dark"] body {
+  min-height: 100vh;
+  background-color: var(--canvas);
+  background-image:
+    radial-gradient(ellipse at 78% 0%, #6238b36e, transparent 48%),
+    radial-gradient(ellipse at 8% 90%, #4a27a36b, transparent 51%),
+    radial-gradient(ellipse at 105% 95%, #7e328c54, transparent 42%),
+    linear-gradient(137deg, #0e081a 24%, #170c2f 68%, #10091d);
+}
+
+:root[data-theme="dark"] :is(.topbar, .signed-in .app-nav) {
+  background: #160e27;
+  border-color: var(--glass-rim);
+}
+
+:root[data-theme="dark"] :is(.brand, .footer > span:first-child) {
+  color: var(--text);
+}
+
+:root[data-theme="dark"] :is(.brand-mark, .theme-toggle) {
+  color: var(--text);
+  border: 1px solid var(--glass-rim);
+  background: linear-gradient(145deg, #503178, #2c1b47);
+  box-shadow: inset 0 1px var(--glass-shine);
+}
+
+:root[data-theme="dark"] .brand-period {
+  color: #d7a1ff;
+}
+
+:root[data-theme="dark"] :is(.planner.panel, .workout-section.panel, .library-controls.panel,
+  .stats-section.panel, .dashboard-aside, .profile-panel, .profile-passport, .auth-layout, .story-preview,
+  .workout-completion-content, .workout-sheet-panel, .goal-popover, .exercise-preview-popover,
+  .new-workout-confirm-dialog, .exercise-preview-dialog, #audio-panel, #player-panel) {
+  background: var(--glass-sheen), var(--surface);
+  border: 1px solid var(--glass-rim);
+  box-shadow: var(--glass-shadow);
+}
+
+@supports (backdrop-filter: blur(18px)) {
+  :root[data-theme="dark"] .signed-in .app-nav {
+    background: #160e27e0;
+    backdrop-filter: blur(18px) saturate(135%);
+  }
+
+  :root[data-theme="dark"] :is(.planner.panel, .workout-section.panel, .library-controls.panel,
+    .stats-section.panel, .dashboard-aside, .profile-panel, .profile-passport, .auth-layout, .story-preview) {
+    background: var(--glass-sheen), var(--liquid-tint);
+    backdrop-filter: blur(18px) saturate(140%);
+  }
+
+  :root[data-theme="dark"] :is(.workout-completion-content, .workout-sheet-panel,
+    .exercise-preview-popover, .exercise-preview-dialog, .new-workout-confirm-dialog, #audio-panel, #player-panel) {
+    background: var(--glass-sheen), var(--liquid-elevated);
+    backdrop-filter: blur(18px) saturate(140%);
+  }
+}
+
+:root[data-theme="dark"] .stats-section.panel {
+  --glass-sheen: radial-gradient(ellipse at 99% 109%, #cc65fa9c, transparent 51%),
+    radial-gradient(ellipse at 2% 111%, #6548ff88, transparent 58%),
+    linear-gradient(150deg, #d9bfff25, transparent 54%);
+  border-color: #cba8ff70;
+  box-shadow: var(--glass-shadow), 0 0 46px #9053ef23;
+}
+
+:root[data-theme="dark"] :is(.history-card, .stat-card, .exercise-card, .library-exercise-card, .journey-panel) {
+  background: linear-gradient(145deg, #cdaaff17, transparent 76%), #24143dba;
+  border-color: var(--glass-rim);
+}
+
+:root[data-theme="dark"] :is(.stats-activity, #clock-card, .auth-art) {
+  background: linear-gradient(155deg, #4e317077, #180e2ada 80%);
+}
+
+:root[data-theme="dark"] #clock-card {
+  --accent: #bb98ff;
+}
+
+:root[data-theme="dark"] :is(.landing-visual, .landing-visual span, .story-details span) {
+  border: 1px solid var(--glass-rim);
+  box-shadow: var(--glass-shadow);
+}
+
+:root[data-theme="dark"] .landing-visual {
+  border-radius: 26px 26px 90px 26px;
+  background: #291441;
+}
+
+:root[data-theme="dark"] .landing-visual img {
+  filter: saturate(1.7) brightness(.75);
+}
+
+:root[data-theme="dark"] .landing-visual::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--glass-sheen);
+  pointer-events: none;
+}
+
+:root[data-theme="dark"] .landing-visual span {
+  z-index: 1;
+  background: #1f1038e0;
+}
+
+:root[data-theme="dark"] .auth-panel.panel .field input,
+:root[data-theme="dark"] .auth-panel.panel .field input:focus,
+:root[data-theme="dark"] .auth-panel.panel .field input:-webkit-autofill {
+  background: var(--surface-elevated);
+  color: var(--text);
+  caret-color: var(--text);
+  -webkit-text-fill-color: var(--text);
+  box-shadow: 0 0 0 1000px var(--surface-elevated) inset;
+  border-color: var(--border);
+}
+
+:root[data-theme="dark"] .auth-panel input::placeholder {
+  color: var(--text-secondary);
+}
+
+:root[data-theme="dark"] :is(.button-primary, .landing-cta, #complete-step-button) {
+  background: linear-gradient(155deg, #7950b5, var(--purple-action) 65%);
+  color: #fff;
+  box-shadow: inset 0 1px 0 var(--glass-shine);
+}
+
+:root[data-theme="dark"] :is(.button-primary, .landing-cta, #complete-step-button):hover:not(:disabled) {
+  background: var(--purple-action-hover);
+}
+
+:root[data-theme="dark"] :is(.signed-in .nav-link.is-active, .goal-card.is-selected, .goal-card:hover,
+  .level-option input:checked + span, .equipment-chip input:checked + .equipment-chip-content,
+  .library-controls .library-filter-chip.is-selected, .profile-avatar) {
+  background: #4c2b79;
+  color: #fff;
+}
+
+:root[data-theme="dark"] :is(.exercise-preview-close, .library-extra-filters select, .clock-controls button) {
+  background: var(--surface-elevated);
+  color: var(--text);
+  border-color: var(--glass-rim);
+}
+
+:root[data-theme="dark"] :is(.library-exercise-media, .library-exercise-placeholder,
+  .exercise-preview-visual, .active-step-animation, .story-preview img) {
+  background-color: #190e2a;
+}
+
+:root[data-theme="dark"] .workout-progress-segment {
+  background: #503568;
+}
+
+:root[data-theme="dark"] .workout-progress-segment.is-complete {
+  background: #b293ff;
+}
+
+:root[data-theme="dark"] .workout-progress-segment.is-skipped {
+  background: repeating-linear-gradient(125deg, #735a90 0 3px, #bba0d5 3px 6px);
+}
+
+:root[data-theme="dark"] :focus-visible {
+  outline-color: var(--accent);
+}

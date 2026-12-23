@@ -7,13 +7,14 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <meta name="coach-context" content="{{ coach_context }}" />
+    <meta name="theme-color" content="#0e081a" />
     <title>LockIn Coach</title>
     <link rel="stylesheet" href="/static/app.css" />
     <link rel="stylesheet" href="/static/coach/coach.css" />
     <script>
-      document.documentElement.dataset.theme =
-        localStorage.getItem("lockin-theme") ||
-        (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem("lockin-theme") === "light" ? "light" : "dark";
+      } catch { document.documentElement.dataset.theme = "dark"; }
     </script>
     <script defer src="/static/workout-audio.js"></script>
     <script type="module" src="/static/coach/app.mjs"></script>

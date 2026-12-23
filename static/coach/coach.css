@@ -520,3 +520,24 @@
     margin-block: 0.45rem;
   }
 }
+
+:root[data-theme="dark"] .coach-page :is(main > section, #coach-settings) {
+  background: var(--glass-sheen), var(--surface);
+  border: 1px solid var(--glass-rim);
+  box-shadow: var(--glass-shadow);
+}
+
+@supports (backdrop-filter: blur(18px)) {
+  :root[data-theme="dark"] .coach-page main > section {
+    background: var(--glass-sheen), var(--liquid-tint);
+    backdrop-filter: blur(18px) saturate(140%);
+  }
+
+  :root[data-theme="dark"] #coach-settings {
+    background: var(--glass-sheen), var(--liquid-elevated);
+  }
+}
+
+:root[data-theme="dark"] .coach-page .preview {
+  background: #12091f;
+}
