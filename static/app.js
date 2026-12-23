@@ -1931,12 +1931,14 @@ async function loadStats() {
     });
     document.querySelector("#stats-period-label").textContent =
       dates.formatRange(statsDate(stats.start_date), statsDate(stats.end_date));
+    const unfinished = stats.activity.reduce((total, bucket) => total + bucket.unfinished_sessions, 0);
     document.querySelector("#stat-sessions").textContent = stats.total_sessions.toLocaleString();
+    document.querySelector("#stat-unfinished").textContent = unfinished.toLocaleString();
     document.querySelector("#stat-days").textContent = stats.workout_days.toLocaleString();
     document.querySelector("#stat-minutes").textContent = stats.total_duration.toLocaleString();
     document.querySelector("#stat-sets").textContent = stats.total_sets.toLocaleString();
     renderStatsChart(stats.activity, period);
-    statsMessage.textContent = stats.activity.some(bucket => bucket.sessions || bucket.unfinished_sessions)
+    statsMessage.textContent = stats.total_sessions || unfinished
       ? "" : "No workouts in this period yet.";
   } catch (error) {
     if (request !== latestStatsRequest || user !== accountIdentity) return;
