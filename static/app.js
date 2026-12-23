@@ -1884,7 +1884,9 @@ function statsDate(value) {
 }
 
 function renderStatsChart(activity, period) {
-  const capacity = Math.max(5, ...activity.map(bucket => bucket.sessions + bucket.unfinished_sessions));
+  const peak = Math.max(...activity.map(bucket => bucket.sessions + bucket.unfinished_sessions));
+  const sessionsPerBlock = Math.max(1, Math.ceil(peak / 10));
+  const rows = Math.max(5, Math.ceil(peak / sessionsPerBlock));
   const weekly = period === "week";
   const shortDate = new Intl.DateTimeFormat(undefined, weekly ? { weekday: "short" } : { month: "short" });
   const fullDate = new Intl.DateTimeFormat(undefined, weekly
@@ -1892,24 +1894,33 @@ function renderStatsChart(activity, period) {
     : { month: "long", year: "numeric" });
 
   statsChart.style.setProperty("--stats-columns", activity.length);
-  statsChart.style.setProperty("--stats-blocks", Math.min(capacity, 12));
+  statsChart.style.setProperty("--stats-blocks", rows);
   statsChart.setAttribute("aria-label", weekly ? "Workouts by day" : "Workouts by month");
-  statsChart.replaceChildren(...activity.map(bucket => {
+  statsChart.replaceChildren(...activity.map((bucket, index) => {
     const day = statsDate(bucket.date);
     const total = bucket.sessions + bucket.unfinished_sessions;
     const description = `${fullDate.format(day)}. ${bucket.sessions} finished, ${bucket.unfinished_sessions} unfinished.`;
     const column = makeElement("div", "stats-column");
     column.setAttribute("role", "listitem");
-    column.title = description;
+    column.tabIndex = 0;
+    column.style.setProperty("--column", index);
 
     const count = makeElement("span", "stats-column-count", total ? total.toLocaleString() : "–");
     const label = makeElement("span", "stats-column-label", shortDate.format(day));
     const track = makeElement("div", "stats-block-track");
-    for (const [state, sessions] of [["finished", bucket.sessions], ["unfinished", bucket.unfinished_sessions]]) {
-      if (!sessions) continue;
-      const blocks = makeElement("div", `stats-blocks is-${state}`);
-      blocks.style.height = `${sessions / capacity * 100}%`;
-      track.append(blocks);
+    // Each cell spans a range of sessions, including a possible split between states.
+    for (let row = 0; row < rows; row++) {
+      const start = row * sessionsPerBlock;
+      const filled = Math.min(sessionsPerBlock, Math.max(0, total - start));
+      const finished = Math.min(filled, Math.max(0, bucket.sessions - start));
+      const cell = makeElement("span", "stats-block");
+      for (const [state, amount] of [["finished", finished], ["unfinished", filled - finished]]) {
+        if (!amount) continue;
+        const fill = makeElement("span", `stats-blocks is-${state}`);
+        fill.style.height = `${amount / sessionsPerBlock * 100}%`;
+        cell.append(fill);
+      }
+      track.prepend(cell);
     }
     for (const element of [count, track, label]) element.setAttribute("aria-hidden", "true");
     column.append(count, track, label, makeElement("span", "stats-column-description", description));
