@@ -274,13 +274,12 @@
       <section class="stats-section panel" aria-labelledby="stats-title">
         <div class="section-heading">
           <div>
-            <p class="eyebrow">YOUR CONSISTENCY</p>
             <h2 id="stats-title">Workout statistics</h2>
-            <p id="stats-period-label" class="field-hint">Your progress this week</p>
+            <p id="stats-period-label" class="field-hint"></p>
           </div>
           <select id="stats-period" aria-label="Statistics period">
-            <option value="week">Weekly</option>
-            <option value="month">Monthly (this year)</option>
+            <option value="week">This week</option>
+            <option value="month">This year</option>
           </select>
         </div>
 
@@ -288,35 +287,38 @@
 
         <div class="stats-grid">
           <article class="stat-card">
-            <span class="stat-label">Workout sessions</span>
-            <strong id="stat-sessions">0</strong>
-            <span class="stat-description">Completed workouts</span>
+            <span class="stat-label">Workouts finished</span>
+            <strong id="stat-sessions">—</strong>
           </article>
 
           <article class="stat-card">
             <span class="stat-label">Active days</span>
-            <strong id="stat-days">0</strong>
-            <span class="stat-description">Days you showed up</span>
+            <strong id="stat-days">—</strong>
           </article>
 
           <article class="stat-card">
-            <span class="stat-label">Total time</span>
-            <strong id="stat-minutes">0</strong>
-            <span class="stat-description">Estimated minutes completed</span>
+            <span class="stat-label">Estimated minutes</span>
+            <strong id="stat-minutes">—</strong>
           </article>
 
           <article class="stat-card">
             <span class="stat-label">Completed sets</span>
-            <strong id="stat-sets">0</strong>
-            <span class="stat-description">Sets you've finished</span>
+            <strong id="stat-sets">—</strong>
           </article>
         </div>
 
-        <div class="stats-activity">
-          <h3>Activity overview</h3>
-          <p id="stats-activity-label" class="field-hint">Your completed workouts by day of the week</p>
-          <div id="stats-chart" class="stats-chart"></div>
-        </div>
+        <section class="stats-activity" aria-labelledby="stats-activity-title">
+          <div class="stats-activity-heading">
+            <h3 id="stats-activity-title">Workout activity</h3>
+            <ul class="stats-legend" aria-label="Workout status">
+              <li><span class="stats-swatch is-finished"></span> Finished</li>
+              <li><span class="stats-swatch is-unfinished"></span> Unfinished</li>
+            </ul>
+          </div>
+          <div class="stats-chart-scroll">
+            <div id="stats-chart" class="stats-chart" role="list" aria-label="Workouts by day"></div>
+          </div>
+        </section>
       </section>
     <section id="paused-workouts-section" class="history-section paused-workouts-section" hidden aria-labelledby="paused-workouts-title">
       <div class="section-heading">
