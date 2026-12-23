@@ -2126,11 +2126,11 @@ function showPage(pageName) {
     loadPausedWorkouts();
   }
   if (pageName === "library") loadLibrary();
-  if (page.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    page.animate([
-      { opacity: 0, transform: "translateY(14px)" },
-      { opacity: 1, transform: "translateY(0)" },
-    ], { duration: 480, easing: "cubic-bezier(.2,.8,.2,1)" });
+  if (window.Motion && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    window.Motion.animate(page, {
+      opacity: [0, 1],
+      transform: ["translateY(14px)", "translateY(0)"],
+    }, { duration: .48, ease: [.2, .8, .2, 1] });
   }
   window.scrollTo({ top: 0, behavior: "instant" });
 }

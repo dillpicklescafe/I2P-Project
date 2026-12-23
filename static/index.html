@@ -163,14 +163,14 @@
             <option value="stagger">Alternate Exercises</option>
             <option value="block">Same Exercise</option>
           </select>
+          <span id="style-tip" class="field-hint">Switch between different exercises.</span>
         </label>
 
-        <p id="style-tip" class="field-hint">Switch between different exercises.</p>
-
-        <label class="field">Continue Mode
+        <label class="field">
+          <span class="field-label">Continue mode</span>
           <select id="continue-mode" aria-describedby="mode-tip"><option value="manual">Manual</option><option value="auto" selected>Auto</option></select>
+          <span id="mode-tip" class="field-hint">Timed sets advance on their own. Confirm reps with Done.</span>
         </label>
-        <p id="mode-tip" class="field-hint">Timed sets advance on their own. Confirm reps with Done.</p>
         <button type="button" class="audio-link" data-audio>Audio settings</button>
         <fieldset class="equipment-field">
           <legend class="field-label">Equipment you have</legend>
@@ -186,7 +186,9 @@
         </div>
       </form>
       <p id="planner-message" class="status-message" role="status" aria-live="polite"></p>
-    </section><aside class="dashboard-aside"><p class="landing-kicker">Your activity</p><h2>Your workouts, together.</h2><p>Find saved sessions and workout history in your tracker.</p><button type="button" id="open-tracker" class="dashboard-link">Open tracker ↗</button></aside></div>
+    </section><aside class="dashboard-aside"><p class="landing-kicker">Your activity</p><h2>Your workouts, together.</h2><p>Find saved sessions and workout history in your tracker.</p><button type="button" id="open-tracker" class="dashboard-link">Open tracker
+        <svg class="icon-outline" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
+      </button></aside></div>
 
     <section id="workout-section" class="workout-section panel" hidden aria-labelledby="workout-title">
       <div class="section-heading workout-heading">

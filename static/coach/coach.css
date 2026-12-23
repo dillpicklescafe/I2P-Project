@@ -67,7 +67,7 @@
 }
 .coach-page #lesson img,
 .coach-page #lesson video {
-  width: min(12rem, 100%);
+  width: min(10rem, 100%);
   max-height: 10rem;
   object-fit: contain;
   border-radius: 16px;
@@ -92,7 +92,8 @@
 }
 .coach-page #lesson {
   display: flex;
-  gap: 1rem;
+  padding-top: .45rem;
+  gap: 1rem 2rem;
   align-items: center;
   flex-wrap: wrap;
 }
@@ -573,7 +574,8 @@
   }
 }
 
-:root[data-theme="dark"] .coach-page :is(main > section, #coach-settings) {
+:root[data-theme="dark"] .coach-page main > section,
+:root[data-theme="dark"] #coach-settings {
   background: var(--glass-sheen), var(--surface);
   border: 1px solid var(--glass-rim);
   border-radius: clamp(20px, 3vw, 32px);
