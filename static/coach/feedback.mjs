@@ -45,6 +45,9 @@ export const catalog = {
   learn: "Review the demonstration.",
   setup: "Set up your camera.",
   ready: "Tracking is ready.",
+  armed: "Practice is armed. Move into position when you are ready.",
+  countdown: "Get ready. Starting now.",
+  start: "Starting now.",
   denied: "Camera unavailable.",
   frame: "Move into view.",
   visibility: "Adjust the framing.",
@@ -54,13 +57,19 @@ export const catalog = {
   calibrate: "Recheck camera framing.",
   calibrated: "Calibration complete.",
   movement: "Movement detected.",
+  autoPause: "Practice paused after exercise activity stopped. Move when you are ready.",
+  autoResume: "Movement detected. Practice resumed.",
+  inactivity: "Continue your practice, or end the session.",
   uncertain: "Unable to evaluate this movement.",
   set: "Set ended.",
   pause: "Practice paused.",
   rest: "Rest as long as you like.",
+  restEnding: "Rest ends in five seconds.",
+  restDone: "Rest is complete. Get ready for your next set.",
   resume: "Practice resumed.",
   transition: "Movement changed.",
   end: "Session ended.",
+  complete: "Workout complete. Excellent work.",
   saved: "Session saved.",
 };
 export class Feedback {
@@ -72,10 +81,15 @@ export class Feedback {
     this.generation = 0;
     this.volume = 0.8;
     this.duck = () => {};
+    this.speech = null;
   }
   cancel() {
     this.duck(false);
     this.generation++;
+    if (this.speech && globalThis.speechSynthesis) {
+      try { globalThis.speechSynthesis.cancel(); } catch {}
+    }
+    this.speech = null;
     if (this.media) {
       this.media.pause();
       this.media.removeAttribute("src");
@@ -84,6 +98,36 @@ export class Feedback {
       this.media = null;
     }
     this.priority = 0;
+  }
+  speakFallback(line, priority, generation) {
+    if (!globalThis.speechSynthesis || !globalThis.SpeechSynthesisUtterance)
+      return false;
+    try {
+      const utterance = new globalThis.SpeechSynthesisUtterance(line);
+      utterance.rate = 1;
+      this.speech = utterance;
+      this.priority = priority;
+      const startedAt = performance.now();
+      const release = () => {
+        if (generation !== this.generation || this.speech !== utterance) return;
+        this.duck(false);
+        this.speech = null;
+        this.priority = 0;
+      };
+      utterance.onstart = () => {
+        if (generation !== this.generation || this.speech !== utterance) return;
+        if (performance.now() - startedAt > 5000) return this.cancel();
+        this.duck(true);
+      };
+      utterance.onend = release;
+      utterance.onerror = release;
+      globalThis.speechSynthesis.speak(utterance);
+      return true;
+    } catch {
+      this.speech = null;
+      this.priority = 0;
+      return false;
+    }
   }
   event(id, persona, mode, { preview = false, audioOnly = false } = {}) {
     const entry = this.assets[persona]?.[id];
@@ -98,7 +142,7 @@ export class Feedback {
       catalog[id];
     if (!line) return "Unknown event";
     const now = performance.now(),
-      priority = ["lost", "ambiguous", "end", "pause", "rest"].includes(id)
+      priority = ["lost", "ambiguous", "end", "complete", "pause", "rest", "autoPause", "inactivity", "set"].includes(id)
         ? 3
         : id === "movement"
           ? 1
@@ -106,7 +150,7 @@ export class Feedback {
     if (!preview && now - (this.recent.get(id) ?? -Infinity) < 2000)
       return "Repeat suppressed";
     if (!preview) this.recent.set(id, now);
-    if (this.media && this.priority > priority)
+    if ((this.media || this.speech) && this.priority > priority)
       return "Higher priority clip playing";
     this.cancel();
     this.nextVariant.set(key, index + 1);
@@ -114,7 +158,11 @@ export class Feedback {
     const gen = this.generation;
     if (mode === "Off" || (mode === "Minimal" && priority === 1))
       return "Text per voice setting";
-    if (!asset) return "Text only: clip unavailable";
+    if (!asset) {
+      return this.speakFallback(line, priority, gen)
+        ? "Speech fallback requested"
+        : "Text only: clip unavailable";
+    }
     this.priority = priority;
     const play = (video) => {
       if (gen !== this.generation) return;
@@ -141,6 +189,7 @@ export class Feedback {
         media.remove();
         this.media = null;
         if (video && asset.audio) play(false);
+        else if (!this.speakFallback(line, priority, gen)) this.priority = 0;
       };
       media.onerror = failed;
       if (video) this.display.append(media);

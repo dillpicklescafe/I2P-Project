@@ -1,9 +1,18 @@
-import { canTransition, reorder } from "./session.mjs";
+import { canTransition, reorder, SessionMachine } from "./session.mjs";
 import { skeleton } from "./skeleton.mjs";
 import { evaluateRule } from "./rules.mjs";
 import { drawProgress, trackingLabel } from "./progress.mjs";
 import { Camera } from "./camera.mjs";
 import { Analyzer, movements, sample } from "./analysis.mjs";
+import { ActivityMonitor } from "./activity-monitor.mjs";
+import { DebouncedHoldStatus } from "./hold-status.mjs";
+import { COACH_CONFIG, STATUS } from "./coach-config.mjs";
+import {
+  advanceAfterRest,
+  completeSet,
+  normalizeTargets,
+  recordObservation,
+} from "./progression.mjs";
 import {
   Feedback,
   characters,
@@ -40,6 +49,19 @@ let library = [],
   decision = "",
   ready = false,
   wasReady = false;
+const lifecycle = new SessionMachine();
+const activityMonitor = new ActivityMonitor();
+const holdStatus = new DebouncedHoldStatus();
+let restDeadline = null,
+  restPurpose = null,
+  lastCountdownTone = null,
+  restReminderSent = false,
+  phaseMessage = "Start the camera to track movement, or begin without it.",
+  demoElapsed = 0,
+  audioContext = null,
+  lastObservationAt = 0,
+  lastInspectorRender = 0,
+  lastCountRender = 0;
 let lastCoachPhase = null,
   acceptFramesAfter = 0,
   frameSize = null,
@@ -265,13 +287,13 @@ function stop(reason) {
   inspect();
 }
 function recoverTracking(reason) {
-  if (phase === "active" && !recovering) {
-    tickClock();
-    clock = null;
+  const interrupted = ["active", "countdown", "auto-paused"].includes(phase);
+  if (interrupted && !recovering) {
     recovering = true;
-    item().losses++;
+    if (run) item().losses++;
     camera.record("Tracking suspended: " + reason);
-    saveDraft();
+    setPhase("tracking-lost", reason);
+    if (run) saveDraft();
   }
   feedback.cancel();
   analyzer.reset();
@@ -281,19 +303,20 @@ function recoverTracking(reason) {
 }
 function suspendPractice(reason) {
   feedback.cancel();
-  resetPreview();
+  analyzer.reset();
+  ready = wasReady = false;
   acceptFramesAfter = performance.now();
-  if (phase === "active") {
-    item().losses++;
-    setPhase("paused", reason);
+  if (run && !["summary", "setup"].includes(phase)) {
+    if (phase !== "tracking-lost") item().losses++;
+    if (phase !== "tracking-lost") setPhase("tracking-lost", reason);
     saveDraft();
   }
 }
 function interrupt(message, reason) {
   const needsRestart = source === "live";
   stop(reason);
-  if (phase === "active") {
-    setPhase("paused", reason);
+  if (run && !["summary", "setup", "manual-paused"].includes(phase)) {
+    setPhase("manual-paused", reason);
     saveDraft();
   }
   if (needsRestart) {
@@ -305,27 +328,233 @@ function interrupt(message, reason) {
   render();
 }
 function setPhase(next, reason = "Practice control") {
+  if (next === "paused") next = "manual-paused"; // Older draft/UI action.
   if (!canTransition(phase, next)) return;
   tickClock();
+  const previous = phase;
+  const transition = lifecycle.transition(next, reason);
+  if (!transition.accepted) return;
   camera.record("Session " + phase + " -> " + next + " " + reason);
   phase = next;
   recovering = false;
   acceptFramesAfter = performance.now();
+  if (next !== "resting") restDeadline = null;
   clock = next === "active" ? performance.now() : null;
-  if (next === "active") analyzer.beginActive();
-  else analyzer.reset();
-  ready = false;
-  wasReady = false;
+  if (next === "active") {
+    if (previous !== "auto-paused") analyzer.beginActive();
+    if (previous !== "auto-paused" && run && !run.manual)
+      activityMonitor.start(performance.now());
+  } else if (["waiting", "manual-paused", "resting", "summary", "setup"].includes(next)) {
+    analyzer.reset();
+    ready = wasReady = false;
+  }
+  if (["waiting", "manual-paused", "resting", "summary", "setup"].includes(next)) {
+    activityMonitor.reset();
+    holdStatus.reset();
+  }
+  phaseMessage = {
+    waiting: "Practice is armed. Step into view and settle into the starting position.",
+    countdown: "Position confirmed. Get ready to begin.",
+    active: run?.manual
+      ? "Practice is active. Record progress with the set and adjustment controls."
+      : "Practice is active. Only complete movement cycles and valid holds are counted.",
+    "auto-paused": "Paused after 5 seconds without meaningful exercise movement. Move to resume.",
+    "tracking-lost": "Tracking is interrupted. The camera remains available; return to a clear view.",
+    "subject-confirmation": "More than one person is visible. Leave one person in frame, then confirm.",
+    "manual-paused": "Practice is manually paused. Resume when you are ready.",
+    resting: "Rest is in progress. Take the time you need.",
+    "inactivity-confirmation": "No meaningful exercise movement for 60 seconds. Continue or end the session.",
+    summary: "Workout complete. Review and save your session.",
+    setup: "Start the camera to track movement, or begin without it.",
+  }[next] ?? reason;
   render();
+  say(phaseMessage);
   inspect();
+  return true;
 }
 function tickClock() {
   if (run && clock !== null) {
     const now = performance.now();
-    item().ms += Math.round(now - clock);
+    const elapsed = now - clock;
+    if (!document.hidden && elapsed >= 0 && elapsed <= 5000)
+      item().ms += Math.round(Math.min(elapsed, 1500));
     clock = now;
   }
 }
+
+function beginCountdown() {
+  if (phase !== "waiting") return false;
+  feedback.cancel();
+  if (!setPhase("countdown", "STABLE_START_POSITION")) return false;
+  const started = lifecycle.startCountdown(performance.now(), COACH_CONFIG.countdownMs);
+  if (!started.accepted) {
+    feedback.cancel();
+    setPhase("waiting", "COUNTDOWN_START_REJECTED");
+    return false;
+  }
+  lastCountdownTone = null;
+  el("smart-countdown").hidden = false;
+  el("smart-countdown-value").textContent = "3";
+  return true;
+}
+
+function playCountdownTone(final = false) {
+  try {
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) return;
+    audioContext ??= new Context();
+    if (audioContext.state === "suspended") audioContext.resume().catch(() => {});
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.value = final ? 880 : 560;
+    gain.gain.setValueAtTime(0.0001, audioContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.055, audioContext.currentTime + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.16);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime + 0.17);
+  } catch {}
+}
+
+function completeCurrentSet(manual = false) {
+  if (!run || phase !== "active") return false;
+  const result = completeSet(run, { manual });
+  if (!result.accepted) return false;
+  tickClock();
+  clock = null;
+  event("set");
+  if (result.kind === "complete") {
+    finish(false, true);
+    return true;
+  }
+  restPurpose = result.next;
+  restReminderSent = false;
+  restDeadline = performance.now() + result.restSeconds * 1000;
+  setPhase("resting", manual ? "MANUAL_SET_FINISHED" : "TARGET_REACHED");
+  saveDraft();
+  render();
+  return true;
+}
+
+function finishRest() {
+  if (phase !== "resting" || !run) return false;
+  const purpose = restPurpose;
+  restDeadline = null;
+  restPurpose = null;
+  if (purpose !== "manual") {
+    const result = advanceAfterRest(run);
+    if (!result.accepted) return false;
+    if (result.movement !== movement) lesson(result.movement);
+  }
+  feedback.cancel();
+  setPhase("waiting", "REST_COMPLETE");
+  event("restDone");
+  if (run.manual) beginCountdown();
+  saveDraft();
+  return true;
+}
+
+function confirmContinue() {
+  if (phase === "subject-confirmation") {
+    feedback.cancel();
+    setPhase("waiting", "USER_CONFIRMED_SINGLE_SUBJECT_FRAMING");
+    return true;
+  }
+  if (phase === "inactivity-confirmation" || phase === "manual-paused") {
+    feedback.cancel();
+    if (source === "off") {
+      run.manual = true;
+      setPhase("active", "USER_RESUMED_MANUAL_PRACTICE");
+      event("resume");
+      return true;
+    }
+    setPhase("waiting", "USER_CONFIRMED_CONTINUE");
+    return true;
+  }
+  return false;
+}
+
+function updateTimers() {
+  const now = performance.now();
+  if (
+    source === "live" && lastObservationAt > 0 &&
+    ["active", "countdown", "auto-paused"].includes(phase) &&
+    now - lastObservationAt > Math.max(1800, Number(stats.interval || 0) * 3)
+  ) {
+    if (run) item().losses++;
+    camera.record("Tracking suspended: pose observations stale");
+    setPhase("tracking-lost", "POSE_OBSERVATIONS_STALE");
+    if (run) saveDraft();
+  }
+  if (phase === "countdown") {
+    const countdown = lifecycle.countdownStatus(now, {
+      positionReady: Boolean(last?.positionReady) && now - lastObservationAt <= COACH_CONFIG.trackingContinuityMs,
+      manual: Boolean(run?.manual),
+    });
+    const remaining = countdown.remainingMs;
+    if (countdown.type === "cancelled") {
+      el("smart-countdown").hidden = true;
+      feedback.cancel();
+      setPhase("waiting", "START_POSITION_LOST_DURING_COUNTDOWN");
+    } else if (countdown.type === "complete") {
+      el("smart-countdown-value").textContent = "Go";
+      playCountdownTone(true);
+      el("smart-countdown").hidden = true;
+      if (run?.manual || last?.positionReady) {
+        setPhase("active", "COUNTDOWN_COMPLETE");
+        event("start");
+        saveDraft();
+      } else {
+        feedback.cancel();
+        setPhase("waiting", "START_POSITION_LOST_DURING_COUNTDOWN");
+      }
+    } else if (countdown.type === "countdown") {
+      const count = Math.max(1, Math.ceil(remaining / 1000));
+      el("smart-countdown-value").textContent = String(count);
+      if (lastCountdownTone !== count) {
+        lastCountdownTone = count;
+        playCountdownTone(false);
+      }
+      phaseMessage = "Starting in " + count + ". Keep your starting position.";
+      say(phaseMessage);
+    }
+  }
+  if (phase === "resting" && restDeadline !== null) {
+    const seconds = Math.max(0, Math.ceil((restDeadline - now) / 1000));
+    el("rest-clock").textContent = formatClock(seconds * 1000);
+    if (seconds > 0 && seconds <= 5 && !restReminderSent) {
+      restReminderSent = true;
+      event("restEnding");
+    }
+    if (seconds <= 0) finishRest();
+  }
+  if (phase === "active") {
+    tickClock();
+    renderCounts();
+    if (performance.now() - lastSave > 10000) saveDraft();
+  }
+}
+
+function framingInstruction(state) {
+  if (state === "Move into view")
+    return "Step back until your full exercise position is visible.";
+  if (state === "Adjust framing") {
+    const landmarks = movement === 11
+      ? "shoulders, hips, knees, and ankles"
+      : movement === 4
+        ? "shoulders, elbows, wrists, hips, and legs"
+        : "shoulders, hips, support arms, and ankles";
+    return "Move to a side view and keep your " + landmarks + " in frame.";
+  }
+  if (state === "Multiple people in view")
+    return "Leave one person in frame, then confirm to continue.";
+  if (state === "Recheck camera framing")
+    return "Return to one steady position and check the camera framing.";
+  return "Get into your starting position.";
+}
+
 const item = () => run.data.items[run.data.index];
 function draw(points, w, h, pose) {
   const c = el("overlay");
@@ -353,12 +582,19 @@ function observe(poses, time, w, h, metrics) {
     frameDecision(null, "FRAME_BEFORE_SESSION_CHANGE");
     return;
   }
-  if (frameSize && (w !== frameSize[0] || h !== frameSize[1])) analyzer.reset();
+  if (frameSize && (w !== frameSize[0] || h !== frameSize[1])) {
+    analyzer.reset();
+    if (["active", "countdown", "auto-paused"].includes(phase))
+      setPhase("tracking-lost", "FRAME_DIMENSIONS_CHANGED");
+  }
   frameSize = [w, h];
+  lastObservationAt = performance.now();
   stats = metrics;
+  const observingSession = [
+    "waiting", "countdown", "active", "auto-paused", "tracking-lost",
+    "subject-confirmation", "inactivity-confirmation",
+  ].includes(phase);
   const evaluating = phase === "active";
-  // A second participant or a sudden jump breaks continuity. Only the user
-  // can confirm that the remaining person is the intended participant.
   last = analyzer.frame(poses, time, w, h, evaluating && !recovering);
   if (last.stale) {
     frameDecision(last, last.reason);
@@ -375,32 +611,23 @@ function observe(poses, time, w, h, metrics) {
   const mustConfirm =
     last.confirmSubject &&
     ["AMBIGUOUS_SUBJECT", "SUBJECT_POSITION_JUMP"].includes(last.reason);
-  if (evaluating && mustConfirm) {
-    if (!recovering) item().losses++;
-    setPhase("paused", last.reason);
-    saveDraft();
+  if (observingSession && mustConfirm && phase !== "subject-confirmation") {
+    if (run && phase === "active") item().losses++;
+    feedback.cancel();
+    setPhase("subject-confirmation", last.reason);
+    if (run) saveDraft();
   } else if (
-    evaluating &&
-    !last.ready &&
-    (wasReady || last.confirmSubject) &&
-    source === "live" &&
-    !recovering
+    ["active", "countdown", "auto-paused"].includes(phase) &&
+    (!last.trackingValid || !last.ready)
   ) {
-    // Preserve the analyzer's subject checks across transient landmark loss.
-    tickClock();
-    clock = null;
-    recovering = true;
-    item().losses++;
-    camera.record("Tracking suspended: " + last.reason);
-    saveDraft();
-  }
-  if (recovering && last.ready && phase === "active") {
-    recovering = false;
-    analyzer.beginActive();
-    clock = performance.now();
-    camera.record("Tracking resumed automatically");
+    if (run) item().losses++;
+    feedback.cancel();
+    setPhase("tracking-lost", last.reason || "TRACKING_UNAVAILABLE");
+    if (run) saveDraft();
   }
   ready = last.ready;
+  el("studio").dataset.trackingReady = String(last.ready);
+  el("studio").dataset.positionReady = String(last.positionReady);
   if (source === "live") {
     el("preview-note").hidden = true;
     el("play-preview").hidden = true;
@@ -452,36 +679,93 @@ function observe(poses, time, w, h, metrics) {
           ? "ambiguous"
           : "lost",
     );
-    if (!ready && phase === "active" && source === "sample") item().losses++;
   }
   wasReady = ready;
-  const accepted = Boolean(phase === "active" && last.ready && last.event);
-  if (phase === "active") {
-    item().observed += Math.round(last.observedMs);
-    if (accepted) {
-      item().count++;
-      event("movement");
+  if (phase === "waiting" && last.positionReady) {
+    say("Your starting position is detected. Get ready.");
+    beginCountdown();
+  } else if (phase === "countdown" && !last.positionReady) {
+    feedback.cancel();
+    el("smart-countdown").hidden = true;
+    setPhase("waiting", "START_POSITION_LOST_DURING_COUNTDOWN");
+  } else if (phase === "tracking-lost" && last.positionReady) {
+    setPhase("waiting", "TRACKING_RECOVERED");
+    camera.record("Tracking returned; waiting for stable exercise position");
+  }
+
+  let resumedThisObservation = false;
+  if (phase === "inactivity-confirmation" && (
+    analyzer.config.cycles ? last.meaningfulActivity : last.holdValid
+  )) {
+    setPhase("active", "VALID_EXERCISE_ACTIVITY_RESUMED");
+    resumedThisObservation = true;
+    event("autoResume");
+    saveDraft();
+  }
+
+  if (run && !run.manual && ["active", "auto-paused"].includes(phase)) {
+    const result = activityMonitor.observe(performance.now(), {
+      kind: analyzer.config.cycles ? "dynamic" : "hold",
+      meaningfulMovement: last.meaningfulActivity,
+      holdValid: last.holdValid,
+      trackingValid: last.trackingValid && last.ready,
+    });
+    if (result.type === "auto-pause" && phase === "active") {
+      setPhase("auto-paused", result.reason);
+      event("autoPause");
+      saveDraft();
+    } else if (result.type === "auto-resume" && phase === "auto-paused") {
+      setPhase("active", result.reason);
+      resumedThisObservation = true;
+      event("autoResume");
+      saveDraft();
+    } else if (result.type === "inactivity-confirmation" && phase === "auto-paused") {
+      setPhase("inactivity-confirmation", result.reason);
+      event("inactivity");
+      saveDraft();
     }
   }
+
+  const credit = recordObservation(run, movement, last, {
+    active: phase === "active",
+    resumed: resumedThisObservation,
+  });
+  const accepted = Boolean(credit.repetition);
+  if (credit.repetition) event("movement");
+  if (credit.targetReached) {
+    frameDecision(last, "TARGET_REACHED", accepted);
+    completeCurrentSet(false);
+    return;
+  }
+
+  if (["waiting", "tracking-lost"].includes(phase)) {
+    if (!last.positionReady) say(framingInstruction(last.state));
+  } else if (phase === "setup" && source === "live" && ready) {
+    say("Camera tracking is ready. Begin practice to arm the session; counting starts after your position and countdown.");
+  } else if (phase === "active") {
+    const validHoldDisplay = holdStatus.update(last.holdValid, performance.now());
+    say(analyzer.config.cycles ? "Counting complete movement cycles." : validHoldDisplay ? "Valid hold detected." : "Adjust to a stable plank position.");
+  } else if (["auto-paused", "subject-confirmation", "inactivity-confirmation"].includes(phase)) {
+    say(phaseMessage);
+  } else if (phase === "manual-paused") {
+    say(phaseMessage);
+  }
+
   frameDecision(
     last,
-    last.reason === "PRACTICE_INACTIVE"
-      ? "SESSION_" + phase.toUpperCase()
-      : last.reason,
+    last.reason,
     accepted,
   );
-  say(
-    phase === "setup" && ready && source === "live"
-      ? "Camera ready. Select Begin practice."
-      : phase === "paused" && ready
-        ? "Tracking ready. Resume when you are ready."
-        : ready && evaluating
-          ? "Tracking live"
-          : last.state,
-  );
-  draw(last.points, w, h, poses.length === 1 ? poses[0] : null);
-  inspect();
-  renderCounts();
+  draw(last.points, w, h, Array.isArray(poses) && poses.length === 1 ? poses[0] : null);
+  const uiNow = performance.now();
+  if (el("inspector").open && uiNow - lastInspectorRender >= 250) {
+    lastInspectorRender = uiNow;
+    inspect();
+  }
+  if (accepted || (last.observedMs > 0 && uiNow - lastCountRender >= 750)) {
+    lastCountRender = uiNow;
+    renderCounts();
+  }
 }
 function diagnostic() {
   return {
@@ -501,6 +785,9 @@ function diagnostic() {
     trackingAvailability: analyzedFrames
       ? availableFrames / analyzedFrames
       : null,
+    trackingReady: Boolean(last?.ready),
+    positionReady: Boolean(last?.positionReady),
+    sessionState: phase,
     feedbackCounts: Object.fromEntries(eventCounts),
     ruleVersion: 1,
     techniqueRulesEnabled: 0,
@@ -529,7 +816,7 @@ function inspect() {
   el("vision-angle").textContent =
     last?.angle == null
       ? "Unavailable"
-      : analyzer.config.measure + ": " + last.angle.toFixed(1) + "°";
+      : analyzer.config.measureLabel + ": " + last.angle.toFixed(1) + "°";
   el("vision-confidence").textContent =
     last?.confidence == null
       ? "Unavailable"
@@ -553,7 +840,7 @@ function inspect() {
             ? [el("video").videoWidth, el("video").videoHeight]
             : null,
         tracking: last?.state ?? "Unavailable",
-        measurement: analyzer.config.measure,
+        measurement: analyzer.config.measureLabel,
         degrees: last?.angle ?? null,
         confidence: last?.confidence ?? null,
         points: last?.points ?? null,
@@ -642,6 +929,7 @@ async function startCamera(switchDevice = false) {
   event("setup");
   restartNeeded = false;
   source = "live";
+  if (run) run.manual = false;
   render();
   el("source").textContent = "Live camera";
   el("stop").textContent = "Stop camera";
@@ -706,7 +994,7 @@ el("sample").onclick = () => {
   el("source").textContent = "Sample data demo";
   el("stop").disabled = false;
   render();
-  let t = 0;
+  demoElapsed = 0;
   samplePaused = false;
   const pauseDemo = el("sample-pause"),
     rewind = el("sample-rewind");
@@ -721,15 +1009,15 @@ el("sample").onclick = () => {
     render();
   };
   rewind.onclick = () => {
-    if (phase === "active") setPhase("paused");
+    if (phase === "active") setPhase("manual-paused", "SAMPLE_REWIND");
     analyzer.reset();
     ready = false;
-    t = 0;
+    demoElapsed = 0;
   };
   demoTimer = setInterval(() => {
     if (samplePaused) return;
-    t += 100;
-    observe(sample(movement, t), t, 640, 480, { backend: "Synthetic fixture" });
+    demoElapsed += 100;
+    observe(sample(movement, demoElapsed), demoElapsed, 640, 480, { backend: "Synthetic fixture" });
   }, 100);
 };
 el("mirror").onchange = () =>
@@ -794,6 +1082,7 @@ el("mode").onchange = () => {
   el("planner").hidden = el("mode").value !== "Exercise";
   if (el("mode").value === "Learn") event("learn");
 };
+el("automatic-progression").onchange = () => render();
 el("movement-lesson").ontoggle = () => {
   if (el("movement-lesson").open && library.length && !run) event("learn");
 };
@@ -857,13 +1146,23 @@ function renderCounts() {
   const total = run?.data.items.reduce((sum, entry) => sum + entry.ms, 0) ?? 0;
   el("live-exercise").textContent = analyzer.config.name;
   const value = String(
-    timed ? formatClock(current?.observed ?? 0) : (current?.count ?? 0),
+    timed ? formatClock(current?.setObserved ?? current?.observed ?? 0) : (current?.setCount ?? current?.count ?? 0),
   );
   el("live-value").textContent = value;
   el("live-value").dataset.length = value.length > 2 ? "long" : "short";
   el("live-unit").textContent = timed
-    ? "Observed hold time"
-    : "Observed cycles";
+    ? "Valid hold time in this set"
+    : "Observed cycles in this set";
+  const targets = normalizeTargets(run?.data.targets);
+  const autoProgression = run?.data.autoProgression ?? el("automatic-progression").checked;
+  el("target-progress").textContent = autoProgression
+    ? timed
+      ? "Target: " + targets.holdSeconds + " seconds"
+      : "Target: " + targets.repetitions + " reps"
+    : "Open-ended practice · no automatic target";
+  el("live-total").textContent = timed
+    ? "Session valid hold: " + formatClock(current?.observed ?? 0)
+    : "Session total: " + (current?.count ?? 0) + " observed cycles";
   el("live-set").textContent =
     phase === "resting" && !run?.setOpen && current?.sets
       ? current.sets + " finished"
@@ -877,6 +1176,12 @@ function render() {
   previewButtons();
   const practicing = Boolean(run && phase !== "summary");
   el("studio").dataset.phase = phase;
+  el("state-label").textContent = STATUS[phase] ?? "PRACTICE";
+  el("status").setAttribute("data-state", phase);
+  el("smart-countdown").hidden = phase !== "countdown";
+  el("confirm-subject").hidden = phase !== "subject-confirmation";
+  el("confirm-continue").hidden = phase !== "inactivity-confirmation";
+  el("confirm-continue").textContent = "Yes, continue practice";
   document.body.classList.toggle("coach-practicing", practicing);
   el("recent").hidden = practicing;
   el("camera").hidden =
@@ -887,30 +1192,36 @@ function render() {
   el("camera").disabled = cameraStarting;
   el("camera").textContent = restartNeeded ? "Restart camera" : "Start camera";
   el("pause").hidden = phase !== "active";
-  el("begin").hidden = phase === "active" || phase === "summary";
+  el("begin").hidden = !["setup", "manual-paused", "inactivity-confirmation"].includes(phase);
   el("set").hidden = el("end").hidden = !practicing;
-  el("between-sets").hidden = phase !== "resting" && phase !== "paused";
+  el("between-sets").hidden = !["resting", "manual-paused", "inactivity-confirmation"].includes(phase);
   el("studio").hidden = phase === "summary";
   el("device").disabled = cameraStarting;
   const running = Boolean(run);
-  for (const id of ["mode", "move", "add", "sample", "save-preset"])
+  for (const id of ["mode", "move", "add", "sample", "save-preset", "target-sets", "target-repetitions", "target-hold", "target-rest", "automatic-progression"])
     el(id).disabled = running;
+  el("target-repetitions").disabled = running || !el("automatic-progression").checked;
+  el("target-hold").disabled = running || !el("automatic-progression").checked;
+  el("open-ended-help").hidden = el("automatic-progression").checked;
   el("discard").disabled = false;
   el("planner").hidden = running || el("mode").value !== "Exercise";
-  el("begin").disabled =
-    phase === "active" ||
-    phase === "summary" ||
-    (source === "sample" && samplePaused);
-  el("begin").textContent =
-    phase === "resting" ? "Continue" : running ? "Resume" : "Begin practice";
+  el("begin").disabled = phase === "setup" && (source === "sample" && samplePaused);
+  el("begin").textContent = phase === "setup" ? "Begin practice" : "Resume practice";
   for (const id of ["pause", "rest"]) el(id).disabled = phase !== "active";
-  el("set").disabled = !run?.setOpen || phase === "summary";
+  el("set").disabled = !run?.setOpen || phase !== "active";
   el("finish-in-settings").disabled = el("next").disabled =
     !running || phase === "summary";
-  el("end").disabled = el("next").disabled;
-  el("persona").disabled = phase === "active" || phase === "summary";
+  el("end").disabled = !running || phase === "summary";
+  el("persona").disabled = ["active", "summary", "countdown"].includes(phase);
   el("adjust").disabled = !running || phase === "summary";
   el("adjust").value = run ? item().adjust : 0;
+  el("skip-rest").hidden = phase !== "resting";
+  el("extend-rest").hidden = phase !== "resting";
+  el("rest-message").textContent = phase === "resting"
+    ? (restPurpose === "manual" ? "Optional rest. Continue when you feel ready." : "Recovery between sets. You can skip or extend this rest.")
+    : phaseMessage;
+  el("rest-clock").hidden = phase !== "resting";
+  el("next").hidden = phase !== "resting";
   el("summary").hidden = phase !== "summary";
   renderCounts();
 }
@@ -936,80 +1247,98 @@ settings.addEventListener("click", (event) => {
       settings.close();
   }
 });
-el("begin").onclick = async () => {
+el("begin").onclick = () => {
   if (restartNeeded) {
     say("Select Restart camera, or choose to continue without the camera.");
     return;
   }
-  if (source !== "off" && !ready) {
-    say("Wait for stable tracking or stop the camera to practice without it.");
+  if (run) {
+    confirmContinue();
     return;
   }
-  if (!run) {
-    trace = [];
-    feedback.recent.clear();
-    const seq = plannedSequence();
-    if (!seq.length) {
-      say("Add a movement to your mixed session first.");
-      return;
-    }
-    if (seq[0] !== movement && source !== "off") {
-      lesson(seq[0]);
-      say("Check framing for the first movement, then begin.");
-      return;
-    }
-    run = {
-      id: crypto.randomUUID(),
-      revision: 0,
-      demo: source === "sample",
-      data: {
-        mode: el("mode").value,
-        sequence: seq,
-        items: seq.map(() => ({
-          count: 0,
-          adjust: 0,
-          sets: 0,
-          ms: 0,
-          observed: 0,
-          losses: 0,
-          cameraFrames: 0,
-          usableFrames: 0,
-        })),
-        index: 0,
-        persona: el("persona").value,
-        notes: "",
-      },
-    };
-    if (movement !== seq[0]) lesson(seq[0]);
-    movementTrace.length = 0;
-    movementDecision = null;
+  trace = [];
+  feedback.recent.clear();
+  const seq = plannedSequence();
+  if (!seq.length) {
+    say("Add a movement to your mixed session first.");
+    return;
+  }
+  const targets = normalizeTargets({
+    sets: el("target-sets").value,
+    repetitions: el("target-repetitions").value,
+    holdSeconds: el("target-hold").value,
+    restSeconds: el("target-rest").value,
+  });
+  el("target-sets").value = targets.sets;
+  el("target-repetitions").value = targets.repetitions;
+  el("target-hold").value = targets.holdSeconds;
+  el("target-rest").value = targets.restSeconds;
+  run = {
+    id: crypto.randomUUID(),
+    revision: 0,
+    demo: source === "sample",
+    manual: source === "off",
+    setOpen: true,
+    data: {
+      mode: el("mode").value,
+      autoProgression: el("automatic-progression").checked,
+      sequence: seq,
+      targets,
+      items: seq.map(() => ({
+        count: 0,
+        setCount: 0,
+        adjust: 0,
+        sets: 0,
+        ms: 0,
+        observed: 0,
+        setObserved: 0,
+        losses: 0,
+        cameraFrames: 0,
+        usableFrames: 0,
+      })),
+      index: 0,
+      persona: el("persona").value,
+      notes: "",
+    },
+  };
+  if (movement !== seq[0]) lesson(seq[0]);
+  movementTrace.length = 0;
+  movementDecision = null;
+  if (source === "sample") {
+    demoElapsed = 0;
+    analyzer.reset();
   }
   run.setOpen = true;
-  setPhase("active");
-  el("pause").focus({ preventScroll: true });
-  event("resume");
+  setPhase("waiting", "PRACTICE_ARMED");
+  event("armed");
+  if (run.manual) beginCountdown();
+  say(phaseMessage);
   saveDraft();
 };
 el("pause").onclick = () => {
-  setPhase("paused");
-  el("begin").focus({ preventScroll: true });
+  setPhase("manual-paused", "USER_PAUSED");
   event("pause");
   saveDraft();
 };
 el("rest").onclick = () => {
-  setPhase("resting");
+  restPurpose = "manual";
+  restReminderSent = false;
+  restDeadline = performance.now() + normalizeTargets(run?.data.targets).restSeconds * 1000;
+  setPhase("resting", "USER_REQUESTED_REST");
   event("rest");
   saveDraft();
 };
 el("set").onclick = () => {
-  if (!run?.setOpen || phase === "summary") return;
-  run.setOpen = false;
-  item().sets++;
-  setPhase("resting");
-  el("begin").focus({ preventScroll: true });
-  event("set");
-  saveDraft();
+  completeCurrentSet(true);
 };
+el("skip-rest").onclick = () => finishRest();
+el("extend-rest").onclick = () => {
+  if (phase !== "resting") return;
+  restDeadline = (restDeadline ?? performance.now()) + 15000;
+  say("Rest extended by 15 seconds.");
+};
+el("confirm-continue").onclick = () => confirmContinue();
+el("confirm-subject").onclick = () => confirmContinue();
 el("adjust").onchange = () => {
   if (!run) return;
   const n = Number(el("adjust").value);
@@ -1024,26 +1353,35 @@ el("next").onclick = () => {
     return;
   }
   run.setOpen = false;
-  setPhase("resting");
-  lesson(run.data.sequence[++run.data.index]);
+  const nextIndex = run.data.index + 1;
+  run.data.index = nextIndex;
+  run.setOpen = true;
+  lesson(run.data.sequence[nextIndex]);
+  setPhase("waiting", "USER_FINISHED_MOVEMENT");
+  if (run.manual) beginCountdown();
   event("transition");
   render();
   saveDraft();
 };
-function finish(restoring = false) {
+function finish(restoring = false, completed = false) {
   settings.close();
   stopMusic();
   stop("Session ended");
   el("inspector").open = false;
   setPhase("summary");
-  if (!restoring) event("end");
+  completed = completed || restoring;
+  phaseMessage = completed
+    ? "Workout complete. Review and save your session."
+    : "Practice ended before all targets were complete. Review the partial session or discard it.";
+  say(phaseMessage);
+  if (!restoring) event(completed ? "complete" : "end");
   el("notes").value = run.data.notes;
   el("notes").onchange = () => {
     run.data.notes = el("notes").value;
     saveDraft();
   };
   el("summary-text").textContent =
-    (run.demo ? "Sample data demo. " : "") + summary(run.data);
+    (run.demo ? "Sample data demo. " : completed ? "Completed workout. " : "Partial practice. ") + summary(run.data);
   el("save").disabled = run.demo;
   el("summary-title").focus();
   if (!restoring) saveDraft();
@@ -1151,13 +1489,7 @@ function saveDraft() {
     }
   })();
 }
-setInterval(() => {
-  if (phase === "active") {
-    tickClock();
-    renderCounts();
-    if (performance.now() - lastSave > 10000) saveDraft();
-  }
-}, 1000);
+setInterval(updateTimers, 100);
 function done() {
   el("save").disabled = false;
   trace = [];
@@ -1166,7 +1498,12 @@ function done() {
   stop("Practice review closed");
   run = null;
   clock = null;
-  phase = "setup";
+  lifecycle.reset();
+  phase = lifecycle.state;
+  lifecycle.countdownUntil = null;
+  restDeadline = null;
+  restPurpose = null;
+  activityMonitor.reset();
   render();
   reload();
 }
@@ -1302,9 +1639,28 @@ function showRecords() {
             revision: r.revision,
             data: structuredClone(d),
             demo: false,
+            manual: true,
             setOpen: d.setOpen ?? false,
           };
           delete run.data.setOpen;
+          run.data.autoProgression = typeof run.data.autoProgression === "boolean"
+            ? run.data.autoProgression
+            : Boolean(run.data.targets);
+          run.data.targets = normalizeTargets(run.data.targets);
+          for (const savedItem of run.data.items) {
+            savedItem.setCount = Number.isInteger(savedItem.setCount) ? savedItem.setCount : 0;
+            savedItem.setObserved = Number.isInteger(savedItem.setObserved) ? savedItem.setObserved : 0;
+          }
+          if (!run.setOpen) {
+            if (run.data.items[run.data.index].sets >= run.data.targets.sets && run.data.index + 1 < run.data.sequence.length)
+              run.data.index++;
+            run.setOpen = true;
+          }
+          el("target-sets").value = run.data.targets.sets;
+          el("target-repetitions").value = run.data.targets.repetitions;
+          el("target-hold").value = run.data.targets.holdSeconds;
+          el("target-rest").value = run.data.targets.restSeconds;
+          el("automatic-progression").checked = run.data.autoProgression;
           el("mode").value = d.mode;
           if (
             Array.from(el("persona").options).some((o) => o.value === d.persona)
@@ -1318,7 +1674,7 @@ function showRecords() {
           lesson(d.sequence[d.index]);
           const review = d.resumeAt === "summary";
           delete run.data.resumeAt;
-          setPhase("paused");
+          setPhase("manual-paused", "DRAFT_RESTORED_SAFELY");
           if (review) finish(true);
           showRecords();
         }),

@@ -16,9 +16,18 @@ export function angle(a, b, c, w, h) {
     Math.PI
   );
 }
-export const visible = (p) =>
+export function distance(a, b, w, h) {
+  if (
+    ![w, h].every((n) => Number.isFinite(n) && n > 0) ||
+    ![a, b].every((p) => p && [p.x, p.y].every(Number.isFinite))
+  ) return null;
+  const result = Math.hypot((a.x - b.x) * w, (a.y - b.y) * h);
+  return Number.isFinite(result) ? result : null;
+}
+
+export const visible = (p, minimum = 0.65) =>
   p &&
   Number.isFinite(p.visibility) &&
   p.visibility <= 1 &&
-  p.visibility >= 0.65 &&
+  p.visibility >= minimum &&
   [p.x, p.y].every((v) => Number.isFinite(v) && v >= 0 && v <= 1);

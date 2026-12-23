@@ -60,6 +60,41 @@
   align-items: end;
   gap: 0.35rem;
 }
+.coach-targets {
+  min-inline-size: 0;
+  margin: 0.8rem 0 1rem;
+  padding: 0.75rem 1rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  border-radius: 0.9rem;
+}
+.coach-targets legend {
+  padding-inline: 0.35rem;
+  font-weight: 800;
+}
+.coach-targets p {
+  margin: 0.2rem 0 0.5rem;
+  font-size: 0.82rem;
+}
+.coach-targets .row label {
+  flex: 1 1 9rem;
+  min-width: 7rem;
+}
+.coach-targets input {
+  width: 100%;
+  min-width: 0;
+}
+.coach-targets .coach-auto-progression {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin: 0.5rem 0;
+}
+.coach-targets .coach-auto-progression input {
+  flex: 0 0 1rem;
+  width: 1rem;
+  min-width: 1rem;
+  margin-block: 0.15rem 0;
+}
 .coach-page pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -305,6 +340,14 @@
 #live-value[data-length="long"] {
   font-size: clamp(3.5rem, 5.5vw, 5.6rem);
 }
+#target-progress,
+#live-total {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+#live-total {
+  opacity: 0.78;
+}
 .session-totals {
   display: flex;
   gap: clamp(1rem, 2vw, 1.8rem);
@@ -318,6 +361,36 @@
   margin: 0;
   font-weight: 750;
   font-size: 0.95rem;
+}
+#state-label {
+  margin: 0.45rem 0 0;
+  color: var(--accent, currentColor);
+  font-size: 0.68rem;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+}
+.smart-countdown {
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  margin: 0.7rem 0;
+  padding: 0.45rem;
+  border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
+  border-radius: 1rem;
+  background: var(--liquid-secondary);
+  text-align: center;
+}
+.smart-countdown span {
+  font-size: 0.8rem;
+  font-weight: 750;
+}
+.smart-countdown strong {
+  font-size: clamp(3.2rem, 9vw, 5rem);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+#confirm-continue {
+  justify-self: start;
 }
 .coach-feedback {
   margin: 0.8rem 0 0.35rem;
@@ -385,6 +458,11 @@
 .recovery-controls {
   justify-content: flex-end;
   font-size: 0.88rem;
+}
+.recovery-controls #rest-clock {
+  min-width: 3.5rem;
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
 }
 #coach-settings {
   inset: max(0.75rem, env(safe-area-inset-top))
