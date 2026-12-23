@@ -2115,7 +2115,12 @@ function showPage(pageName) {
     loadPausedWorkouts();
   }
   if (pageName === "library") loadLibrary();
-  if (window.Motion && !matchMedia("(prefers-reduced-motion: reduce)").matches) window.Motion.animate(page, {opacity:[0,1], transform:["scale(.985)","scale(1)"]}, {duration:.25});
+  if (page.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    page.animate([
+      { opacity: 0, transform: "translateY(14px)" },
+      { opacity: 1, transform: "translateY(0)" },
+    ], { duration: 480, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
   window.scrollTo({ top: 0, behavior: "instant" });
 }
 
