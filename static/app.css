@@ -621,7 +621,7 @@ video.exercise-media.is-portrait { object-fit: contain; }
   --plot-height: clamp(120px, 16vw, 168px);
   --block-step: calc(var(--plot-height) / var(--stats-blocks, 5));
   display: grid;
-  grid-template-columns: repeat(var(--stats-columns, 7), minmax(25px, 1fr));
+  grid-template-columns: repeat(var(--stats-columns, 7), minmax(20px, 1fr));
   column-gap: clamp(2px, .75vw, 10px);
   padding: 16px 1px 3px;
 }
@@ -631,6 +631,7 @@ video.exercise-media.is-portrait { object-fit: contain; }
 }
 
 .stats-column {
+  position: relative;
   display: grid;
   grid-template-rows: auto var(--plot-height) auto;
   justify-items: center;
@@ -1175,7 +1176,7 @@ button,input,select,textarea { font-family: inherit; }
 @media (max-width:700px) { .profile-layout,.profile-fields { grid-template-columns:1fr; } .profile-passport { position:static; min-height:0; } }
 @media (min-width:701px) and (max-width:999px) {
   .signed-in .topbar { padding-inline: 20px; gap: 10px; }
-  .signed-in .app-nav { flex: 1; min-width: 0; justify-content: flex-end; margin-left: 0; }
+  .signed-in .app-nav { flex: 1; min-width: 0; flex-wrap: wrap; justify-content: flex-end; margin-left: 0; }
   .signed-in .nav-link { min-width: 0; white-space: normal; }
   .signed-in .profile-link { width: auto; }
 }
