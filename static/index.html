@@ -2,6 +2,21 @@
 <html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
+  <script>
+    document.documentElement.classList.add("checking-session");
+    try {
+      if (localStorage.getItem("lockin-theme") === "light") document.documentElement.dataset.theme="light";
+    } catch {}
+  </script>
+  <style>
+    html.checking-session { background:linear-gradient(120deg,#171032,#332064,#101533) fixed }
+    html.checking-session[data-theme="light"] { background:linear-gradient(118deg,#ffc5ae,#dbc6e9 38%,#acb7ec 73%,#b6e2ff) fixed }
+    html.checking-session body { visibility:hidden }
+    html.checking-session #public-experience { display:none }
+    html.checking-session body, html.checking-session body::before,
+    html.checking-session .glass-air::before, html.checking-session .glass-air::after,
+    html.checking-session .topbar { transition:none !important }
+  </style>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0e081a">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3ClinearGradient id='g' x2='.7' y2='1'%3E%3Cstop stop-color='%23decfff'/%3E%3Cstop offset='.5' stop-color='%238b5cf6'/%3E%3Cstop offset='1' stop-color='%235628a5'/%3E%3C/linearGradient%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath fill='white' d='M11 8h4v13h7v3H11z'/%3E%3C/svg%3E">
@@ -10,16 +25,21 @@
   <link rel="preload" href="/static/vendor/manrope.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="/static/app.css">
   <link rel="stylesheet" href="/static/analytics.css">
+  <link rel="stylesheet" href="/static/home.css">
   <link rel="stylesheet" href="/static/landing.css">
-  <script>try {
-    if (!location.hash && !sessionStorage.getItem("lockin-drop") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  <link rel="stylesheet" href="/static/glass.css">
+  <script src="/static/glass.js" defer></script>
+  <script>
+    setTimeout(() => document.documentElement.classList.remove("checking-session"), 5000);
+    if ((!location.hash || location.hash === "#home" || performance.getEntriesByType("navigation")[0]?.type === "reload") &&
+        !["#login","#signup","#auth-section"].includes(location.hash) && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      history.scrollRestoration = "manual";
       document.documentElement.classList.add("opening");
-      // Even if a deferred script never loads, reveal the static content.
       setTimeout(() => {
         if (!document.documentElement.classList.contains("rolling")) document.documentElement.classList.remove("opening");
-      }, 1700);
+      }, 1800);
     }
-  } catch { /* Keep the static hero. */ }</script>
+  </script>
   <script src="/static/vendor/gsap.min.js" defer></script>
   <script src="/static/vendor/ScrollTrigger.min.js" defer></script>
   <script src="/static/vendor/motion.js" defer></script>
@@ -28,6 +48,8 @@
   <script src="/static/analytics.js" defer></script>
   <script src="/static/liquid.js" defer></script>
   <script src="/static/landing.js" defer></script>
+  <script src="/static/home.js" defer></script>
+  <script src="/static/lumi.js" defer></script>
   <script src="/static/app.js" defer></script>
 </head>
 <body>
@@ -47,7 +69,8 @@
       <a href="#signup" data-auth-mode="register">Register <span aria-hidden="true">↗</span></a>
     </div>
     <nav id="app-nav" class="app-nav" aria-label="Main navigation" hidden>
-      <button class="nav-link is-active" type="button" data-page-target="build" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6m3-8v10m10-10v10m3-8v6M7 12h10"/></svg><span>Build workout</span></button>
+      <button class="nav-link is-active" type="button" data-page-target="home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 3l9 7v10H15v-7H9v7H3Z"/></svg><span>Home</span></button>
+      <button class="nav-link" type="button" data-page-target="build"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6m3-8v10m10-10v10m3-8v6M7 12h10"/></svg><span>Build workout</span></button>
       <button class="nav-link" type="button" data-page-target="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6a3 3 0 0 1 3 3v11a3 3 0 0 0-3-3H4zM20 5h-4a3 3 0 0 0-3 3v11a3 3 0 0 1 3-3h4z"/></svg><span>Exercise Library</span></button>
       <button class="nav-link" type="button" data-page-target="tracker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4m0 16h16M8 16v-4m4 4V7m4 9v-6"/></svg><span>Workout Tracker</span></button>
       <a class="nav-link" href="/coach"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-3v10l-6-3"/></svg><span>LockIn Coach</span></a>
@@ -82,13 +105,14 @@
           <i class="metal-fallback"></i>
           <div class="launch-ring"></div>
           <div class="drop-message">EVERY DROP COUNTS.</div>
-          <div class="brand-flash">LockIn</div>
+          <div class="rep-message">Every rep. Every heartbeat.</div>
+          <div class="brand-flash">LOCKIN</div>
         </div>
         <button id="skip-intro" type="button" hidden>Skip intro <span aria-hidden="true">→</span></button>
         <button id="replay-intro" type="button" hidden><span aria-hidden="true">▷</span> Replay intro</button>
         <div class="hero-message">
           <p class="signature"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2Q10 12 0 12Q10 12 10 22Q10 12 20 12Q10 12 10 2M20 0Q20 4 16 4Q20 4 20 8Q20 4 24 4Q20 4 20 0"/></svg>A premium fitness technology platform.</p>
-          <h1 id="motto"><span>Your best self starts </span><span>when you <em>lock in.</em></span></h1>
+          <h1 id="motto"><span><b>Your</b> <b>best self</b> <b>starts</b> </span><span><b>when</b> <b>you</b> <em>lock in.</em></span></h1>
           <p class="mission">Personalized training. Intelligent coaching. Measurable progress.</p>
           <div class="launch-links">
             <a class="launch-action prime" href="#signup" data-auth-mode="register">Get Started <span aria-hidden="true">↗</span></a>
@@ -203,10 +227,14 @@
       </section>
     </main>
     <dialog id="access-dialog" aria-labelledby="auth-title">
-      <button type="button" class="dismiss-access" aria-label="Close">×</button>
-    <section id="auth-section" class="auth-panel panel" aria-labelledby="auth-title">
-      <p id="signup-welcome" class="signup-welcome" hidden>Welcome to LockIn</p>
-      <h1 id="auth-title">Log in</h1>
+      <header class="access-head">
+        <div>
+          <p id="signup-welcome" class="signup-welcome" hidden>Welcome to LockIn</p>
+          <h1 id="auth-title">Log in</h1>
+        </div>
+        <button type="button" class="dismiss-access" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+      </header>
+    <section id="auth-section" class="auth-panel" aria-labelledby="auth-title">
       <form id="auth-form">
         <div id="signup-name-fields" class="signup-name-fields" hidden>
           <label class="field">
@@ -222,12 +250,16 @@
           <span class="field-label">Username</span>
           <input id="auth-username" name="username" type="text" minlength="3" maxlength="32" autocomplete="username" required>
         </label>
-        <label class="field auth-password">
-          <span class="field-label">Password</span>
-          <input id="auth-password" name="password" type="password" maxlength="128" autocomplete="current-password" required>
-          <button id="password-visibility" class="password-visibility" type="button" aria-pressed="false">Show password</button>
+        <div class="field auth-password">
+          <label class="field-label" for="auth-password">Password</label>
+          <div class="password-wrap">
+            <input id="auth-password" name="password" type="password" maxlength="128" autocomplete="current-password" required aria-describedby="password-hint">
+            <button id="password-visibility" type="button" aria-label="Show password" aria-controls="auth-password" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg>
+            </button>
+          </div>
           <span id="password-hint" class="field-hint" hidden>Use 8–128 characters.</span>
-        </label>
+        </div>
         <p id="auth-message" class="status-message" role="status" aria-live="polite"></p>
         <button id="auth-submit" class="button button-primary auth-submit" type="submit">Log in <span aria-hidden="true">→</span></button>
       </form>
@@ -235,15 +267,145 @@
         <span id="auth-switch-copy">Don't have an account yet?</span>
         <a id="auth-switch-link" href="#signup">Sign up now <span aria-hidden="true">→</span></a>
       </p>
-    </section></dialog></div>
+    </section><div id="auth-lumi" aria-hidden="true"></div></dialog></div>
 
+  <dialog id="account-welcome" aria-labelledby="welcome-kind welcome-letters" aria-describedby="welcome-line">
+    <div id="welcome-lumi" aria-hidden="true"></div>
+    <p id="welcome-kind"></p>
+    <strong id="welcome-letters"></strong>
+    <p id="welcome-line"></p>
+  </dialog>
   <main class="page-shell"><div id="app-content" hidden>
-    <section id="page-build" class="app-page">
-    <section class="intro account-greeting">
-      <span class="account-avatar" data-account-avatar aria-hidden="true" hidden><span></span><img alt="" hidden></span>
-      <h1>Ready when you are, <span id="welcome-name">yourself.</span></h1>
+    <section id="page-home" class="app-page" aria-labelledby="home-title">
+      <header class="home-greeting">
+        <time id="home-date"></time>
+        <h1 id="home-title" tabindex="-1">Your day<span id="welcome-name"></span>.</h1>
+        <p>Show up for yourself.</p>
+      </header>
+      <section class="home-banner">
+        <div class="lumi-copy">
+          <span class="l-kicker">MEET YOUR FITNESS COMPANION</span>
+          <h2>Hi! I'm Lumi.</h2>
+          <p>I want to get stronger too. Let's improve together<span id="lumi-name"></span>!</p>
+          <button id="home-build" type="button">Let's lock in <span aria-hidden="true">→</span></button>
+        </div>
+        <button type="button" id="lumi" aria-label="Say hi to Lumi">
+          <svg class="l-rig" viewBox="0 0 320 300" aria-hidden="true">
+            <defs>
+              <linearGradient id="l-ruby" x2=".12" y2="1">
+                <stop stop-color="#ffd2dc"/><stop offset=".17" stop-color="#ff7883"/>
+                <stop offset=".42" stop-color="#ff334b"/><stop offset=".82" stop-color="#b40f36"/>
+                <stop offset="1" stop-color="#ff778b"/>
+              </linearGradient>
+              <g id="l-dumbbell" stroke="#ffe6ee" stroke-width="1.3" fill="url(#l-ruby)">
+                <rect x="-36" y="-7" width="72" height="14" rx="6"/>
+                <rect x="-26" y="-4" width="52" height="8" rx="4" fill="url(#l-rim)" stroke="none"/>
+                <rect x="-32" y="-19" width="16" height="38" rx="7"/>
+                <rect x="16" y="-19" width="16" height="38" rx="7"/>
+                <path d="M-28 -7v-5q0-3 4-3 M20 -7v-5q0-3 4-3" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" opacity=".8"/>
+              </g>
+              <radialGradient id="l-pearl" cx=".39" cy=".36" r=".65">
+                <stop stop-color="#fff"/><stop offset=".48" stop-color="#e6efff" stop-opacity=".94"/>
+                <stop offset=".73" stop-color="#c4b1ff" stop-opacity=".88"/><stop offset=".88" stop-color="#9678ea"/>
+                <stop offset=".96" stop-color="#aeeeff"/><stop offset="1" stop-color="#fff"/>
+              </radialGradient>
+              <linearGradient id="l-silk" x2="1" y2=".32">
+                <stop stop-color="#fff"/><stop offset=".08" stop-color="#99dfff"/><stop offset=".25" stop-color="#9180ec"/>
+                <stop offset=".49" stop-color="#cdaaff"/><stop offset=".72" stop-color="#ffdeef"/><stop offset=".87" stop-color="#92ccff"/><stop offset="1" stop-color="#7551c4"/>
+              </linearGradient>
+              <linearGradient id="l-rim" x2=".05" y2="1">
+                <stop stop-color="white"/><stop offset=".23" stop-color="#b0eaff"/><stop offset=".58" stop-color="#7761d9"/>
+                <stop offset=".85" stop-color="#ffd6ed"/><stop offset="1" stop-color="white"/>
+              </linearGradient>
+              <radialGradient id="l-rose"><stop stop-color="#ff83b4"/><stop offset="1" stop-color="#ff97c0" stop-opacity="0"/></radialGradient>
+              <radialGradient id="l-pool"><stop stop-color="#fff"/><stop offset="1" stop-color="#a19aff" stop-opacity="0"/></radialGradient>
+              <path id="l-star" d="M0-11 Q1-1 8 0 Q1 1 0 11 Q-1 1-8 0 Q-1-1 0-11" fill="#fff"/>
+            </defs>
+            <ellipse class="l-shadow" cx="160" cy="272" rx="112" ry="14" fill="url(#l-pool)"/>
+            <ellipse cx="160" cy="272" rx="78" ry="7" stroke="#ffffff83" fill="none"/>
+            <g class="l-dust">
+              <use href="#l-star" x="48" y="94"/><use href="#l-star" x="262" y="190"/>
+              <use href="#l-star" x="80" y="243"/><use href="#l-star" x="234" y="60"/>
+              <path stroke="white" stroke-width="4" stroke-linecap="round" d="M67 75h0 M275 128h0 M235 247h0 M36 198h0 M104 45h0"/>
+            </g>
+            <g class="l-tilt"><g class="l-float"><g class="l-hop">
+              <g fill="url(#l-pearl)" stroke="#fff" stroke-width="1.5">
+                <ellipse cx="129" cy="239" rx="21" ry="15"/>
+                <ellipse cx="191" cy="239" rx="21" ry="15"/>
+                <path class="l-body" d="M88 179 Q92 112 159 113 Q226 111 232 179 C243 225 208 247 160 247 S77 225 88 179Z"/>
+              </g>
+              <path d="M99 209 Q127 252 208 224 Q140 266 99 209" fill="url(#l-silk)" opacity=".75"/>
+              <ellipse class="l-shine" cx="119" cy="166" rx="24" ry="7" transform="rotate(-24 119 166)" fill="white" opacity=".7"/>
+              <g class="l-face">
+                <g fill="url(#l-rose)"><ellipse cx="117" cy="198" rx="17" ry="10"/><ellipse cx="203" cy="198" rx="17" ry="10"/></g>
+                <g class="l-eyes">
+                  <g fill="#292057"><ellipse cx="134" cy="184" rx="7" ry="12"/><ellipse cx="186" cy="184" rx="7" ry="12"/></g>
+                  <g fill="white"><circle cx="132" cy="180" r="2.6"/><circle cx="184" cy="180" r="2.6"/></g>
+                </g>
+                <path class="l-smile" d="M152 197 Q160 207 168 197" stroke="#432669" stroke-linecap="round" stroke-width="3.5" fill="none"/>
+              </g>
+              <g class="l-hat">
+                <path d="M69 154 Q157 109 254 138 Q248 160 213 153 Q154 136 104 161 Q74 168 69 154" fill="#6755b5"/>
+                <path d="M85 136 C130 100 114 36 206 21 C219 19 220 25 211 34 C190 59 222 104 239 121Z" fill="url(#l-silk)" fill-opacity=".91" stroke="white" stroke-width="1.7"/>
+                <path d="M106 124 Q147 79 166 45 Q145 55 127 96Z M205 29 Q178 56 220 109 Q191 55 211 29Z" fill="white" opacity=".55"/>
+                <path d="M106 115 Q160 86 222 101 L232 117 Q166 108 91 135Z" fill="url(#l-rim)"/>
+                <path d="M69 154 C49 142 104 113 151 108 C213 97 274 118 254 138 C239 149 206 128 158 137 C112 142 87 165 69 154Z" fill="url(#l-rim)" stroke="white" stroke-width="2"/>
+                <path class="l-shine" d="M77 142 Q132 105 215 115 Q128 112 77 142" fill="white"/>
+                <path class="l-bolt" d="M174 89 L158 110 H169 L165 126 L187 101 H175 L182 89Z" fill="url(#l-rim)" stroke="#fff9ca" stroke-width="2.6" stroke-linejoin="round"/>
+                <use href="#l-star" x="161" y="69"/><use href="#l-star" x="209" y="128"/>
+              </g>
+              <g fill="url(#l-pearl)" stroke="white" stroke-width="1.4">
+                <use class="l-parked" href="#l-dumbbell" transform="translate(242 234) rotate(12)"/>
+                <g class="l-arm">
+                  <use class="l-weight" href="#l-dumbbell" transform="translate(245 208) rotate(-16)"/>
+                  <path d="M222 183 Q232 177 247 194 C264 214 239 229 226 207 Q213 190 222 183"/>
+                </g>
+                <g class="l-wave">
+                  <path d="M103 187 Q93 197 76 176 C60 157 40 181 59 198 Q94 225 103 196Z"/>
+                  <g transform="translate(81 197) rotate(32)">
+                    <rect x="-9" y="-15" width="18" height="30" rx="6" fill="url(#l-rim)"/>
+                    <rect x="-11" y="-10" width="22" height="20" rx="7" fill="#29235a" stroke="#bdfaff"/>
+                    <path class="l-pulse" d="M-7 1h4l3-6 3 9 2-4h3" stroke="#73fffa" fill="none" stroke-width="2.2"/>
+                  </g>
+                </g>
+              </g>
+            </g></g></g>
+          </svg>
+        </button>
+      </section>
+      <section id="movement-card" aria-labelledby="movement-title">
+        <div class="movement-head">
+          <div><h2 id="movement-title">What’s your movement goal today?</h2>
+          <p>Set an optional estimated calorie goal for this session.</p></div>
+          <button id="movement-clear" type="button" hidden>Clear goal</button>
+        </div>
+        <div class="movement-controls">
+          <div class="movement-reading">
+            <svg class="energy-flame" viewBox="0 0 48 60" aria-hidden="true">
+              <defs>
+                <path id="flame-shape" d="M23 1C26 16 10 18 14 34Q8 30 8 23C-5 42 7 58 24 58S57 39 36 17Q37 26 31 29C36 13 28 6 23 1Z"/>
+                <linearGradient id="ember" x2="0" y2="1"><stop stop-color="#ffce7a"/><stop offset=".52" stop-color="#ff8849"/><stop offset="1" stop-color="#ff5051"/></linearGradient>
+              </defs>
+              <use href="#flame-shape" fill="url(#ember)"/>
+              <path fill="#fff0b0" d="M23 31C25 42 11 44 18 54Q24 61 32 53Q37 45 23 31Z"/>
+            </svg>
+            <div><output id="movement-value" for="movement-range">Off</output> <span id="movement-unit" hidden>kcal</span></div>
+          </div>
+          <div class="movement-scale">
+            <input id="movement-range" aria-label="Optional calorie goal" aria-describedby="movement-note" type="range" min="0" max="500" step="25" value="0">
+            <div id="movement-marks" role="group" aria-label="Calorie goal presets"></div>
+          </div>
+        </div>
+        <p id="movement-note">Calorie burn varies by person and activity. This goal is a reminder only. It won’t change workout time or intensity.</p>
+      </section>
+      <nav class="home-links" aria-label="Quick actions">
+        <button type="button" id="home-resume" hidden>Resume workout <span aria-hidden="true">▶</span></button>
+        <button type="button" id="home-library">Exercise Library <span aria-hidden="true">→</span></button>
+        <a href="/coach">LockIn Coach <span aria-hidden="true">↗</span></a>
+      </nav>
+      <p id="resume-status" role="status"></p>
     </section>
-
+    <section id="page-build" class="app-page" hidden>
     <div class="dashboard-layout"><section class="planner panel" aria-labelledby="planner-title">
       <div class="section-heading">
         <div>
@@ -251,6 +413,12 @@
         </div>
       </div>
 
+      <section id="planner-movement" hidden>
+        <label for="planner-kcal">Optional calorie goal</label>
+        <div><input id="planner-kcal" form="planner-form" type="number" min="25" max="500" step="25" aria-describedby="planner-note"> kcal
+        <button type="button" id="planner-clear">Remove</button></div>
+        <p id="planner-note">A reminder only. Calorie burn varies, and this plan can’t estimate it.</p>
+      </section>
       <form id="planner-form" class="planner-form">
         <section class="planner-group">
           <h3>Goal and difficulty</h3>
@@ -769,11 +937,23 @@
             <p id="active-exercise-keywords" class="exercise-keywords"></p>
             <ul id="active-step-prescription" class="active-step-prescription"></ul>
             <p id="finishing-instruction" class="finishing-instruction" hidden></p>
-            <ol id="instruction-timeline" class="instruction-timeline" aria-label="Exercise instructions"></ol>
+            <details id="how-to" open>
+              <summary>How to perform</summary>
+              <ol id="instruction-timeline" class="instruction-timeline" aria-label="Exercise instructions"></ol>
+            </details>
             <div id="clock-card">
-              <div class="clock-face" aria-hidden="true"></div><div><strong id="clock-phase" role="status"></strong> <span id="clock-mode"></span><span id="clock-time" role="timer" aria-live="off"></span><small id="clock-caption"><span id="clock-caption-text">Time left</span> · <span id="clock-percent"></span> complete</small></div>
-              <p id="clock-next"></p><div class="clock-controls"><button type="button" id="clock-toggle">Start Workout</button><button type="button" id="complete-step-button">Finish Set</button><button type="button" id="clock-extra">Take more rest</button><button type="button" id="clock-skip" hidden>Skip Rest</button><button type="button" id="work-skip" hidden>Skip Set</button></div>
+              <div class="clock-face" aria-hidden="true"></div><div class="clock-readout"><strong id="clock-phase" role="status"></strong> <span id="clock-mode"></span><span id="clock-time" role="timer" aria-live="off"></span></div>
+              <div class="clock-controls">
+                <button type="button" id="clock-toggle">Start Workout</button>
+                <button type="button" id="start-now" hidden>Start now</button>
+                <button type="button" id="complete-step-button">Finish Set</button>
+                <button type="button" id="clock-extra">Take more rest</button>
+                <button type="button" id="clock-skip" hidden>Skip Rest</button>
+                <button type="button" id="work-skip" hidden>Skip Set</button>
+              </div>
+              <p id="clock-next"></p>
             </div>
+            <p id="set-saved" role="status" hidden><span aria-hidden="true">✓</span> Set complete</p>
             <button id="replay" type="button">Replay Instructions</button>
             <button id="discard-workout" class="button end-action" type="button">End Workout</button>
           </div>
@@ -782,8 +962,12 @@
           <div class="workout-completion-content">
             <h2 class="workout-completion-title">Workout complete!</h2>
             <p id="workout-completion-message" class="workout-completion-message" role="status" aria-live="polite"></p>
-            <label id="feel-label">How did your workout feel?
-              <select id="feel"><option value="">Optional</option><option>Easy</option><option>Comfortable</option><option>Challenging</option></select></label>
+            <div id="feel-label">
+              <strong id="feel-heading">How did that feel?</strong>
+              <small>Let's find the right intensity for you.</small>
+              <select id="feel" hidden aria-label="Workout feedback"><option value="">Optional</option><option>Easy</option><option>Comfortable</option><option>Challenging</option></select>
+              <div id="feel-options" role="group" aria-labelledby="feel-heading"></div>
+            </div>
             <p id="feedback-save-status" class="status-message" role="status" hidden></p>
             <button id="recap-history" hidden>View Workout History</button><button id="recap-home" hidden>Back to Home</button>
             <button id="finish-workout-button" class="button button-primary" type="button" hidden>

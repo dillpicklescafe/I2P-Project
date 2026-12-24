@@ -57,7 +57,7 @@ const authSwitchLink = document.querySelector("#auth-switch-link");
 const logoutButton = document.querySelector("#logout-button");
 const appContent = document.querySelector("#app-content");
 const workoutThumbnailFrames = new Map();
-const welcomeName = document.querySelector("#welcome-name");
+let latestPausedId = null;
 const appNav = document.querySelector("#app-nav");
 const librarySearchInput = document.querySelector("#library-search");
 const libraryEquipmentFilters = document.querySelector("#library-equipment-filters");
@@ -798,21 +798,26 @@ function paintClock() {
   const performed = completedWorkoutSteps.has(step?.key);
   const confirmReps = phase === "Workout" && !remaining && continuation === "manual" && step.exercise.reps != null;
   const automatic = continuation === "auto";
-  const nextText = next ? next.exercise.name + " · Set " + next.setNumber : "";
+  const layout = el("clock-card").closest(".active-step-layout");
+  if (layout.dataset.phase !== phase) layout.dataset.phase = phase;
+  const same = next && next.exercise.id === (phase === "Workout" ? step : previous)?.exercise.id;
+  const nextText = !next ? "" : same ? "Next: Set " + next.setNumber + " of " + next.exercise.sets
+    : "Up next · " + next.exercise.name;
   const hint = confirmReps ? "Select Finish Set when you’re done."
-    : phase === "Rest" ? (clockState.resume ? "Return to " : "Up next · ") + nextText
-    : phase === "Get Ready" ? "Exercise starts after the countdown."
-    : next ? "Up next · " + nextText : "Final set";
+    : phase === "Rest" && clockState.resume ? "Return to " + step.exercise.name
+    : phase === "Get Ready" ? "" : nextText;
   const setText = (id, value) => {
     if (el(id).textContent !== value) el(id).textContent = value;
   };
-  setText("clock-phase", status);
-  setText("clock-mode", automatic ? "Auto" : "Manual");
-  setText("clock-percent", (100 - percent) + "%");
+  const preparing = phase === "Get Ready" && deadline && previous;
+  setText("clock-phase", preparing ? (same ? "Next set" : "Next exercise") : status);
+  setText("clock-mode", automatic ? "" : "Manual");
   setText("clock-time", [Math.floor(remaining / 60), remaining % 60].map(n => String(n).padStart(2,"0")).join(":"));
   setText("clock-next", hint);
+  el("clock-next").hidden = !hint;
   setText("clock-toggle", label);
-  setText("clock-caption-text", phase === "Workout" && step?.exercise.reps != null ? "Estimated time left" : "Time left");
+  el("start-now").hidden = phase !== "Get Ready";
+  el("start-now").disabled = clockSaving || workoutProgressSaving;
   setText("complete-step-button", performed ? "Mark Set Incomplete" :
     automatic && remaining ? "Finish Set Early" : "Finish Set");
   completeStepButton.classList.toggle("main-action", confirmReps);
@@ -922,6 +927,12 @@ function runClock() {
   }, 150);
 }
 
+el("start-now").onclick = () => {
+  if (clockState?.phase !== "Get Ready" || clockSaving || workoutProgressSaving) return;
+  freezeClock(false);
+  clockState.remaining = 0;
+  void clockExpired();
+};
 el("clock-toggle").onclick = async () => {
   if (deadline) {
     freezeClock();
@@ -1000,7 +1011,7 @@ function renderCurrentWorkoutStep(message = "", keepSpeech = false) {
 
   activeStepPrescription.replaceChildren();
   let prescription = "";
-  if (exercise.reps !== null) prescription = `${exercise.reps} reps target`;
+  if (exercise.reps !== null) prescription = `${exercise.reps} reps`;
   else if (exercise.hold_seconds !== null) prescription = `${formatDuration(exercise.hold_seconds)} hold`;
   else if (exercise.work_seconds !== null) prescription = `${formatDuration(exercise.work_seconds)} work`;
   if (prescription) activeStepPrescription.append(makeElement("li", "active-step-main-prescription", prescription));
@@ -1233,6 +1244,7 @@ function renderActiveWorkout(workout) {
   clockState = workout.clock || null;
   openingReady = workout.opening_ready_seconds || 0;
   el("feel").value = "";
+  syncFeeling();
   continuation = workout.continue_mode || "manual";
   currentRevision = workout.revision;
   el("continue-mode").value = continuation;
@@ -1563,6 +1575,15 @@ async function completeSet(fromTimer) {
     }
     const interval = completedWorkoutSteps.has(step.key) ? {key: step.key, remaining: previousClock.remaining} : null;
     await saveProgress(workoutSteps[currentWorkoutStepIndex].key, false, null, interval);
+    if (interval && !workoutSheet.hidden) {
+      // No workout clock runs during this acknowledgment. Rest starts at its full duration.
+      el("set-saved").hidden = false;
+      try {
+        await new Promise(resolve => setTimeout(resolve, 950));
+      } finally {
+        el("set-saved").hidden = true;
+      }
+    }
     const message = allSetsSettled()
       ? (continuation === "auto" ? "All sets finished." : "Select Save Workout to add this workout to History.")
       : completedWorkoutSteps.has(step.key)
@@ -1674,8 +1695,9 @@ async function finishWorkout() {
       makeElement("span", "", progress.join(" · ")),
       makeElement("span", "", timing.join(" · "))
     );
-    if (saved.unlocked?.length) {
-      workoutCompletionMessage.append(makeElement("strong", "badge-notice", "Unlocked · " + saved.unlocked.join(", ")));
+    const awards = LockInAnalytics.announce(saved.unlocked || []);
+    if (awards.length) {
+      workoutCompletionMessage.append(makeElement("strong", "badge-notice", "Unlocked · " + awards.join(", ")));
     }
     playerAudio.say(["Workout saved."]);
     el("recap-history").focus();
@@ -1689,12 +1711,34 @@ async function finishWorkout() {
   }
 }
 
+function syncFeeling() {
+  const field = el("feel");
+  for (const button of el("feel-options").children) {
+    button.disabled = field.disabled;
+    button.setAttribute("aria-pressed", String(button.value === field.value));
+  }
+}
+for (const option of el("feel").options) {
+  if (!option.value) continue;
+  const choice = makeElement("button","feel-choice",option.text);
+  choice.type = "button";
+  choice.value = option.value;
+  choice.onclick = () => {
+    const field = el("feel");
+    field.value = field.value === choice.value ? "" : choice.value;
+    field.dispatchEvent(new Event("change",{bubbles:true}));
+  };
+  el("feel-options").append(choice);
+}
+syncFeeling();
 el("feel").onchange = async (event) => {
+  syncFeeling();
   const id = recapSessionId;
   if (!id) return; // Manual mode submits the value with its Finish action.
   const field = event.currentTarget;
   const status = el("feedback-save-status");
   field.disabled = true;
+  syncFeeling();
   status.hidden = false;
   status.textContent = "Saving feedback…";
   try {
@@ -1707,6 +1751,7 @@ el("feel").onchange = async (event) => {
     if (recapSessionId === id) status.textContent = error.message;
   } finally {
     field.disabled = false;
+    syncFeeling();
   }
 };
 
@@ -1835,6 +1880,8 @@ async function loadHistory() {
 }
 
 function renderPausedWorkouts(workouts) {
+  latestPausedId = workouts[0]?.session_id ?? null;
+  LockInHome.refresh(currentWorkoutSessionId, latestPausedId);
   pausedWorkoutMessage.textContent = "";
   pausedWorkoutList.replaceChildren();
   pausedWorkoutSection.hidden = workouts.length === 0;
@@ -1861,7 +1908,7 @@ function renderPausedWorkouts(workouts) {
     main.append(summary, makeElement("span", "history-goal", "Unfinished"));
     card.append(main);
 
-    const resumeButton = makeElement("button", "button button-secondary", "Resume workout");
+    const resumeButton = makeElement("button", "button button-secondary resume-session", "Resume workout");
     resumeButton.type = "button";
     resumeButton.addEventListener("click", async () => {
       resumeButton.disabled = true;
@@ -1890,10 +1937,15 @@ function renderPausedWorkouts(workouts) {
 }
 
 async function loadPausedWorkouts() {
+  const owner = accountIdentity;
   try {
     const data = await requestJson("/api/paused-workouts");
+    if (accountIdentity !== owner) return;
     renderPausedWorkouts(data.paused_workouts);
   } catch (error) {
+    if (accountIdentity !== owner) return;
+    latestPausedId = null;
+    LockInHome.refresh(currentWorkoutSessionId, null);
     pausedWorkoutList.replaceChildren();
     pausedWorkoutSection.hidden = false;
     pausedWorkoutMessage.textContent = error.message;
@@ -2186,6 +2238,30 @@ window.addEventListener("pageshow", event => {
   if (event.persisted && accountIdentity && !el("page-tracker").hidden) openCoachStats();
 });
 
+el("home-build").onclick = () => {
+  showPage("build");
+  el("goal-trigger").focus({preventScroll:true});
+};
+el("home-library").onclick = () => showPage("library");
+el("home-resume").onclick = async event => {
+  if (currentWorkoutSessionId) {
+    showPage("build");
+    openWorkoutSheet();
+    return;
+  }
+  if (!latestPausedId) return;
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    await resumeSavedWorkout(latestPausedId);
+  } catch (error) {
+    el("resume-status").textContent = error.message;
+    await loadPausedWorkouts();
+  } finally {
+    button.disabled = false;
+  }
+};
+
 function showPage(pageName) {
   const page = document.querySelector(`#page-${pageName}`);
   if (!page) return;
@@ -2200,6 +2276,10 @@ function showPage(pageName) {
     if (active) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
+  if (pageName === "home") {
+    el("resume-status").textContent = "";
+    LockInHome.refresh(currentWorkoutSessionId, latestPausedId);
+  }
   if (pageName === "tracker") {
     loadHistory();
     loadStats();
@@ -2262,7 +2342,7 @@ function saveProfile() {
   const identity = accountIdentity, snapshot = JSON.stringify(accountPreferences);
   profileWrites = profileWrites.catch(() => {}).then(async () => {
     if (identity !== accountIdentity) return false;
-    await requestJson("/api/profile/preferences", {method:"PUT", headers:{"Content-Type":"application/json"}, body:snapshot});
+    await requestJson("/api/profile/preferences", {method:"PUT", keepalive:true, headers:{"Content-Type":"application/json"}, body:snapshot});
     if (identity === accountIdentity) el("profile-status").textContent = "Preferences saved.";
     return true;
   }).catch(error => { if (identity === accountIdentity) el("profile-status").textContent = "Preferences could not be saved: " + error.message; return false; });
@@ -2340,7 +2420,7 @@ el("profile-track").onchange = event => playerAudio.selectTrack(Number(event.tar
 el("profile-theme").onchange = event => { document.documentElement.dataset.theme = event.target.value; try { localStorage.setItem("lockin-theme", event.target.value); } catch {} updateThemeButton(); accountPreferences.theme = event.target.value; scheduleProfileSave(); };
 el("profile-logout").onclick = () => logoutButton.click();
 
-async function showApp(user) {
+async function showApp(user, mode) {
   document.getElementById("access-dialog").close();
   window.LockInLanding?.stop();
   authSection.hidden = true;
@@ -2358,18 +2438,27 @@ async function showApp(user) {
   accountIdentity = user.id;
   document.querySelector("#profile-details").textContent = [user.first_name, user.last_name, "(" + user.username + ")"].filter(Boolean).join(" ");
   window.LockInPhoto.setUser(user);
-  welcomeName.textContent = user.first_name ? `${user.first_name}.` : "yourself.";
+  LockInHome.personalize(user, mode);
   document.querySelector("#footer-user").firstElementChild.textContent = `Signed in as ${user.username}`;
   const coachLink = location.hash === "#coach-stats";
-  showPage("build");
-  await Promise.all([
+  showPage("home");
+  try {
+    await Promise.all([
     loadOptions(),
     loadHistory(),
     loadStats(),
     loadPausedWorkouts(),
-  ]);
-  await loadProfile();
+    ]);
+    await loadProfile();
+  } finally {
+    // Resolve the account palette before revealing a restored session.
+    if (document.documentElement.classList.contains("checking-session")) {
+      document.body.getBoundingClientRect();
+      document.documentElement.classList.remove("checking-session");
+    }
+  }
   await loadActiveWorkout();
+  LockInHome.refresh(currentWorkoutSessionId, latestPausedId);
   if (coachLink) {
     showPage("tracker");
     el("coach-stats").scrollIntoView();
@@ -2384,12 +2473,28 @@ async function checkSession() {
   } catch (error) {
     authMessage.textContent = error.message;
   }
-  if (!document.body.classList.contains("signed-in")) window.LockInLanding?.start();
+  if (!document.body.classList.contains("signed-in")) {
+    document.documentElement.dataset.theme = "dark";
+    document.documentElement.classList.remove("checking-session");
+    window.LockInLanding?.start();
+  }
 }
 
 authSwitchLink.addEventListener("click", (event) => {
   event.preventDefault();
-  setAuthMode(authMode === "login" ? "register" : "login");
+  const previous=accessDialog.offsetHeight;
+  const registering=authMode === "login";
+  setAuthMode(registering ? "register" : "login");
+  authSection.scrollTop=0;
+  if (!reducedMotion.matches && accessDialog.animate) {
+    const next=accessDialog.offsetHeight;
+    accessDialog.animate([{height:previous+"px"},{height:next+"px"}],{duration:260,easing:"ease-out"});
+    for (const node of [authSection,el("auth-title")]) {
+      node.animate([{opacity:.25,transform:"translateX("+(registering ? 12 : -12)+"px)"},{opacity:1,transform:"none"}],
+        {duration:260,easing:"ease-out"});
+    }
+  }
+  (registering ? authFirstName : el("auth-username")).focus({preventScroll:true});
 });
 
 appNav.addEventListener("click", (event) => {
@@ -2415,10 +2520,11 @@ el("library-clear").onclick = () => {
 
 authForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  const submittedMode = authMode;
   authSubmit.disabled = true;
   authMessage.textContent = "";
   try {
-    const data = await requestJson(`/api/auth/${authMode}`, {
+    const data = await requestJson(`/api/auth/${submittedMode}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -2429,7 +2535,7 @@ authForm.addEventListener("submit", async (event) => {
       }),
     });
     authForm.reset();
-    await showApp(data.user);
+    await showApp(data.user, submittedMode);
   } catch (error) {
     authMessage.textContent = error.message;
   } finally {
@@ -2452,6 +2558,8 @@ logoutButton.addEventListener("click", async () => {
     statsPeriod.value = "week";
     window.LockInPhoto.setUser(null);
     accountPreferences = null; accountIdentity = null; profileAvailable = false;
+    latestPausedId = null;
+    LockInHome.clearGoal();
     appContent.hidden = true;
     appNav.hidden = true;
     authSection.hidden = false;
@@ -2602,6 +2710,7 @@ async function startActiveWorkoutFromPlan() {
     return;
   }
   renderActiveWorkout(data.active_workout);
+  LockInHome.clearGoal();
   openWorkoutSheet();
   playerAudio.start();
   if (continuation === "auto") runClock();
@@ -2842,7 +2951,7 @@ themeToggle.addEventListener("click", () => {
   document.documentElement.dataset.theme = theme;
   try { localStorage.setItem("lockin-theme", theme); } catch {}
   updateThemeButton();
-  if (accountPreferences) { accountPreferences.theme = theme; el("profile-theme").value = theme; scheduleProfileSave(); }
+  if (accountPreferences) { accountPreferences.theme = theme; el("profile-theme").value = theme; saveProfile(); }
 });
 updateThemeButton();
 
@@ -2850,7 +2959,7 @@ updateThemeButton();
 document.getElementById("password-visibility").addEventListener("click", event => {
   const visible = authPassword.type === "password";
   authPassword.type = visible ? "text" : "password";
-  event.currentTarget.textContent = visible ? "Hide password" : "Show password";
+  event.currentTarget.setAttribute("aria-label", visible ? "Hide password" : "Show password");
   event.currentTarget.setAttribute("aria-pressed", String(visible));
 });
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -2888,20 +2997,63 @@ document.getElementById("player-theme").addEventListener("click", () => themeTog
 
 
 const accessDialog = document.getElementById("access-dialog");
-function openAccess(mode) {
-  setAuthMode(mode);
-  if (!accessDialog.open) accessDialog.showModal();
-  (mode === "register" ? authFirstName : el("auth-username")).focus();
+let closeTimer, accessTrigger, accessScroll;
+function fitAccess() {
+  const view=window.visualViewport;
+  if (!view || !accessDialog.open) return;
+  accessDialog.style.setProperty("--visible-height",view.height+"px");
+  accessDialog.style.setProperty("--keyboard-top",view.offsetTop+"px");
+  accessDialog.style.setProperty("--keyboard-bottom",Math.max(0,innerHeight-view.height-view.offsetTop)+"px");
+  if (authSection.contains(document.activeElement)) document.activeElement.scrollIntoView({block:"nearest"});
 }
+function openAccess(mode, trigger) {
+  clearTimeout(closeTimer);
+  accessDialog.classList.remove("closing");
+  setAuthMode(mode);
+  if (!accessDialog.open) {
+    accessScroll=scrollY;
+    accessTrigger=trigger;
+    accessDialog.showModal();
+    window.visualViewport?.addEventListener("resize",fitAccess);
+    window.visualViewport?.addEventListener("scroll",fitAccess);
+    fitAccess();
+  }
+  authSection.scrollTop=0;
+  (mode === "register" ? authFirstName : el("auth-username")).focus({preventScroll:true});
+}
+function closeAccess() {
+  if (accessDialog.classList.contains("closing")) return;
+  if (reducedMotion.matches) return accessDialog.close();
+  accessDialog.classList.add("closing");
+  closeTimer=setTimeout(()=>accessDialog.close(),220);
+}
+accessDialog.addEventListener("close",()=>{
+  if (accessDialog.open) return;
+  clearTimeout(closeTimer);
+  accessDialog.classList.remove("closing");
+  window.visualViewport?.removeEventListener("resize",fitAccess);
+  window.visualViewport?.removeEventListener("scroll",fitAccess);
+  if (authPassword.type === "text") el("password-visibility").click();
+  if (!document.body.classList.contains("signed-in")) {
+    accessTrigger?.focus({preventScroll:true});
+    window.scrollTo({top:accessScroll,behavior:"instant"});
+  }
+});
 document.querySelectorAll("[data-auth-mode]").forEach(link => {
   link.addEventListener("click", event => {
     event.preventDefault();
-    openAccess(link.dataset.authMode);
+    openAccess(link.dataset.authMode,link);
   });
 });
-accessDialog.querySelector(".dismiss-access").onclick = () => accessDialog.close();
-accessDialog.addEventListener("click", event => {
-  if (event.target === accessDialog && !accessDialog.matches(":hover")) accessDialog.close();
+accessDialog.querySelector(".dismiss-access").onclick=closeAccess;
+accessDialog.addEventListener("cancel",event=>{
+  event.preventDefault();
+  closeAccess();
+});
+accessDialog.addEventListener("click",event=>{
+  if (event.target !== accessDialog) return;
+  const rect=accessDialog.getBoundingClientRect();
+  if (event.clientX<rect.left || event.clientX>rect.right || event.clientY<rect.top || event.clientY>rect.bottom) closeAccess();
 });
 if (["#login", "#signup", "#auth-section"].includes(location.hash)) {
   openAccess(location.hash === "#signup" ? "register" : "login");

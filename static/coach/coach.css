@@ -1,3 +1,5 @@
+@import url("../glass.css");
+
 .coach-page main {
   width: min(70rem, 100%);
   margin: auto;
@@ -667,6 +669,51 @@
 }
 
 /* Keep camera guidance and the current action visible together. */
+#drafts > div {
+  display:flex; align-items:center; gap:13px; flex-wrap:wrap; margin-bottom:24px;
+  padding-bottom:20px; border-bottom:1px solid var(--edge-blue);
+}
+#drafts > div > div { display:grid; flex:1 1 250px; gap:4px; font-size:.94rem }
+#drafts strong { font-size:1.15rem }
+#drafts small,.coach-auto-progression small { display:block; color:var(--text-secondary); font-weight:500 }
+:root[data-theme] .coach-page #drafts button:last-child { width:44px; padding:0; display:grid; place-items:center }
+:root[data-theme] .coach-page #drafts button:last-child:is(:hover,:focus-visible) { color:var(--danger); border-color:currentColor }
+:root[data-theme] .coach-page #setup :is(#mode,#move) {
+  border-radius:22px; background-color:var(--secondary); border-color:var(--edge-blue);
+  box-shadow:var(--rim-shadow); color:var(--text); font-weight:650;
+}
+#setup select { color-scheme:dark }
+[data-theme=light] #setup select { color-scheme:light }
+#setup .coach-targets .row { grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr)); align-items:end }
+.target-metric { min-width:0; position:relative }
+#setup .target-metric label { width:100%; display:grid }
+#setup .target-metric input[type=number] { width:100%; max-width:none }
+.target-metric[hidden] { display:none }
+:root[data-theme] .coach-page #setup .target-metric input {
+  appearance:textfield; padding:0 42px; text-align:center; font-size:1.14rem; font-weight:750;
+  border-radius:22px; background:var(--secondary); box-shadow:var(--rim-shadow); border-color:var(--edge-blue);
+}
+.target-metric input::-webkit-inner-spin-button { appearance:none }
+:root[data-theme] .coach-page #setup .coach-targets .target-metric button {
+  position:absolute; bottom:1px; left:1px; margin:0; width:44px; min-height:44px; padding:0;
+  font-size:1.2rem; border:none; background:none; box-shadow:none; backdrop-filter:none; color:var(--ice);
+}
+:root[data-theme] .coach-page #setup .coach-targets .target-metric button:last-child { left:auto; right:1px }
+:root[data-theme] .coach-page #setup .target-metric button:enabled:hover { background:var(--hover-light) }
+#setup .coach-auto-progression { align-items:center; font-weight:700; gap:13px }
+#setup #automatic-progression {
+  appearance:none; width:48px; height:28px; border-radius:22px; margin:0; border:1px solid var(--edge-blue);
+  background:var(--secondary); box-shadow:var(--rim-shadow); display:grid; align-items:center;
+}
+#setup #automatic-progression::before {
+  content:""; margin-left:3px; width:20px; height:20px; background:linear-gradient(#fff,#c6e0ff);
+  box-shadow:0 1px 5px #163d7577; border-radius:50%;
+}
+#setup #automatic-progression:checked { background:var(--selected) }
+#setup #automatic-progression:checked::before { transform:translateX(20px) }
+@media(prefers-reduced-motion:no-preference) {
+  #setup #automatic-progression::before { transition:transform .2s }
+}
 #studio #status { font-size: clamp(1.5rem, 2.1vw, 2rem); line-height: 1.18; text-wrap: pretty; }
 #studio #state-label { font-size: 1.1rem; letter-spacing: normal; color: var(--text); margin: .65rem 0 .25rem; }
 #studio :is(#live-unit, #target-progress, #live-total, #live-adjustment, .session-totals dt, #source) {

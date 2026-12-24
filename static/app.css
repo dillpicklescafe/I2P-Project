@@ -798,29 +798,9 @@ video.exercise-media.is-portrait { object-fit: contain; }
   .new-workout-confirm-actions .button { width: 100%; }
 }
 
-.history-redo {
-  padding: 10px 16px;
-  margin-top: 10px;
-  border: 1px solid #7c679e;
-  border-radius: 8px;
-  background: #3f2548;
-  color: #ffffff;
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.history-redo:hover {
-  background: #3f2548;
-  color: #f5f4f0;
-}
-
-.history-redo:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
 .history-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
@@ -829,20 +809,7 @@ video.exercise-media.is-portrait { object-fit: contain; }
 
 .history-redo {
   margin-top: 0;
-  padding: 9px 16px;
-  border-radius: 8px;
-  background: #3f2548;
-  color: #ffffff;
-  border: 1px solid #7c679e;
-  font-size: 13px;
-  font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s ease;
-}
-
-.history-redo:hover {
-  background: #3f2548;
-  color: #f5f4f0;
 }
 
 .journey-panel, #clock-card { padding:20px; margin:20px 0; border-radius:16px; background:#302936; color:#f7f3fa; border:1px solid var(--line); }

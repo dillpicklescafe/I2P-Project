@@ -26,7 +26,7 @@ window.LockInLanding = (() => {
     light.querySelector("svg").prepend(path);
     return path;
   });
-  for (const element of all(".brand-flash,.drop-message")) {
+  for (const element of all(".drop-message")) {
     const chars = [...element.textContent].map((letter,i)=>{
       const item = document.createElement("span");
       item.style.setProperty("--order",i);
@@ -43,7 +43,29 @@ window.LockInLanding = (() => {
   }
   get(".stardust").append(dust);
 
+  let guideTimer, guideFrame;
+  function cancelGuide() {
+    clearTimeout(guideTimer);
+    cancelAnimationFrame(guideFrame);
+  }
+
+  function guide() {
+    if (document.hidden || reduce.matches || scrollY>1 || document.querySelector("dialog[open]")) return;
+    const navBottom=document.querySelector(".topbar").getBoundingClientRect().bottom;
+    const inset=navBottom+22;
+    const target=get(".previews").getBoundingClientRect().top+scrollY-inset;
+    const start=performance.now(), origin=scrollY;
+    function move(now) {
+      const progress=Math.max(0,Math.min(1,(now-start)/1300));
+      window.scrollTo({top:origin+(target-origin)*(.5-.5*Math.cos(Math.PI*progress)),behavior:"instant"});
+      if (progress<1) guideFrame=requestAnimationFrame(move);
+    }
+    guideFrame=requestAnimationFrame(move);
+  }
+
   function finish() {
+    cancelGuide();
+    get("#motto").classList.remove("settling");
     const focusReplay = document.activeElement === skip;
     root.classList.remove("opening","rolling");
     playing = false;
@@ -54,24 +76,38 @@ window.LockInLanding = (() => {
     if (focusReplay && !replay.hidden) replay.focus({preventScroll:true});
   }
 
-  function open(replaying = false) {
-    if (!root.classList.contains("opening") || reduce.matches || scrollY>1 || document.hidden) return finish();
-    // Include startup and session lookup in the first visit's six-second budget.
-    const start=performance.now();
-    const remaining=replaying ? 5550 : Math.min(5550,5800-start);
-    if (remaining<4000) return finish();
+  function open(replayRequested=false) {
+    cancelGuide();
+    if (!root.classList.contains("opening") || reduce.matches || scrollY>1 || document.hidden || document.querySelector("dialog[open]")) return finish();
     playing=true;
     skip.hidden=false;
     replay.hidden=true;
-    try { sessionStorage.setItem("lockin-drop","seen"); } catch { /* private browsing */ }
-    timer=setTimeout(finish,remaining);
-    root.classList.add("rolling");
     let draw;
-    try { draw=window.LockInMetal?.start(canvas); } catch { /* CSS drop below */ }
+    try { draw=window.LockInMetal?.start(canvas); } catch { /* CSS fallback */ }
     canvas.classList.toggle("unavailable",!draw);
+    const start=performance.now();
+    const duration=replayRequested ? 5520 : Math.min(5520,5850-start);
+    if (duration<3500) return finish();
+    const speed=5520/duration;
+    // Keep the reading pause constant even on a shortened first load.
+    get(".rep-message").style.setProperty("--hold", (1.44*speed)+"s");
+    root.classList.add("rolling");
+    // Share one clock with the canvas even when the first paint is delayed.
+    for (const node of [get(".launch"),get(".hero-message"),get(".down")]) {
+      for (const effect of node.getAnimations?.({subtree:true}) || []) {
+        if (effect.effect.getTiming().iterations === Infinity) continue;
+        effect.playbackRate=speed;
+        effect.startTime=start;
+      }
+    }
+    timer=setTimeout(()=>{
+      finish();
+      get("#motto").classList.add("settling");
+      guideTimer=setTimeout(guide,1050);
+    },Math.max(0,start+duration-performance.now()));
     function paint(now) {
-      const t=(now-start)/1000;
-      if (t>3.75 || !playing) return;
+      const t=Math.max(0,now-start)*speed/1000;
+      if (t>4.6 || !playing) return;
       draw(t);
       introFrame=requestAnimationFrame(paint);
     }
@@ -122,7 +158,7 @@ window.LockInLanding = (() => {
     pointerFrame = moving ? requestAnimationFrame(lightFrame) : 0;
   }
   function aim(event) {
-    if (!mouse.matches || reduce.matches || event.pointerType !== "mouse") return;
+    if (!mouse.matches || reduce.matches || event.pointerType !== "mouse" || document.querySelector("dialog[open]")) return;
     const item=event.target.closest("a,button,summary,.lens");
     targetX=event.clientX;
     targetY=event.clientY;
@@ -179,6 +215,8 @@ window.LockInLanding = (() => {
       if (playing && scrollY > 0) finish();
       if (!scrollFrame) scrollFrame = requestAnimationFrame(position);
     }, options);
+    for (const type of ["wheel","touchstart","pointerdown","resize"]) window.addEventListener(type,cancelGuide,options);
+    document.getElementById("access-dialog").addEventListener("beforetoggle",hideLight,options);
     window.addEventListener("pointermove", aim, options);
     window.addEventListener("pointerdown", ripple, options);
     document.addEventListener("pointerleave", hideLight, options);
@@ -209,12 +247,18 @@ window.LockInLanding = (() => {
     scrollFrame = 0;
   }
   document.addEventListener("click", () => {
+    cancelGuide();
     if (root.classList.contains("opening")) finish();
   }, true);
   document.addEventListener("keydown", event => {
-    if (playing && ["Escape","Tab","PageDown","ArrowDown"," "].includes(event.key)) finish();
+    if (["Escape","Tab","PageDown","PageUp","ArrowDown","ArrowUp","ArrowLeft","ArrowRight","Home","End"," "].includes(event.key)) {
+      cancelGuide();
+      if (root.classList.contains("opening")) finish();
+    }
   });
   replay.addEventListener("click", () => {
+    cancelGuide();
+    window.scrollTo({top:0,behavior:"instant"});
     root.classList.add("opening");
     open(true);
     if (playing) skip.focus({preventScroll:true});

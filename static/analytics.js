@@ -439,6 +439,16 @@ const LockInAnalytics = (() => {
     days:"M4 20V9M9 20V5M14 20V12M19 20V3",
     beyond:"M4 15l8-8 8 8M4 21l8-8 8 8M4 3h16"
   };
+  // Retire only the presentation. Historical awards remain in the API.
+  const metals = {first:"#15947c",week:"#3277db",thousand:"#c68b25",record:"#d65c79",
+    return:"#1599ad",fifty:"#8457cc",hours:"#c36a36",days:"#4678a0"};
+  const retired = new Set(["Century Club","Perfectionist","Beyond Limits","Unstoppable"]);
+  const fresh = new Set();
+  function announce(names) {
+    const active = names.filter(name => !retired.has(name));
+    active.forEach(name => fresh.add(name));
+    return active;
+  }
   function showBadges() {
     const list = byId("badge-list");
     list.replaceChildren();
@@ -447,6 +457,14 @@ const LockInAnalytics = (() => {
       const state = badge.unlocked ? "unlocked" : "locked";
       if (filter.value !== "all" && filter.value !== state) continue;
       const item = element("article",null,state);
+      item.style.setProperty("--metal",metals[badge.id] || "#4886bf");
+      if (badge.unlocked && fresh.has(badge.title)) {
+        item.classList.add("new-award");
+        item.addEventListener("animationend", () => {
+          item.classList.remove("new-award");
+          fresh.delete(badge.title);
+        }, {once:true});
+      }
       const icon = svg("svg",{viewBox:"0 0 24 24","aria-hidden":true});
       icon.append(svg("path",{d:emblems[badge.id]}));
       item.append(icon,element("strong",badge.title),element("span",badge.description));
@@ -466,7 +484,8 @@ const LockInAnalytics = (() => {
   filter.onchange = showBadges;
 
   function render(stats) {
-    data = stats;
+    const badges = stats.badges.filter(b => !retired.has(b.title));
+    data = {...stats,badges,unlocked:badges.filter(b=>b.unlocked).length};
     overview();
     const previous = exercise.value;
     const names = [...new Set(data.series.map(s=>s.name))];
@@ -486,6 +505,7 @@ const LockInAnalytics = (() => {
     showBadges();
   }
   function clear() {
+    fresh.clear();
     data = currentSeries = selectedGroup = activity = null;
     byId("muscle-panel").hidden = byId("summary-panel").hidden = true;
     activityPlot.replaceChildren();
@@ -505,6 +525,6 @@ const LockInAnalytics = (() => {
       region.setAttribute("aria-pressed","false");
     }
   }
-  return {render,clear,curve};
+  return {render,clear,curve,announce};
 })();
 

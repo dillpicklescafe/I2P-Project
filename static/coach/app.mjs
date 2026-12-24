@@ -1,3 +1,4 @@
+import "../glass.js";
 import { canTransition, reorder, SessionMachine } from "./session.mjs";
 import { skeleton } from "./skeleton.mjs";
 import { evaluateRule } from "./rules.mjs";
@@ -1053,6 +1054,7 @@ function lesson(id) {
   movementDecision = null;
   movement = Number(id);
   el("move").value = id;
+  updateMetrics();
   refreshCharacter();
   feedback.cancel();
   last = null;
@@ -1091,6 +1093,7 @@ el("move").onchange = () => {
   event("selection");
 };
 el("mode").onchange = () => {
+  updateMetrics();
   el("planner").hidden = el("mode").value !== "Exercise";
   if (el("mode").value === "Learn") event("learn");
 };
@@ -1106,8 +1109,40 @@ function plannedSequence() {
 }
 el("sequence-type").onchange = () => {
   el("mix-editor").hidden = el("sequence-type").value !== "mixed";
+  updateMetrics();
 };
+function updateMetrics() {
+  const plan = run?.data.sequence || plannedSequence();
+  const ids = plan.length ? plan : [movement];
+  el("target-hold").closest(".target-metric").hidden = !ids.some(id => !movements[id].cycles);
+  el("target-repetitions").closest(".target-metric").hidden = !ids.some(id => movements[id].cycles);
+}
+for (const input of document.querySelectorAll(".coach-targets input[type=number]")) {
+  const label = input.closest("label");
+  const name = label.textContent.trim();
+  label.htmlFor = input.id;
+  const metric = document.createElement("div");
+  metric.className = "target-metric";
+  label.before(metric);
+  metric.append(label);
+  const step = direction => {
+    const control = button(direction > 0 ? "+" : "−", () => {
+      if (direction > 0) input.stepUp();
+      else input.stepDown();
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+      input.dispatchEvent(new Event("change",{bubbles:true}));
+    });
+    control.type = "button";
+    control.setAttribute("aria-label",(direction > 0 ? "Increase " : "Decrease ") + name);
+    control.disabled = input.disabled;
+    new MutationObserver(()=>control.disabled=input.disabled).observe(input,{attributes:true,attributeFilter:["disabled"]});
+    return control;
+  };
+  metric.append(step(-1),step(1));
+}
+updateMetrics();
 function listSequence() {
+  updateMetrics();
   el("sequence").replaceChildren(
     ...sequence.map((id, i) => {
       const li = document.createElement("li");
@@ -1613,6 +1648,19 @@ el("persona").onchange = () => {
   }
 };
 el("voice").onchange = () => feedback.cancel();
+function editedTime(raw) {
+  if (!raw) return "";
+  const iso = raw.replace(" ","T");
+  const date = new Date(/Z$|[+-]\d\d:\d\d$/.test(iso) ? iso : iso+"Z");
+  if (!Number.isFinite(date.getTime())) return "";
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate()-1);
+  const day = date.toDateString() === today.toDateString() ? "today"
+    : date.toDateString() === yesterday.toDateString() ? "yesterday"
+    : date.toLocaleDateString(undefined,{dateStyle:"medium"});
+  return "Last edited "+day+" at "+date.toLocaleTimeString(undefined,{timeStyle:"short"});
+}
 function showRecords() {
   el("drafts").replaceChildren();
   el("presets").replaceChildren();
@@ -1641,9 +1689,16 @@ function showRecords() {
       el("presets").append(div);
     }
     if (r.kind === "draft" && r.id !== run?.id) {
-      div.textContent = (d.mode === "Exercise" ? "Train" : "Learn") + " · " + d.sequence.map(id => movements[id].name).join(" + ") + " · " + r.updated + " UTC ";
+      const info = document.createElement("div");
+      const title = document.createElement("strong");
+      title.textContent = "Unfinished session";
+      const when = document.createElement("small");
+      when.textContent = editedTime(r.updated);
+      info.append(title,d.sequence.map(id => movements[id].name).join(" + ")+" · "+(d.mode === "Exercise" ? "Train" : "Learn")+" mode",when);
+      del.setAttribute("aria-label","Delete unfinished session");
+      del.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>';
       div.append(
-        button("Resume draft", () => {
+        info, button("Resume", () => {
           if (run) return;
           stop("Draft selected");
           run = {

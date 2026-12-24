@@ -80,6 +80,6 @@ The [member guide](MEMBER1_GUIDE.md) describes the planner. Local media credits 
 
 Manrope is stored locally in `static/vendor/manrope.ttf` under the SIL Open Font License in `static/vendor/manrope-OFL.txt`. The interface uses local copies of GSAP and ScrollTrigger 3.13.0 and Motion 12.23.12. The Motion license is in the same folder. GSAP's source header identifies its standard license at https://gsap.com/standard-license.
 
-The public page uses native scrolling. Its silent opening uses Canvas 2D (`static/liquid.js`) and CSS, with local orbital and aurora artwork. It plays once per tab session and can be skipped or replayed. Reduced motion skips it. The landing page always uses the dark palette. Dashboard theme preferences are applied after login.
+The public page uses native scrolling. Its silent opening uses Canvas 2D (`static/liquid.js`) and CSS, with local orbital and aurora artwork. It plays on each visit or refresh, then scrolls once to the interactive previews. Skip the opening or interrupt the scroll with manual input. Reduced motion skips both. The landing page always uses the dark palette. Dashboard theme preferences are applied after login.
 
 The 14 goal cards use `static/workout-focus/*-original.svg`, original abstract illustrations authored locally for LockIn and provided for redistribution with the project. They use no external image or source asset. The replaced teammate photographs remain in shared Git history (commit b4754b0). History was not rewritten. REPDB_ATTRIBUTION.md covers RepDB assets separately.

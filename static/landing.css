@@ -35,20 +35,85 @@ body:not(.signed-in) .topbar:has(.site-nav) .brand { color:var(--fg); font-size:
 .site-access a:hover,#landing .prime:hover { filter:brightness(1.08); text-decoration:underline; text-underline-offset:4px }
 body:not(.signed-in) .topbar:has(.site-nav) #theme-toggle { display:none }
 #access-dialog {
-  color:var(--fg); width:min(460px,94vw); margin:auto; padding:0; border:1px solid var(--edge);
-  background:linear-gradient(150deg,#948bff26,transparent),var(--depth);
-  box-shadow:inset 0 1px 2px #fff3,0 28px 110px #0302206e; backdrop-filter:blur(30px);
-  border-radius:28px; max-height:90dvh; scrollbar-width:thin;
+  --pad:clamp(20px,4.6vw,34px);
+  --gap:clamp(11px,2.25dvh,18px);
+  --safe: max(14px,env(safe-area-inset-top),env(safe-area-inset-bottom));
+  position:fixed; inset:0; top:var(--keyboard-top,0px); bottom:var(--keyboard-bottom,0px);
+  width:min(458px,calc(100vw - 28px)); max-width:none;
+  max-height:calc(var(--visible-height,100dvh) - 2 * var(--safe)); margin:auto;
+  padding:clamp(15px,3.5dvh,30px) 7px 10px; overflow:hidden;
+  color:var(--fg); color-scheme:dark; border-radius:32px; border:1px solid #e2edff47;
+  background:linear-gradient(135deg,#dfeaff28,transparent 42%,#9486ff15),#10142c59;
+  backdrop-filter:blur(34px) saturate(140%);
+  box-shadow:inset 0 1px 1px #fff6,inset 0 -1px 3px #adcaff36,0 22px 84px #03032187;
 }
-#access-dialog::backdrop { background:#06082185; backdrop-filter:blur(10px) }
-#access-dialog .dismiss-access {
-  position:absolute; top:14px; right:14px; font-size:22px; width:38px; height:38px;
-  border:1px solid var(--edge); border-radius:50%; background:var(--veil); color:inherit;
+#access-dialog[open] { display:flex; flex-direction:column; animation:glass-enter .28s ease-out both }
+#access-dialog::backdrop { background:#04051859; backdrop-filter:blur(8px); animation:soften .28s both }
+#access-dialog.closing { animation:glass-exit .22s both }
+#access-dialog.closing::backdrop { animation:clear-veil .22s both }
+@keyframes glass-exit { to { opacity:0; transform:translateY(12px) scale(.96) } }
+@keyframes clear-veil { to { opacity:0; backdrop-filter:blur(0) } }
+@keyframes glass-enter { from { opacity:0; transform:translateY(12px) scale(.96) } to { opacity:1; transform:none } }
+@keyframes soften { from { opacity:0; backdrop-filter:blur(0) } to { opacity:1; backdrop-filter:blur(8px) } }
+html:has(#access-dialog[open]),body:has(#access-dialog[open]) { overflow:hidden }
+#access-dialog .access-head {
+  display:flex; justify-content:space-between; align-items:center; flex:none;
+  padding:0 calc(var(--pad) - 7px) var(--gap);
 }
-#access-dialog #auth-section { padding-block:28px; margin:auto; width:85%; border:none; background:none; box-shadow:none }
-#access-dialog .auth-submit { border-radius:40px; background:var(--pearl); color:var(--button); border:0 }
-#access-dialog :is(input,.field) { min-width:0 }
-body:has(#access-dialog[open]) { overflow:hidden }
+#access-dialog #signup-welcome { color:#e2deff; font-size:13px; line-height:1.4; margin:0 0 3px; font-weight:600 }
+#access-dialog h1 { color:inherit; margin:0; font-size:clamp(28px,5dvh,36px); line-height:1.15; letter-spacing:-.045em }
+#access-dialog svg { width:21px; height:21px; stroke:currentColor; fill:none; stroke-width:1.7; stroke-linecap:round }
+#access-dialog :is(.dismiss-access,#password-visibility) {
+  display:grid; place-items:center; padding:0; border-radius:50%; color:#e9edff;
+  width:42px; height:42px; min-height:0; cursor:pointer; transition:background .2s,transform .2s;
+  border:1px solid var(--edge); background:#ffffff0d;
+}
+#access-dialog #auth-section {
+  margin:0; width:100%; min-height:0; padding:2px calc(var(--pad) - 7px) var(--gap);
+  overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#e0e6ff50 transparent;
+}
+#access-dialog form { gap:var(--gap); grid-template-columns:minmax(0,1fr) }
+#access-dialog #signup-name-fields { display:grid; grid-template-columns:1fr 1fr; gap:13px }
+#access-dialog [hidden],#access-dialog #auth-message:empty { display:none!important }
+#access-dialog .field { min-width:0; gap:6px }
+#access-dialog .field-label { color:#f2f4ff; font-size:14px; font-weight:650; line-height:1.4 }
+#access-dialog input {
+  box-sizing:border-box; width:100%; min-width:0; height:clamp(44px,7.6dvh,51px); min-height:0;
+  color:#fff; caret-color:white; -webkit-text-fill-color:white; padding:0 15px; font-size:16px;
+  background:linear-gradient(115deg,#e8eaff10,transparent),#0c102e40;
+  border:1px solid #e2eaff40; border-radius:16px; box-shadow:inset 0 1px 3px #080c2929;
+  transition:border-color .2s,box-shadow .2s,background-color .2s;
+}
+#access-dialog input::placeholder { color:#cbd0e9; -webkit-text-fill-color:#cbd0e9 }
+#access-dialog input:focus { outline:2px solid #b3c6ffad; outline-offset:1px; border-color:#d0dfff94; box-shadow:0 0 16px #9c8fff2b }
+#access-dialog input:user-invalid { border-color:#ffb9d4 }
+#access-dialog #auth-message { color:#ffdbdf; margin:0; font-size:14px; min-height:0 }
+#access-dialog #password-hint { margin:0; color:#dadeef; font-size:13px }
+#access-dialog .password-wrap { position:relative }
+#access-dialog #auth-password { padding-right:50px }
+#auth-password::-ms-reveal { display:none }
+#access-dialog #password-visibility { position:absolute; top:50%; translate:0 -50%; right:3px; background:none; border:0 }
+#access-dialog :is(.dismiss-access,#password-visibility):hover { background:#ffffff1c; transform:scale(1.05) }
+#password-visibility[aria-pressed=false] .slash { display:none }
+#access-dialog #auth-submit {
+  color:#141632; background:linear-gradient(110deg,transparent 30%,#ffffffaa,transparent 70%) 140% 0/350% 100% no-repeat,var(--pearl);
+  border:1px solid #ffffff70; border-radius:40px; box-shadow:inset 0 1px 1px #fff,0 6px 22px #09042a45;
+  font-size:16px; font-weight:800; min-height:46px; padding:10px 20px; transition:background-position .6s,transform .2s;
+}
+#access-dialog #auth-submit:hover { background-position:-40% 0,0 0 }
+#access-dialog .auth-submit:active { transform:scale(.98) }
+#access-dialog .auth-submit:disabled span { font-size:0; width:17px; height:17px; border:2px solid; border-right-color:transparent; border-radius:50%; animation:busy .8s linear infinite }
+@keyframes busy { to { transform:rotate(1turn) } }
+#access-dialog .auth-switch { margin:var(--gap) 0 0; text-align:center; color:#dee2f4; font-size:14px }
+#access-dialog .auth-switch a { color:white; text-underline-offset:4px; border-radius:5px }
+@media(max-width:420px) { #access-dialog #signup-name-fields { grid-template-columns:1fr } }
+@media(max-height:580px) {
+  #access-dialog #signup-welcome { display:none }
+  #access-dialog { --gap:10px }
+  #access-dialog .field { gap:4px }
+}
+@supports not (backdrop-filter:blur(1px)) { #access-dialog { background:#131631ed } }
+@media(prefers-reduced-motion:reduce) { #access-dialog[open],#access-dialog::backdrop { animation:none } }
 #landing { isolation:isolate; color:var(--fg); overflow:clip; line-height:1.55; font-size:1rem }
 #landing :is(h1,h2,h3,p,ol) { margin:0; padding:0; color:inherit }
 #landing a { text-decoration:none }
@@ -143,8 +208,6 @@ body:has(#access-dialog[open]) { overflow:hidden }
 }
 .corona i { position:absolute; inset:0; animation:turn 10s linear infinite; border-radius:50% }
 .corona i+ i { animation-delay:-5s }
-.opening .sky *,.opening .sky ::before,.opening .sky ::after { animation-play-state:paused }
-.opening .sky .eclipse { animation-play-state:running }
 .corona i::before {
   content:""; position:absolute; left:49.5%; top:-2px; width:1%; height:5px;
   border-radius:50%; background:white;
@@ -277,6 +340,8 @@ body:has(#access-dialog[open]) { overflow:hidden }
   display:grid; place-content:center; justify-items:center; color:var(--soft); line-height:1.2;
 }
 .rep-dial strong { font-size:clamp(2rem,4vw,3.8rem); color:var(--fg); letter-spacing:-.07em }
+.lens.in-view .rep-dial::before { animation:dial-in .78s ease-out both }
+@keyframes dial-in { from { opacity:0; transform:rotate(-110deg) scale(.86) } }
 .rep-dial::before {
   content:""; position:absolute; inset:0; border-radius:50%;
   background:conic-gradient(var(--ice),var(--lilac) var(--stage,33%),#abbaff2b 0);
@@ -427,84 +492,87 @@ body:has(#access-dialog[open]) { overflow:hidden }
 #landing :is(#skip-intro,#replay-intro)[hidden],.launch { display:none }
 #landing .launch { position:absolute; inset:0; overflow:hidden; pointer-events:none }
 .opening .launch {
-  display:block; background:#03030b;
-  animation:clear-stage .74s 3.39s both;
+  display:block; background:radial-gradient(ellipse,#040619e6,#03041273);
+  animation:clear-stage .28s 4.28s both;
 }
-.launch::before {
-  content:""; position:absolute; inset:-5%;
-  background:radial-gradient(ellipse at 47% 55%,#672ecf6e,transparent 37%),
-    radial-gradient(ellipse at 58% 45%,#263fee4a,transparent 43%);
-  animation:awaken 1.38s ease-in-out infinite alternate;
-}
-@keyframes awaken { from { opacity:.22; transform:scale(.43) } to { opacity:.93; transform:scale(1.23) } }
 @keyframes clear-stage { to { opacity:0; visibility:hidden } }
-.launch .metal {
-  position:absolute; left:50%; top:53%; translate:-50% -50%; width:min(115vw,88svh,940px);
-  aspect-ratio:1; filter:drop-shadow(0 0 15px #7351ff91);
-}
-.metal-fallback { display:none }
+.launch .metal { position:absolute; inset:0; width:100%; height:100% }
+.metal-fallback,.brand-flash { display:none }
 .metal.unavailable + .metal-fallback {
-  display:block; position:absolute; top:40%; left:50%; translate:-50% -50%;
-  width:min(28vw,19svh); aspect-ratio:1; border-radius:70% 5% 65% 50%; rotate:-45deg;
+  display:block; position:absolute; top:52%; left:50%; translate:-50% -100%;
+  width:min(25vw,16svh); aspect-ratio:1; border-radius:70% 5% 65% 50%; rotate:-45deg;
   background:linear-gradient(105deg,#fff,#5987ff,#130e40,#fff,#af78ff,#342385,#fff);
-  background-size:170% 100%; animation:fall-in 2.4s .6s both;
+  animation:fall-in 1.1s both;
 }
-@keyframes fall-in { 0%,100% { scale:0 } 25%,85% { scale:1 } to { background-position:100% 0 } }
-.drop-message,.brand-flash {
-  position:absolute; left:50%; top:72%; translate:-50% -50%;
-  display:flex; align-items:center; white-space:nowrap; overflow:hidden;
-  line-height:1.24; font-weight:800; font-size:min(7.7vw,10.5svh,132px);
-  perspective:800px; padding:.07em .1em .13em;
+@keyframes fall-in { from { transform:translate(12svh,-12svh) } 91% { scale:1 } to { scale:0 } }
+.metal.unavailable ~ .brand-flash {
+  display:block; position:absolute; top:52%; left:50%; translate:-50% -50%;
+  font-size:min(21vw,28svh); font-weight:800; letter-spacing:-.05em;
+  background:linear-gradient(white 25%,#a3aace 43%,#242749 44%,#cfeaff 79%);
+  background-clip:text; color:transparent; animation:hero-in .65s 2.8s both;
 }
-.drop-message { animation:drop-phrase 1.1s 1.8s both }
-.brand-flash { top:52%; font-size:min(29vw,34svh,416px); animation:brand-rise 1.24s 2.82s both }
-.drop-message span,.brand-flash span {
-  display:block; background:linear-gradient(127deg,#9e9bc2,#fafaff 25%,#aeaff6 43%,white 52%,#7673cc 66%,#e4e5ff 90%);
-  background-size:260% 100%; color:transparent; background-clip:text;
-  padding-inline:.12em; margin-inline:-.12em;
-  animation:letter-up .25s calc(1.8s + var(--order)*.012s) both, polish .61s calc(1.97s + var(--order)*.016s) both;
+.drop-message,.rep-message {
+  position:absolute; top:76%; width:100%; overflow:hidden; line-height:1.35;
+  font-size:min(7.7vw,8.6svh,100px); text-transform:uppercase; letter-spacing:-.045em; font-weight:800;
+  animation:phrase-out .22s .97s both;
 }
-.brand-flash span {
-  animation:letter-up .33s calc(2.82s + var(--order)*.036s) both, polish .68s calc(3.09s + var(--order)*.051s) both;
+.rep-message {
+  font-size:min(5.75vw,7.8svh,92px); color:#f3f6ff;
+  text-shadow:0 2px 10px #03051b;
+  animation:rep-in .2s 1.18s ease-out backwards,phrase-out .2s calc(1.38s + var(--hold,1.44s)) forwards;
 }
-@keyframes letter-up { from { opacity:0; transform:translateY(115%) rotateX(-28deg) } to { opacity:1; transform:none } }
-@keyframes polish { from { background-position:0% 50% } to { background-position:100% 50% } }
-@keyframes drop-phrase {
-  0% { opacity:0; letter-spacing:-.072em }
-  32% { opacity:1 }
-  87% { opacity:1; transform:translateY(0) }
-  100% { opacity:0; letter-spacing:-.02em; transform:translateY(-14px) }
+@keyframes rep-in { from { opacity:0; transform:translateY(9px) } }
+.drop-message span {
+  display:inline-block; background:linear-gradient(#fff 20%,#c4d0ff 72%,#a398ef);
+  background-clip:text; color:transparent; padding-inline:.05em; margin-inline:-.05em;
+  animation:letter-up .34s calc(.09s + var(--order)*.013s) both;
 }
-@keyframes brand-rise {
-  0% { opacity:0; letter-spacing:.09em; transform:scale(.69) }
-  36%,78% { opacity:1; letter-spacing:-.075em; transform:scale(1) }
-  100% { opacity:0; letter-spacing:-.063em; transform:scale(1.2) }
+@keyframes letter-up { from { opacity:0; transform:translateY(110%) } to { opacity:1; transform:none } }
+@keyframes phrase-out { to { opacity:0; transform:translateY(-12px) } }
+.launch-ring,.launch-ring::after {
+  position:absolute; border:2px solid #e2eaff; border-radius:50%;
+  box-shadow:0 0 8px white,0 0 35px 9px #795bff,inset 0 0 35px #724aff;
+  animation:shock 1.22s 1s ease-out both;
 }
-.launch-ring {
-  position:absolute; top:51%; left:50%; translate:-50% -50%; width:min(97vw,92svh);
-  border:3px solid #ebdcff; aspect-ratio:1; border-radius:50%;
-  box-shadow:0 0 8px #fff,0 0 45px 12px #7543ff,inset 0 0 55px 14px #5334ff;
-  animation:launch-ring 1.46s 2.73s cubic-bezier(.29,.52,.32,.98) both;
+.launch-ring { top:52%; left:50%; translate:-50% -50%; width:96%; aspect-ratio:5; }
+.launch-ring::after { content:""; inset:12%; animation-delay:1.19s }
+@keyframes shock {
+  from { opacity:0; transform:scale(.07) }
+  10% { opacity:.9 }
+  42% { opacity:.35 }
+  55% { opacity:.55 }
+  to { opacity:0; transform:scale(1.36) }
 }
-@keyframes launch-ring {
-  0% { opacity:0; transform:scale(.05) }
-  31% { opacity:.98 }
-  76% { opacity:.7 }
-  100% { transform:scale(1.48); opacity:0 }
+#motto b { font-weight:inherit; display:inline-block }
+#motto.settling { --step:min(1vw,12px); animation:headline-settle .8s ease-in-out }
+@keyframes headline-settle {
+  0%,100% { transform:translateX(0) }
+  25% { transform:translateX(var(--step)) }
+  50% { transform:translateX(calc(var(--step) * -2 / 3)) }
+  75% { transform:translateX(calc(var(--step) / 3)) }
 }
-.opening .hero-message :where(.signature,#motto span,.mission,.launch-links a),.opening #landing .down {
-  animation:hero-in .63s 4s both;
+.opening .hero-message :where(.signature,#motto b,#motto em,.mission,.launch-links a),.opening #landing .down {
+  animation:hero-in .42s 4.5s both;
 }
-.opening #motto span:first-child { animation-delay:4.12s }
-.opening #motto span:last-child { animation-delay:4.27s }
-.opening .hero-message .mission { animation-delay:4.46s }
-.opening .hero-message .launch-links a:first-child { animation-delay:4.58s }
-.opening .hero-message .launch-links a:last-child,.opening #landing .down { animation-delay:4.74s }
-.opening .sky .eclipse { animation:ignite 1.33s 3.48s both }
-.opening:not(.rolling) #landing :is(.launch,.launch *,.hero-message *,.down,.sky .eclipse) { animation-play-state:paused }
-@keyframes ignite { from { opacity:0; scale:.66; rotate:-55deg } to { opacity:1; scale:1; rotate:0deg } }
+.opening #motto span:first-child b:first-child { animation-name:lead-in }
+.opening #motto span:first-child b:nth-child(2) { animation:focus-in .46s 4.6s both }
+.opening #motto span:first-child b:last-child { animation-delay:4.7s }
+.opening #motto span:last-child b:first-child { animation-delay:4.77s }
+.opening #motto span:last-child b:nth-child(2) { animation-delay:4.84s }
+.opening #landing #motto em { animation:resolve .55s 4.91s both }
+.opening .hero-message .mission { animation-delay:4.96s }
+.opening .hero-message .launch-links a:first-child { animation-delay:5.02s }
+.opening .hero-message .launch-links a:last-child,.opening #landing .down { animation-delay:5.07s }
+.opening:not(.rolling) #landing :is(.launch,.launch *,.hero-message *,.down) { animation-play-state:paused }
+@keyframes lead-in { from { opacity:0; clip-path:inset(0 100% 0 0); transform:translateX(-16px) } }
+@keyframes focus-in { from { opacity:0; clip-path:inset(0 0 100%); transform:scale(1.14) translateY(14px) } }
+@keyframes resolve {
+  from { opacity:0; transform:scale(.9) }
+  54% { filter:drop-shadow(0 0 14px #b5abff); transform:scale(1.045) }
+  to { opacity:1; transform:none }
+}
 @keyframes hero-in {
-  from { opacity:0; transform:translateY(28px); clip-path:inset(0 0 100%); visibility:hidden }
+  from { opacity:0; transform:translateY(26px); clip-path:inset(0 0 100%); visibility:hidden }
   to { opacity:1; transform:none; clip-path:inset(-30%); visibility:visible }
 }
 #landing #motto { text-transform:uppercase; font-style:normal; font-size:clamp(2.3rem,min(6.12vw,9.6svh),7.1rem); line-height:1.06; word-spacing:.045em }
@@ -528,4 +596,4 @@ body:has(#access-dialog[open]) { overflow:hidden }
   #landing .hero-message,#landing .down { pointer-events:auto }
   #sample-graph path:last-child { stroke-dashoffset:0 }
 }
-@media(forced-colors:active) { #landing em,.drop-message span,.brand-flash span { color:CanvasText } }
+@media(forced-colors:active) { #landing em,.drop-message span,.rep-message span,.brand-flash { color:CanvasText } }

@@ -60,13 +60,13 @@
         <fieldset class="coach-targets" aria-describedby="target-help">
           <legend>Set targets</legend>
           <p id="target-help">Targets are estimates for hands-free progression. Camera estimates are not proof of exercise form.</p>
-          <label class="coach-auto-progression"><input id="automatic-progression" type="checkbox" checked /> Automatically finish sets and start rest at these targets</label>
+          <label class="coach-auto-progression"><input id="automatic-progression" type="checkbox" checked /><span>Automatic progression<small>Start resting when your target is reached.</small></span></label>
           <p id="open-ended-help">Uncheck for open-ended practice. Use Finish set, Rest, and End practice when you choose.</p>
           <div class="row">
             <label>Sets<input id="target-sets" type="number" min="1" max="12" step="1" value="3" /></label>
             <label>Repetitions per set<input id="target-repetitions" type="number" min="1" max="100" step="1" value="8" /></label>
-            <label>Plank hold seconds<input id="target-hold" type="number" min="1" max="600" step="1" value="30" /></label>
-            <label>Rest seconds<input id="target-rest" type="number" min="0" max="300" step="1" value="30" /></label>
+            <label>Hold duration (s)<input id="target-hold" type="number" min="1" max="600" step="1" value="30" /></label>
+            <label>Rest duration (s)<input id="target-rest" type="number" min="0" max="300" step="1" value="30" /></label>
           </div>
         </fieldset>
         <details id="movement-lesson" open>

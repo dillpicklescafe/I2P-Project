@@ -24,6 +24,15 @@ HARNESS = """
       await new Promise(resolve => setTimeout(resolve, 40));
     }
   }
+  async function checkWelcome(kind, first) {
+    await until(() => find("#account-welcome").open);
+    if (find("#welcome-kind").textContent !== kind || find("#welcome-letters").textContent !== first)
+      throw Error("Unexpected account welcome");
+    await until(() => !find("#account-welcome").open);
+    if (find("#page-home").hidden || !find("#page-build").hidden ||
+        find("#app-nav [aria-current=page]").dataset.pageTarget !== "home" ||
+        !find("#home-title").textContent.includes(first)) throw Error("Home was not personalized");
+  }
   async function checkTracker(finished, unfinished) {
     const period = find("#stats-period");
     for (const [value, size] of [["year", 12], ["month", null], ["all", 1], ["week", 7]]) {
@@ -115,6 +124,7 @@ HARNESS = """
     if (!registration.ok) throw Error("Auto fixture signup " + registration.status);
     await checkSession();
     await waitFor(() => find('#level-options input[value="beginner"]'));
+    find("#home-build").click();
     find("#goal-trigger").click();
     find('[data-goal="overall_fitness"]').click();
     find('#level-options input[value="beginner"]').checked = true;
@@ -407,9 +417,11 @@ HARNESS = """
       find("#auth-password").value = "incorrect-password";
       find("#auth-submit").click();
       await until(() => find("#auth-message").textContent.length > 0);
+      if (find("#account-welcome").open) throw Error("Failed login opened welcome");
       await capture("login-error");
       find("#auth-password").value = "local-test-only";
       find("#auth-submit").click();
+      await checkWelcome("WELCOME BACK", "Demo");
     } else if (!sessionStorage.getItem("resume")) {
       await audioChecks();
       if (window.testReducedMotion && (!matchMedia("(prefers-reduced-motion: reduce)").matches || landingAnimations.length || window.lockinLenis)) throw Error("Reduced motion fallback unavailable");
@@ -424,7 +436,8 @@ HARNESS = """
       await matrix("landing");
       if (find("#motto").textContent !== "Your best self starts when you lock in.") throw Error("Landing motto");
       if (find(".drop-message").textContent.replaceAll("\u00a0"," ") !== "EVERY DROP COUNTS." ||
-          find(".brand-flash").textContent !== "LockIn" || document.querySelector("#landing video"))
+          find(".rep-message").textContent.replaceAll("\u00a0"," ") !== "Every rep. Every heartbeat." ||
+          find(".brand-flash").textContent !== "LOCKIN" || document.querySelector("#landing video"))
         throw Error("Unexpected opening content");
       if (window.testReducedMotion && !find("#skip-intro").hidden) throw Error("Opening should be skipped");
       for (const link of document.querySelectorAll(".site-nav a")) {
@@ -446,6 +459,7 @@ HARNESS = """
       find('[data-auth-mode="register"]').click();
       if (!find("#access-dialog").open || find("#signup-name-fields").hidden) throw Error("Register did not open sign up");
       find(".dismiss-access").click();
+      await until(() => !find("#access-dialog").open && document.activeElement === find('[data-auth-mode="register"]'));
       find('[data-auth-mode="login"]').click();
       if (!find("#access-dialog").open || !find("#signup-name-fields").hidden) throw Error("Login link did not open login");
       await capture("story");
@@ -476,7 +490,25 @@ HARNESS = """
         "first-name":"Demo", "last-name":"Test", username:"browser_test", password:"local-test-only"
       })) find("#auth-" + field).value = value;
       find("#auth-submit").click();
+      await checkWelcome("WELCOME", "Demo");
       await until(() => find('[data-goal="cardio"]') && accountPreferences);
+      const slider = find("#movement-range");
+      if (!find("#home-resume").hidden || slider.value !== "0") throw Error("New account has prior session data");
+      find('[aria-label="300 kcal"]').click();
+      if (slider.value !== "300" || find("#movement-value").value !== "300" ||
+          document.querySelectorAll("#movement-marks .lit").length !== 3) throw Error("Flames are not synchronized");
+      slider.value = "225";
+      slider.dispatchEvent(new Event("input"));
+      find("#home-build").click();
+      if (find("#page-build").hidden || find("#planner-movement").hidden || find("#planner-kcal").value !== "225")
+        throw Error("Goal transfer failed");
+      find("#planner-kcal").value = "150";
+      find("#planner-kcal").dispatchEvent(new Event("change"));
+      find('[data-page-target="home"]').click();
+      if (slider.value !== "150" || find("#account-welcome").open) throw Error("Home navigation reset");
+      find("#movement-clear").click();
+      find("#home-build").click();
+      if (!find("#planner-movement").hidden || slider.value !== "0") throw Error("Goal removal failed");
       if (CSS.supports("backdrop-filter", "blur(17px)")) {
         const material = getComputedStyle(find(".planner.panel"));
         if (!material.backdropFilter.includes("blur(17px)") || !material.backgroundImage.includes("linear-gradient")) throw Error("Approved liquid material missing from planner");
@@ -588,7 +620,8 @@ HARNESS = """
       for (const [remaining, total, formatted, elapsed] of [[0,5,"00:00","100%"],[1,5,"00:01","80%"],[5,5,"00:05","0%"],[601,1202,"10:01","50%"]]) {
         Object.assign(clockState,{remaining,total});
         paintClock();
-        if (find("#clock-time").textContent !== formatted || find("#clock-percent").textContent !== elapsed) throw Error("Countdown display");
+        if (find("#clock-time").textContent !== formatted || find("#clock-card").style.getPropertyValue("--remaining") !== (100-parseInt(elapsed))+"%") throw Error("Countdown display");
+        if (find("#clock-card").innerText.includes("%")) throw Error("Redundant clock percentage");
       }
       Object.assign(clockState,checkpoint);
       paintClock();
@@ -716,13 +749,14 @@ HARNESS = """
       return;
     }
     await until(() => currentWorkoutSessionId === (resumedId || sessionStorage.getItem("resume")));
+    if (find("#account-welcome").open || find("#home-resume").hidden) throw Error("Session restoration on Home");
     if (!resumedId) {
       await fetch("/browser-checkpoint", {method:"POST", body:currentWorkoutSessionId});
       return;
     }
     if (!find("#coach").disabled || !find("#chime").disabled) throw Error("Unavailable audio controls enabled");
     if (deadline || continuation !== "manual" || completedWorkoutSteps.size !== 2) throw Error("Saved progress or waiting mode missing");
-    find("#continue-workout-button").click();
+    find("#home-resume").click();
     find("#discard-workout").click();
     await capture("end-confirm");
     await matrix("end-confirm");
@@ -991,6 +1025,9 @@ HARNESS = """
         if (!workoutSteps[currentWorkoutStepIndex]) throw Error("Missing recovery type");
         await until(() => !clockSaving && !workoutProgressSaving);
         if (clockState.phase === "Rest") {
+          if (find("#active-step-animation").getClientRects().length || find("#how-to").getClientRects().length)
+            throw Error("Rest showed exercise cues");
+          if (clockState.remaining > clockState.total || clockState.total <= 0) throw Error("Invalid rest duration");
           const previous = workoutSteps[currentWorkoutStepIndex - 1];
           if (previous.recovery_kind === "optional") {
             if (find("#clock-skip").hidden) throw Error("Optional skip control missing");
@@ -1056,6 +1093,7 @@ HARNESS = """
     for (const [field,value] of Object.entries({"first-name":"Second","last-name":"User",username:"browser_second",password:"local-test-only"})) find("#auth-"+field).value=value;
     find("#auth-submit").click();
     await until(() => accountIdentity && accountPreferences && find("#profile-details").textContent.includes("browser_second"));
+    await until(() => !find("#account-welcome").open);
     if (accountPreferences.goal || accountPreferences.equipment.length || accountPreferences.audio.music !== true) throw Error("Preferences leaked to another account");
     find('[data-page-target="profile"]').click();
     find("#profile-goal").value="mobility";
@@ -1069,6 +1107,7 @@ HARNESS = """
     find("#auth-username").value="browser_test"; find("#auth-password").value="local-test-only";
     find("#auth-submit").click();
     await until(() => accountIdentity && accountPreferences && find("#profile-details").textContent.includes("browser_test"));
+    await until(() => !find("#account-welcome").open);
     const same = (a,b) => a && b && typeof a === "object" && typeof b === "object" ?
       Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(key => same(a[key],b[key])) : a === b;
     if (!same(accountPreferences,firstPrefs)) throw Error("Original account preferences did not return: " + JSON.stringify({expected:firstPrefs,actual:accountPreferences}));

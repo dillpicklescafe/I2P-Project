@@ -43,10 +43,70 @@ window.LockInMetal = (() => {
     bead.getContext("2d").drawImage(surface,0,0,64,64);
   }
 
+  // The same outlines guide the particles and cut the final polished face.
+  const outline = [
+    "M0 0H43V131H147V170H0Z",
+    "M188 0H306L328 22V148L306 170H188L166 148V22Z M209 39V131H285V39Z",
+    "M372 0H512V39H393V131H512V170H372L350 148V22Z",
+    "M534 0H577V65H601L661 0H716L638 83L718 170H661L601 105H577V170H534Z",
+    "M735 0H778V170H735Z",
+    "M803 0H845L957 109V0H1000V170H958L846 61V170H803Z"
+  ].join(" ");
+
+  function wordmark(low) {
+    const mask=document.createElement("canvas");
+    mask.width=1000;
+    mask.height=170;
+    const ctx=mask.getContext("2d");
+    const path=new Path2D(outline);
+    ctx.fill(path,"evenodd");
+    const data=ctx.getImageData(0,0,1000,170).data;
+    const points=[];
+    const step=low ? 15 : 11;
+    for(let y=3;y<170;y+=step) for(let x=3;x<1000;x+=step) {
+      if(data[(y*1000+x)*4+3]) points.push([x,y]);
+    }
+    return {path,points};
+  }
+
+  function chrome(ctx,path,t) {
+    ctx.save();
+    ctx.translate(0,4);
+    ctx.fillStyle="#454e78";
+    ctx.fill(path,"evenodd");
+    ctx.restore();
+    const horizon=67+7*sin(t*5);
+    const silver=ctx.createLinearGradient(0,0,0,170);
+    for(const [at,color] of [[0,"#fff"],[.09,"#ecf4ff"],[.33,"#c1c6df"],[horizon/170,"#fafaff"],
+      [(horizon+2)/170,"#171c39"],[.55,"#272f56"],[.73,"#6479ac"],[.92,"#d4edff"],[1,"#faf6ff"]]) {
+      silver.addColorStop(at,color);
+    }
+    ctx.fillStyle=silver;
+    ctx.fill(path,"evenodd");
+    ctx.save();
+    ctx.clip(path,"evenodd");
+    const x=(t-3.25)*1040;
+    const reflection=ctx.createLinearGradient(x-190,0,x+90,90);
+    for(const [at,color] of [[0,"#9092ff00"],[.32,"#b0baff55"],[.5,"#ffffffd9"],[.57,"#ddeeff55"],[1,"#bdb0ff00"]])
+      reflection.addColorStop(at,color);
+    ctx.fillStyle=reflection;
+    ctx.fillRect(0,0,1000,170);
+    ctx.lineWidth=7;
+    ctx.strokeStyle="#12183655";
+    ctx.stroke(path);
+    ctx.translate(0,2);
+    ctx.strokeStyle="#fff9";
+    ctx.lineWidth=3;
+    ctx.stroke(path);
+    ctx.restore();
+    ctx.strokeStyle="#e4edff";
+    ctx.lineWidth=1.5;
+    ctx.stroke(path);
+  }
+
   function start(canvas) {
     if (!studio) lights();
     const low = innerWidth<600 || navigator.hardwareConcurrency<=4;
-    const size = canvas.width = canvas.height = low ? 520 : 820;
     const stage = canvas.getContext("2d");
     const metal = document.createElement("canvas");
     const h=metal.height = low ? 270 : 430;
@@ -90,29 +150,118 @@ window.LockInMetal = (() => {
       }
       ctx.putImageData(rgba,0,0);
     }
-    return function draw(t) {
-      stage.clearRect(0,0,size,size);
-      const gather=ease(t,.37,1.36), burst=ease(t,2.78,3.68);
-      const cx=size*.5, cy=size*(.5-.125*ease(t,1.4,1.93)+.021*sin(t*4));
-      // Each bead follows its own spiral inward and a new path on release.
-      for (let i=0; i<(low?40:76);i++) {
-        const q=(i*.414214)%1, delay=q*.51;
-        const flow=1-ease(t,.43+delay,1.07+delay);
-        const a=i*2.4+t*(.66+q)+flow*.9;
-        const dist=size*((.14+q*.33)*flow+.08+.55*burst);
-        const r=size*(.002+.018*q*q)*(.3+flow*.8+burst*.47);
-        stage.globalAlpha=ease(t,0,.43)*(1-ease(t,3.1,3.7))*(q>.9?.85:Math.min(1,flow*3+burst*6));
-        stage.drawImage(bead,cx+cos(a)*dist-r,cy+sin(a)*dist*.92-r,2*r,2*r);
-      }
-      stage.globalAlpha=1;
-      const height=size*(.48+.026*sin(t*4))*gather*(1-ease(t,2.76,3.08));
-      if(height<1) return;
-      surface(t);
+    const {path,points}=wordmark(low);
+    // Map the 1000-unit lettering to the available stage, keeping its aspect ratio.
+    let width,height,span;
+    function resize() {
+      const rect=canvas.getBoundingClientRect();
+      const ratio=Math.min(devicePixelRatio,1.5,(low?900:1500)/Math.max(rect.width,rect.height));
+      width=canvas.width=Math.round(rect.width*ratio);
+      height=canvas.height=Math.round(rect.height*ratio);
+      span=Math.min(width*.85,height*1.64);
+    }
+    let viewWidth=canvas.clientWidth,viewHeight=canvas.clientHeight;
+    resize();
+    const particles=points.map(([x,y],i)=>{
+      const q=i*.41421356%1, a=i*2.399963;
+      return {x:x-500,y:y-85,dx:cos(a)*(.12+.44*q),dy:sin(a)*(.1+.27*q),
+        delay:(i*.357%1)*.37, r:1.5+5*(i*.73205%1)**4};
+    });
+
+    // Momentum spreads the contact patch quickly, then surface tension draws it back.
+    const spread=age=>238*(1-exp(-5*age))*(1-.18*ease(age,.52,1.25));
+    const rim=[[-1,.74],[-.84,.28],[-.69,1],[-.47,.4],[-.24,.65],
+      [.04,.25],[.18,.43],[.36,.9],[.57,.35],[.78,.6],[1,.85]];
+    function splash(age) {
+      const radius=spread(age);
+      const lift=82*ease(age,.025,.29)*(1-ease(age,.29,.97));
+      const depth=radius*.115;
+      const silver=stage.createLinearGradient(0,-lift-1,0,depth+2);
+      ["#ffffff","#9fb4ed","#29334e","#8a9dc7","#f2ffff","#4a5289","#161935","#becbff"]
+        .forEach((c,i)=>silver.addColorStop(i/7,c));
       stage.save();
-      stage.translate(cx,cy);
-      stage.rotate(sin(t*2.8)*.095);
-      const width=height*w/h;
-      stage.drawImage(metal,-width/2,-height/2,width,height);
+      stage.globalAlpha=1-ease(age,.95,1.55);
+      stage.fillStyle=silver;
+      stage.strokeStyle="#dbedffcc";
+      stage.lineWidth=1.4;
+      stage.beginPath();
+      stage.moveTo(-radius,depth*.2);
+      // A continuous curved sheet hangs between the thicker tips.
+      for(let i=0;i<rim.length;i++) {
+        const [u,peak]=rim[i];
+        const x=u*(radius+lift*.28), y=-lift*peak;
+        const next=rim[i+1];
+        const edge=next ? (u+next[0])*.5*radius : radius;
+        const trough=next ? -depth*.46-lift*Math.min(peak,next[1])*.51 : depth*.2;
+        const lip=radius*(.02+.018*peak);
+        stage.bezierCurveTo(x-lip,y*.64,x-lip,y,x,y);
+        stage.bezierCurveTo(x+lip,y,x+lip*.4,trough,edge,trough);
+      }
+      stage.bezierCurveTo(radius,depth*1.4,-radius,depth*1.4,-radius,0);
+      stage.fill();
+      stage.stroke();
+      stage.beginPath();
+      stage.ellipse(0,0,radius,depth*.67,0,0,Math.PI*2);
+      stage.fill();
+      stage.stroke();
+      stage.restore();
+
+      // Release a few beads from the moving rim. Drag slows lateral travel,
+      // while gravity returns them to the film at different times.
+      for(let i=0;i<17;i++) {
+        const u=rim[i%rim.length][0];
+        const release=.14+.17*(i*.618%1);
+        const flight=.47+.57*(i*.414%1);
+        const f=(age-release)/flight;
+        if(f<=0 || f>=1) continue;
+        const x=u*(spread(release)+23*ease(release,.025,.29)+(92+86*(i*.732%1))*(1-exp(-2*f)));
+        const launch=82*ease(release,.025,.29)*rim[i%rim.length][1];
+        const y=-launch*(1-f)-550*flight*flight*f*(1-f);
+        const radius=(3+8*(i*.353%1))*ease(f,0,.08)*(1-ease(f,.89,1));
+        stage.drawImage(bead,x-radius,y-radius,2*radius,2*radius);
+      }
+    }
+
+    return function draw(t) {
+      if(canvas.clientWidth!==viewWidth || canvas.clientHeight!==viewHeight) {
+        viewWidth=canvas.clientWidth;
+        viewHeight=canvas.clientHeight;
+        resize();
+      }
+      stage.clearRect(0,0,width,height);
+      stage.save();
+      stage.translate(width/2,height*.52);
+      stage.scale(span/1000,span/1000);
+      if(t>=1 && t<2.55) splash(t-1);
+      if(t<1.19) {
+        surface(t);
+        const flat=ease(t,1,1.19);
+        const drop=Math.min(365,height/span*225);
+        const dh=drop*(1-flat*.94);
+        const dw=drop*w/h*(1+flat*.76);
+        const fall=Math.min(0,t*t-1)*height/span*157;
+        stage.globalAlpha=1-ease(flat,.55,1);
+        stage.drawImage(metal,-dw/2,fall-dh,dw,dh);
+        stage.globalAlpha=1;
+      }
+      if(t>=1.83 && t<3.7) {
+        for(const p of particles) {
+          const rise=ease(t,1.83+p.delay,2.72+p.delay);
+          if(!rise) continue;
+          const pull=ease(t,2.16+p.delay,2.95+p.delay);
+          const arc=sin(pull*Math.PI);
+          const x=p.dx*(355+640*rise)*(1-pull)+p.x*pull-p.dy*230*arc;
+          const y=(p.dy*215-66)*rise*(1-pull)+p.y*pull+p.dx*84*arc;
+          const r=p.r*1.25+pull*2;
+          stage.globalAlpha=ease(rise,0,.26)*(1-ease(t,3.36,3.65))*(.72+.24*cos(p.x+t*3));
+          stage.drawImage(bead,x-r,y-r,2*r,2*r);
+        }
+      }
+      if(t>=3.08) {
+        stage.globalAlpha=ease(t,3.19,3.52);
+        stage.translate(-500,-85);
+        chrome(stage,path,t);
+      }
       stage.restore();
     };
   }
