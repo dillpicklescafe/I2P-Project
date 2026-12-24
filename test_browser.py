@@ -94,7 +94,7 @@ HARNESS = """
       await waitFor(() => currentWorkoutSessionId && deadline);
       const openingStarted = performance.now();
       if (clockState.phase !== "Get Ready" || clockState.total !== 5 || clockState.remaining !== 5 ||
-          find("#clock-time").textContent !== "00:05" || find("#clock-toggle").textContent !== "Pause")
+          find("#clock-time").textContent !== "00:05" || find("#clock-toggle").textContent !== "Pause Workout")
         throw Error("Start did not immediately begin the five-second countdown");
       if (find("#workout-duration").textContent !== estimated ||
           find("#workout-step-carousel").firstElementChild.textContent !== preview[0])
@@ -856,11 +856,11 @@ HARNESS = """
     await until(() => find("#end-dialog").open);
     find("#end-now").click();
     await until(() => currentWorkoutSessionId === null);
-    // Exercise the optional and required rest controls through the real player.
+    // This cardio fixture includes both explicit recovery and optional breaks.
     find('[data-page-target="build"]').click();
     find("#goal-trigger").click();
-    find('[data-goal="overall_fitness"]').click();
-    find('#level-options input[value="beginner"]').checked = true;
+    find('[data-goal="cardio"]').click();
+    find('#level-options input[value="advanced"]').checked = true;
     find("#duration").value = "60";
     find("#recommend-button").click();
     await until(() => find("#new-workout-confirm-dialog").open);
@@ -872,7 +872,9 @@ HARNESS = """
     await until(() => currentWorkoutSessionId && workoutSteps.length);
     if (!workoutSteps.some(s => s.recovery_kind === "optional")) throw Error("Rest test plan has no optional period");
     let seenRequired = false, seenOptional = false;
-    while (!seenOptional) {
+    // Different plans can schedule the two kinds of rest in either order.
+    if (!workoutSteps.some(s => s.recovery_kind === "required")) throw Error("Rest test plan has no required recovery");
+    while (!seenOptional || !seenRequired) {
       await until(() => !clockSaving && !workoutProgressSaving);
       if (clockState.phase === "Rest") {
         const previous = workoutSteps[currentWorkoutStepIndex - 1];

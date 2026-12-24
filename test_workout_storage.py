@@ -13,7 +13,10 @@ from workout_log import (
 )
 
 from workout_storage import (
+    create_user,
     initialize_database,
+    pause_active_workout,
+    save_active_workout,
     save_workout,
     get_workout_history,
     get_workout_by_id,
@@ -157,6 +160,38 @@ class WorkoutStorageTests(unittest.TestCase):
         self.assertEqual(monthly["activity"][10]["sessions"], 2)
         self.assertEqual(monthly["total_sessions"], 3)
         self.assertEqual(monthly["end_date"], "2026-11-23")
+
+    def test_stats_count_active_and_paused_workouts_for_the_current_user(self):
+        user = create_user("first", "password-hash", self.db_path)
+        other = create_user("second", "password-hash", self.db_path)
+        today = date.today().isoformat()
+        self.session["date"] = today
+        save_workout(self.session, self.db_path, user_id=user)
+
+        paused = {"session_id": "paused"}
+        save_active_workout(user, paused, self.db_path)
+        paused["started_at"] = today
+        pause_active_workout(user, paused, 0, self.db_path)
+        active = {"session_id": "active"}
+        save_active_workout(user, active, self.db_path)
+        save_active_workout(other, {"session_id": "other-user"}, self.db_path)
+
+        with closing(sqlite3.connect(self.db_path)) as connection, connection:
+            connection.execute("UPDATE paused_workouts SET updated_at = '2000-01-01'")
+            connection.execute("""
+                UPDATE active_workouts SET
+                    updated_at = ?,
+                    workout_json = json_remove(workout_json, '$.started_at')
+            """, (today,))
+
+        for period, bucket in (("week", today), ("month", today[:7] + "-01")):
+            with self.subTest(period=period):
+                stats = get_workout_stats(period, self.db_path, user_id=user)
+                activity = {entry["date"]: entry for entry in stats["activity"]}
+                self.assertEqual(activity[bucket]["sessions"], 1)
+                self.assertEqual(activity[bucket]["unfinished_sessions"], 2)
+                self.assertEqual(stats["total_sessions"], 1)
+                self.assertEqual(stats["total_sets"], 2)
 
     def test_incomplete_workout_rejected(self):
         incomplete = start_workout(goal="cardio")

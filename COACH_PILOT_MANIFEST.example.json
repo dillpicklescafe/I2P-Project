@@ -1,0 +1,38 @@
+{
+  "Blaze": {
+    "portrait": {
+      "src": "/static/coach/characters/blaze-portrait.webp",
+      "credit": "REPLACE with approved production record"
+    },
+    "ready": {
+      "audio": "/static/coach/voices/blaze-ready.mp3",
+      "video": "/static/coach/videos/blaze-ready.mp4",
+      "caption": "Camera ready. Your call.",
+      "credit": "REPLACE with approved production record"
+    }
+  },
+  "Luna": {
+    "portrait": {
+      "src": "/static/coach/characters/luna-portrait.webp",
+      "credit": "REPLACE with approved production record"
+    },
+    "ready": {
+      "audio": "/static/coach/voices/luna-ready.mp3",
+      "video": "/static/coach/videos/luna-ready.mp4",
+      "caption": "Your landmarks are visible. Take your time.",
+      "credit": "REPLACE with approved production record"
+    }
+  },
+  "Alex": {
+    "portrait": {
+      "src": "/static/coach/characters/alex-portrait.webp",
+      "credit": "REPLACE with approved production record"
+    },
+    "ready": {
+      "audio": "/static/coach/voices/alex-ready.mp3",
+      "video": "/static/coach/videos/alex-ready.mp4",
+      "caption": "Tracking is ready.",
+      "credit": "REPLACE with approved production record"
+    }
+  }
+}

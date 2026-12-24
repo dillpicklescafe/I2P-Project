@@ -92,6 +92,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   };
   const click = (id) =>
     ev("document.getElementById(" + JSON.stringify(id) + ").click()");
+  const saved = `(async()=>{const headers={"X-LockIn-Coach":document.querySelector('meta[name="coach-context"]').content};
+    return (await(await fetch("/api/coach",{headers})).json()).records.filter(r=>r.kind==="session")})()`;
+  const savedCheck = condition => `(async()=>{const rows=await ${saved};return ${condition}})()`;
   await send("Network.enable");
   await until('document.querySelector("#lesson img,#lesson video")!==null');
   assert(await ev('!document.querySelector("#video").srcObject'));
@@ -121,13 +124,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       'document.querySelector("#characters").textContent.includes("Nova · Favorite")',
     );
     await send("Page.reload");
-    await until('document.querySelector("#persona").value==="Nova"');
+    await until('document.querySelector("#persona")?.value==="Nova"');
     await until('document.querySelector("#lesson img")!==null');
   }
   if (!process.env.COACH_CAMERA_ONLY) {
     const mediaProbe = await ev(`(async()=>{
     const {Feedback}=await import("/static/coach/feedback.mjs");
-    const canvas=document.createElement("canvas");canvas.width=64;canvas.height=64;
+    const canvas=document.createElement("canvas");canvas.width=320;canvas.height=240;document.body.prepend(canvas);
     const ctx=canvas.getContext("2d"); const stream=canvas.captureStream(15);
     const ac=new AudioContext();await ac.resume();const destination=ac.createMediaStreamDestination();
     const osc=ac.createOscillator(),gain=ac.createGain();gain.gain.value=0;osc.connect(gain).connect(destination);osc.start();
@@ -135,8 +138,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const chunks=[];const recorder=new MediaRecorder(stream);recorder.ondataavailable=e=>chunks.push(e.data);
     const stopped=new Promise(resolve=>recorder.onstop=resolve);
     const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-    recorder.start();for(let i=0;i<12;i++){ctx.fillStyle=i%2?"#432":"#234";ctx.fillRect(0,0,64,64);await sleep(100);}recorder.stop();await stopped;
-    for(const track of stream.getTracks())track.stop();osc.stop();await ac.close();
+    recorder.start();for(let i=0;i<12;i++){ctx.fillStyle=i%2?"#432":"#234";ctx.fillRect(0,0,320,240);await sleep(100);}recorder.stop();await stopped;
+    for(const track of stream.getTracks())track.stop();osc.stop();await ac.close();canvas.remove();
     const url=URL.createObjectURL(new Blob(chunks,{type:recorder.mimeType}));
     const panel=document.createElement("div");document.body.append(panel);
     let song;
@@ -146,7 +149,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const f=new Feedback(panel,{Alex:{ready:{audio:"/fixture-lesson.wav",video:url},movement:{audio:"/fixture-lesson.wav"}}});
     f.duck=value=>music.setExternalSpeech(value);
     const minimal=f.event("movement","Alex","Minimal");const off=f.event("ready","Alex","Off",{preview:true});
-    f.event("ready","Alex","Guided",{preview:true});const clip=f.media;const ended=new Promise((resolve,reject)=>{clip.addEventListener("ended",resolve,{once:true});clip.addEventListener("error",reject,{once:true});});
+    f.event("ready","Alex","Guided",{preview:true});const clip=f.media;const ended=new Promise((resolve,reject)=>{clip.addEventListener("ended",resolve,{once:true});clip.addEventListener("error",()=>reject(Error([clip.tagName,clip.error?.message,recorder.mimeType,chunks.map(x=>x.size)])),{once:true});});
     await sleep(700);const during=song.volume;await ended;await sleep(1200);
     const after=song.volume;const result={before,during,after,video:clip.tagName,ended:!f.media,off,minimal};
     music.pause();URL.revokeObjectURL(url);panel.remove();return result;
@@ -176,7 +179,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
    if(constraints.audio!==false || constraints.video.facingMode?.ideal!=="environment")throw Error("Unexpected camera constraints");
    window.cameraRequests=(window.cameraRequests??0)+1;
    const c=document.createElement("canvas");c.width=640;c.height=480;
-   const ctx=c.getContext("2d");const still=document.createElement("canvas");still.width=still.height=480;let cached=false;let x=0;const draw=()=>{ctx.fillStyle="#222";ctx.fillRect(0,0,640,480);ctx.fillStyle="#ddd";ctx.fillRect((++x)%500,100,30,30);const figure=document.querySelector('#lesson img');if(!cached && figure?.naturalWidth){still.getContext('2d').drawImage(figure,0,0,480,480);cached=true;}if(!window.fixtureBlank && cached)ctx.drawImage(window.fixtureMotion || still,80,0,480,480);};draw();
+   const ctx=c.getContext("2d");const still=document.createElement("canvas");still.width=still.height=480;const bytes=await (await fetch("/static/exercises/004-regular-push-up.gif")).arrayBuffer();
+   // Frame 6 shows extended arms. The GIF poster can show the bottom of a push-up.
+   const decoder=new ImageDecoder({type:"image/gif",data:bytes});
+   const {image}=await decoder.decode({frameIndex:6});
+   still.getContext("2d").drawImage(image,0,0,480,480);image.close();decoder.close();
+   let x=0;const draw=()=>{ctx.fillStyle="#222";ctx.fillRect(0,0,640,480);ctx.fillStyle="#ddd";ctx.fillRect((++x)%500,100,30,30);if(!window.fixtureBlank)ctx.drawImage(window.fixtureMotion || still,80,0,480,480);};draw();
    clearInterval(window.fixtureTimer);const stream=c.captureStream(0);const track=stream.getVideoTracks()[0];window.fixtureTimer=setInterval(()=>{if(!window.fixtureFreeze){draw();track.requestFrame();}},50);return stream;
  }`);
   if (process.env.COACH_MAIN_THREAD) await ev("window.Worker=undefined");
@@ -201,7 +209,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   console.log(
     "Synthetic camera, actual model:",
     await ev(
-      'JSON.stringify(JSON.parse(document.querySelector("#metrics").textContent),["backend","initMs","latencyMs","fps","processed","dropped","tracking","degrees"])',
+      'JSON.stringify(JSON.parse(document.querySelector("#metrics").textContent),["backend","initMs","latencyMs","fps","processed","dropped","tracking","degrees","positionReady","trackingReady","sessionState"])',
     ),
   );
   await until(
@@ -460,6 +468,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await ev(
       'document.querySelector("#camera").click();document.querySelector("#camera").click()',
     );
+    await until('document.querySelector("#video").srcObject && document.querySelector("#video").srcObject!==originalStream');
     await until(ready, 160);
     assert.equal(
       await ev("window.cameraRequests"),
@@ -488,7 +497,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       const decoder = new ImageDecoder({type:"image/gif",data:bytes});
       await decoder.tracks.ready;
       window.motionFrames=[];
-      for(const i of [0,6]){
+      for(const i of [6,0]){
         const {image}=await decoder.decode({frameIndex:i});
         motionFrames.push(await createImageBitmap(image));image.close();
       }
@@ -598,6 +607,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await until('document.querySelector("#drafts button")!==null');
     await ev('document.querySelector("#drafts button").click()');
     assert(await ev('document.querySelector("#live-value").textContent==="2"'));
+    assert(await ev('document.querySelector("#studio").dataset.phase==="manual-paused" && document.querySelector("#set").disabled'));
+    await click("begin");
+    await until('document.querySelector("#studio").dataset.phase==="active"');
     assert(
       await ev('!document.querySelector("#set").disabled'),
       "An interrupted open set can be ended",
@@ -607,16 +619,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await click("end");
     assert(
       await ev(
-        'document.querySelector("#summary-text").textContent.includes("2 observed cycles, manual adjustment 1, 1 ended sets")',
+        'document.querySelector("#summary-text").textContent.includes("2 reps detected, manual adjustment +1, 1 set finished")',
       ),
     );
     await click("save");
     await until(
-      'document.querySelector("#history")?.textContent.includes("2 observed cycles, manual adjustment 1, 1 ended sets")',
+      savedCheck("rows.some(r=>r.data.items.some(item=>item.count===2 && item.adjust===1 && item.sets===1))"),
     );
     await send("Page.reload");
     await until(
-      'document.querySelector("#history")?.textContent.includes("2 observed cycles, manual adjustment 1, 1 ended sets")',
+      savedCheck("rows.some(r=>r.data.items.some(item=>item.count===2 && item.adjust===1 && item.sets===1))"),
     );
     // Backgrounding still releases the camera and requires an explicit restart.
     await ev(`navigator.mediaDevices.getUserMedia = async () => {
@@ -723,15 +735,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await ev('document.querySelector("#target-sets").value="1";document.querySelector("#target-repetitions").value="1";document.querySelector("#target-rest").value="0"');
   await click("begin");
   await until('document.querySelector("#studio").dataset.phase==="summary"', 300);
-  assert(await ev('document.querySelector("#summary-text").textContent.includes("Completed workout")'));
+  assert(await ev('document.querySelector("#summary-title").textContent==="Sample practice" && document.querySelector("#summary-text").textContent.includes("Sample data only")'));
   assert(await ev('document.querySelector("#save").disabled'));
-  await send("Page.enable");
-  const dialog = send("Runtime.evaluate", {
-    expression: 'document.querySelector("#discard").click()',
-  });
-  await wait(250);
-  await send("Page.handleJavaScriptDialog", { accept: true });
-  await dialog;
+  await click("discard");
+  await until('document.querySelector("#studio").dataset.phase==="setup"');
   await ev(
     'const mode=document.querySelector("#mode");mode.value="Exercise";mode.dispatchEvent(new Event("change"))',
   );
@@ -790,14 +797,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   );
   assert(await ev('!document.querySelector("#video").srcObject'));
   await click("save");
-  await until(
-    'document.querySelector("#history").textContent.includes("1 ended sets")',
-  );
-  assert(
-    await ev(
-      'document.querySelector("#history").textContent.includes("No camera frames assessed")',
-    ),
-  );
+  await until(savedCheck("rows.some(r=>r.data.items.some(item=>item.sets===1 && item.adjust===2 && item.cameraFrames===0))"));
+  assert(await ev('!document.querySelector("#history,#progress,#session-records")'));
   await ev(
     'document.querySelector("#inspector").open=false;window.scrollTo(0,0)',
   );
@@ -837,22 +838,6 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         JSON.stringify(value) +
         ';n.dispatchEvent(new Event("change"));})()',
     );
-  assert(
-    await ev(
-      'document.querySelector("#history").textContent.includes("manual adjustment 2")',
-    ),
-  );
-  for (const period of ["1", "7", "30"]) {
-    await select("period", period);
-    await ev(
-      'document.querySelector("#progress button:not(:disabled)").click()',
-    );
-    assert(
-      await ev(
-        'document.querySelector("#progress").textContent.includes("2 manual adjustments")',
-      ),
-    );
-  }
   await select("mode", "Exercise");
   await select("move", "17");
   await ev('document.querySelector("#automatic-progression").checked=false;document.querySelector("#automatic-progression").dispatchEvent(new Event("change"))');
@@ -875,15 +860,22 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   assert(await ev('document.querySelector("#studio").dataset.phase==="resting"'),"Open-ended set completion does not close the whole workout at a target");
   await click("end");
   await click("save");
-  await until('document.querySelectorAll("#history details").length===2');
-  await ev(
-    'window.confirm=()=>true;document.querySelector("#history button").click()',
-  );
-  await until('document.querySelectorAll("#history details").length===1');
-  await click("clear");
-  await until(
-    'document.querySelector("#history").textContent.includes("No saved sessions")',
-  );
+  await until(savedCheck("rows.length===2"));
+  await ev(`document.querySelector('a[href="/#coach-stats"]').click()`);
+  await until('document.querySelector("#coach-panel .stat-card")');
+  await click("coach-train");
+  await until('document.querySelectorAll("#coach-panel details").length===2');
+  assert(await ev('document.querySelector("#coach-panel").textContent.includes("No camera frames assessed")'));
+  for (const period of ["1","7","30"]) {
+    await ev(`(()=>{const period=document.querySelector(".coach-filters select:last-of-type");period.value="${period}";period.dispatchEvent(new Event("change"))})()`);
+    assert(await ev('document.querySelector("#coach-panel").textContent.includes("manual adjustment 2")'));
+  }
+  await ev('window.confirm=()=>true;document.querySelector("#coach-panel details button").click()');
+  await until('document.querySelectorAll("#coach-panel details").length===1');
+  await ev('document.querySelector(".coach-clear").click()');
+  await until('document.querySelector("#coach-panel").textContent.includes("Your Train sessions will appear here")');
+  await send("Page.navigate", {url:page.url});
+  await until('document.querySelector("#presets button")');
   assert(
     await ev(
       'document.querySelector("#presets").textContent.includes("Test mix")',

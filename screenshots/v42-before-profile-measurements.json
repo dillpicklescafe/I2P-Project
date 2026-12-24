@@ -1,0 +1,682 @@
+[
+  {
+    "theme": "dark",
+    "width": 1440,
+    "results": [
+      {
+        "label": "Bar",
+        "selected": true,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607
+      },
+      {
+        "label": "Bench",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255
+      },
+      {
+        "label": "Chair",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255
+      },
+      {
+        "label": "Dumbbells",
+        "selected": false,
+        "width": 55.875,
+        "height": 82,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255
+      },
+      {
+        "label": "Resistance Band",
+        "selected": false,
+        "width": 81.484375,
+        "height": 82,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255
+      },
+      {
+        "label": "Step",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255
+      },
+      {
+        "label": "Wall",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255
+      }
+    ],
+    "save": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(104, 81, 133)",
+      "border": "2px outset rgb(255, 255, 255)",
+      "outline": "none",
+      "ratio": 6.764866520219867
+    },
+    "overflow": false,
+    "focus": "none"
+  },
+  {
+    "theme": "dark",
+    "width": 768,
+    "results": [
+      {
+        "label": "Bar",
+        "selected": true,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607
+      },
+      {
+        "label": "Bench",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255
+      },
+      {
+        "label": "Chair",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255
+      },
+      {
+        "label": "Dumbbells",
+        "selected": false,
+        "width": 55.875,
+        "height": 82,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255
+      },
+      {
+        "label": "Resistance Band",
+        "selected": false,
+        "width": 81.484375,
+        "height": 82,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255
+      },
+      {
+        "label": "Step",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255
+      },
+      {
+        "label": "Wall",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255
+      }
+    ],
+    "save": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(104, 81, 133)",
+      "border": "2px outset rgb(255, 255, 255)",
+      "outline": "none",
+      "ratio": 6.764866520219867
+    },
+    "overflow": false,
+    "focus": "none"
+  },
+  {
+    "theme": "dark",
+    "width": 390,
+    "results": [
+      {
+        "label": "Bar",
+        "selected": true,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607
+      },
+      {
+        "label": "Bench",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255
+      },
+      {
+        "label": "Chair",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255
+      },
+      {
+        "label": "Dumbbells",
+        "selected": false,
+        "width": 55.875,
+        "height": 82,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255
+      },
+      {
+        "label": "Resistance Band",
+        "selected": false,
+        "width": 81.484375,
+        "height": 82,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255
+      },
+      {
+        "label": "Step",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255
+      },
+      {
+        "label": "Wall",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255
+      }
+    ],
+    "save": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(104, 81, 133)",
+      "border": "2px outset rgb(255, 255, 255)",
+      "outline": "none",
+      "ratio": 6.764866520219867
+    },
+    "overflow": false,
+    "focus": "none"
+  },
+  {
+    "theme": "dark",
+    "width": 320,
+    "results": [
+      {
+        "label": "Bar",
+        "selected": true,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607
+      },
+      {
+        "label": "Bench",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255
+      },
+      {
+        "label": "Chair",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255
+      },
+      {
+        "label": "Dumbbells",
+        "selected": false,
+        "width": 55.875,
+        "height": 82,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255
+      },
+      {
+        "label": "Resistance Band",
+        "selected": false,
+        "width": 67,
+        "height": 82,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255
+      },
+      {
+        "label": "Step",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255
+      },
+      {
+        "label": "Wall",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255
+      }
+    ],
+    "save": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(104, 81, 133)",
+      "border": "2px outset rgb(255, 255, 255)",
+      "outline": "none",
+      "ratio": 6.764866520219867
+    },
+    "overflow": false,
+    "focus": "none"
+  },
+  {
+    "theme": "light",
+    "width": 1440,
+    "results": [
+      {
+        "label": "Bar",
+        "selected": true,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607
+      },
+      {
+        "label": "Bench",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565
+      },
+      {
+        "label": "Chair",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565
+      },
+      {
+        "label": "Dumbbells",
+        "selected": false,
+        "width": 55.875,
+        "height": 82,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565
+      },
+      {
+        "label": "Resistance Band",
+        "selected": false,
+        "width": 81.484375,
+        "height": 82,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565
+      },
+      {
+        "label": "Step",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565
+      },
+      {
+        "label": "Wall",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565
+      }
+    ],
+    "save": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(104, 81, 133)",
+      "border": "2px outset rgb(0, 0, 0)",
+      "outline": "none",
+      "ratio": 6.764866520219867
+    },
+    "overflow": false,
+    "focus": "none"
+  },
+  {
+    "theme": "light",
+    "width": 768,
+    "results": [
+      {
+        "label": "Bar",
+        "selected": true,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607
+      },
+      {
+        "label": "Bench",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565
+      },
+      {
+        "label": "Chair",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565
+      },
+      {
+        "label": "Dumbbells",
+        "selected": false,
+        "width": 55.875,
+        "height": 82,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565
+      },
+      {
+        "label": "Resistance Band",
+        "selected": false,
+        "width": 81.484375,
+        "height": 82,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565
+      },
+      {
+        "label": "Step",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565
+      },
+      {
+        "label": "Wall",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565
+      }
+    ],
+    "save": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(104, 81, 133)",
+      "border": "2px outset rgb(0, 0, 0)",
+      "outline": "none",
+      "ratio": 6.764866520219867
+    },
+    "overflow": false,
+    "focus": "none"
+  },
+  {
+    "theme": "light",
+    "width": 390,
+    "results": [
+      {
+        "label": "Bar",
+        "selected": true,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607
+      },
+      {
+        "label": "Bench",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565
+      },
+      {
+        "label": "Chair",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565
+      },
+      {
+        "label": "Dumbbells",
+        "selected": false,
+        "width": 55.875,
+        "height": 82,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565
+      },
+      {
+        "label": "Resistance Band",
+        "selected": false,
+        "width": 81.484375,
+        "height": 82,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565
+      },
+      {
+        "label": "Step",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565
+      },
+      {
+        "label": "Wall",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565
+      }
+    ],
+    "save": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(104, 81, 133)",
+      "border": "2px outset rgb(0, 0, 0)",
+      "outline": "none",
+      "ratio": 6.764866520219867
+    },
+    "overflow": false,
+    "focus": "none"
+  },
+  {
+    "theme": "light",
+    "width": 320,
+    "results": [
+      {
+        "label": "Bar",
+        "selected": true,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607
+      },
+      {
+        "label": "Bench",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565
+      },
+      {
+        "label": "Chair",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565
+      },
+      {
+        "label": "Dumbbells",
+        "selected": false,
+        "width": 55.875,
+        "height": 82,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565
+      },
+      {
+        "label": "Resistance Band",
+        "selected": false,
+        "width": 67,
+        "height": 82,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565
+      },
+      {
+        "label": "Step",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565
+      },
+      {
+        "label": "Wall",
+        "selected": false,
+        "width": 39,
+        "height": 82,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565
+      }
+    ],
+    "save": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(104, 81, 133)",
+      "border": "2px outset rgb(0, 0, 0)",
+      "outline": "none",
+      "ratio": 6.764866520219867
+    },
+    "overflow": false,
+    "focus": "none"
+  }
+]

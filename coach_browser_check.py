@@ -44,13 +44,13 @@ def run(browser):
         server=make_server("127.0.0.1",0,app,threaded=True)
         Thread(target=server.serve_forever,daemon=True).start()
         profile=Path(temp)/"browser"
-        proc=subprocess.Popen([browser,"--headless","--autoplay-policy=no-user-gesture-required","--use-fake-ui-for-media-stream","--use-fake-device-for-media-stream","--no-first-run","--remote-debugging-port=0","--user-data-dir="+str(profile),f"http://127.0.0.1:{server.server_port}/test-entry"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        proc=subprocess.Popen([browser,"--headless","--disable-gpu","--disable-background-timer-throttling","--disable-renderer-backgrounding","--autoplay-policy=no-user-gesture-required","--use-fake-ui-for-media-stream","--use-fake-device-for-media-stream","--no-first-run","--remote-debugging-port=0","--user-data-dir="+str(profile),f"http://127.0.0.1:{server.server_port}/test-entry"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         try:
             portfile=profile/"DevToolsActivePort"
             for _ in range(200):
                 if portfile.is_file(): break
                 time.sleep(.1)
-            result=subprocess.run([str(Path(os.environ["LOCALAPPDATA"])/"Programs/Microsoft VS Code/Code.exe"),"test_coach_browser.cjs",portfile.read_text().splitlines()[0]],env={**os.environ,"ELECTRON_RUN_AS_NODE":"1"},timeout=120,capture_output=True,text=True)
+            result=subprocess.run([str(Path(os.environ["LOCALAPPDATA"])/"Programs/Microsoft VS Code/Code.exe"),"test_coach_browser.cjs",portfile.read_text().splitlines()[0]],env={**os.environ,"ELECTRON_RUN_AS_NODE":"1"},timeout=210 if os.environ.get("COACH_CAMERA_ONLY") else 120,capture_output=True,text=True)
             print(result.stdout, result.stderr,flush=True)
             result.check_returncode()
         finally:

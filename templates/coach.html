@@ -7,13 +7,14 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <meta name="coach-context" content="{{ coach_context }}" />
+    <meta name="theme-color" content="#0e081a" />
     <title>LockIn Coach</title>
     <link rel="stylesheet" href="/static/app.css" />
     <link rel="stylesheet" href="/static/coach/coach.css" />
     <script>
-      document.documentElement.dataset.theme =
-        localStorage.getItem("lockin-theme") ||
-        (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem("lockin-theme") === "light" ? "light" : "dark";
+      } catch { document.documentElement.dataset.theme = "dark"; }
     </script>
     <script defer src="/static/workout-audio.js"></script>
     <script type="module" src="/static/coach/app.mjs"></script>
@@ -28,17 +29,23 @@
         <h1>Coach</h1>
         <nav aria-label="Coach navigation">
           <a href="#setup">Practice setup</a>
-          <a href="#sessions-title">My sessions</a>
-          <a href="#progress-title">My progress</a>
+          <a href="/#coach-stats">Workout Stats</a>
         </nav>
-        <p id="recent" hidden></p>
+        <a class="coach-home" href="/">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 12H4m7-7-7 7 7 7" fill="none" stroke="currentColor"
+              stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Back to home
+        </a>
       </header>
       <section id="setup" aria-label="Practice setup">
+        <div id="drafts"></div>
         <div class="row">
           <label
             >Mode<select id="mode">
               <option>Learn</option>
-              <option>Exercise</option>
+              <option value="Exercise">Train</option>
             </select></label
           ><label
             >Movement<select id="move">
@@ -113,18 +120,18 @@
                 <dd id="live-set">1</dd>
               </div>
               <div>
-                <dt>Session time</dt>
+                <dt>Active time</dt>
                 <dd id="live-time">0:00</dd>
               </div>
             </dl>
+            <p id="state-label" hidden></p>
+            <strong id="rest-clock" role="timer" hidden>0:00</strong>
             <p id="status" role="status">
               Start the camera to track movement, or begin practice without it.
             </p>
-            <p id="state-label" aria-hidden="true">CAMERA PREPARATION</p>
             <div id="smart-countdown" class="smart-countdown" role="timer" aria-live="assertive" hidden>
               <span>Starting in</span><strong id="smart-countdown-value">3</strong>
             </div>
-            <button id="confirm-continue" hidden>Continue practice</button>
             <div class="coach-feedback">
               <img id="coach-portrait" hidden alt="" />
               <div>
@@ -167,20 +174,20 @@
         </div>
         <div id="between-sets" class="recovery-controls" hidden>
           <span id="rest-message">Take the time you need.</span>
-          <strong id="rest-clock" aria-live="off">0:00</strong>
-          <button id="skip-rest" hidden>Skip rest</button>
-          <button id="extend-rest" hidden>Extend rest by 15 seconds</button>
-          <button id="next" disabled>Finish movement</button>
+          <button id="skip-rest" hidden>Skip Rest</button>
+          <button id="extend-rest" hidden>Add 15 Seconds</button>
+          <button id="next" disabled>Next Exercise</button>
         </div>
         <div class="controls" aria-label="Practice controls">
           <button id="camera">Start camera</button>
           <button id="play-preview" hidden>Play preview</button>
           <button id="retry-tracking" hidden>Retry tracking</button>
           <button id="begin">Begin practice</button>
-          <button id="pause" disabled hidden>Pause</button>
+          <button id="confirm-continue" hidden>Continue Practice</button>
+          <button id="pause" disabled hidden>Pause Practice</button>
           <button id="set" disabled hidden>Finish set</button>
-          <button id="confirm-subject" hidden>Continue with one person in frame</button>
-          <button id="end" disabled hidden>End session</button>
+          <button id="confirm-subject" hidden>Only I’m in View</button>
+          <button id="end" disabled hidden>End Practice</button>
         </div>
       </section>
       <dialog id="coach-settings" aria-labelledby="settings-title">
@@ -255,7 +262,7 @@
           <details id="advanced-settings">
             <summary>Practice options</summary>
             <label
-              >Manual count adjustment<input
+              >Adjust rep total (+ or −)<input
                 type="number"
                 min="-999"
                 max="999"
@@ -264,8 +271,8 @@
                 id="adjust"
             /></label>
             <div class="row">
-              <button id="rest" disabled>Rest</button
-              ><button id="finish-in-settings" disabled>Finish movement</button>
+              <button id="rest" disabled>Take a Break</button
+              ><button id="finish-in-settings" disabled>Next Exercise</button>
             </div>
           </details>
         </div>
@@ -275,40 +282,8 @@
         <p id="summary-text"></p>
         <label
           >Learning notes<textarea maxlength="800" id="notes"></textarea></label
-        ><button id="save">Save session</button
-        ><button id="discard">Discard</button>
-      </section>
-      <section id="session-records">
-        <h2 id="sessions-title">My sessions</h2>
-        <div id="drafts"></div>
-        <label
-          >View<select id="filter">
-            <option>All</option>
-            <option>Learn</option>
-            <option>Exercise</option>
-          </select></label
-        ><label
-          >Exercise filter<select id="exercise-filter">
-            <option value="">All movements</option>
-            <option value="4">Push-up</option>
-            <option value="11">Squat</option>
-            <option value="17">Plank</option>
-          </select></label
-        ><label>Session date<input type="date" id="date-filter" /></label>
-        <div id="history"></div>
-        <button id="clear">Clear Coach history</button>
-        <h2 id="progress-title">My progress</h2>
-        <label
-          >Period<select id="period">
-            <option value="1">Day</option>
-            <option value="7">Week</option>
-            <option value="30">Month</option>
-          </select></label
-        >
-        <label
-          >Calendar date (UTC)<input id="progress-date" type="date"
-        /></label>
-        <div id="progress"></div>
+        ><button id="save">Save Practice</button
+        ><button id="discard">Discard Practice</button>
       </section>
       <p id="notice" role="status"></p>
     </main>

@@ -3,12 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#24201a">
+  <meta name="theme-color" content="#0e081a">
   <title>LockIn — Your workout, your pace</title>
   <script>
     try {
-      document.documentElement.dataset.theme = localStorage.getItem("lockin-theme") ||
-        (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+      document.documentElement.dataset.theme = localStorage.getItem("lockin-theme") === "light" ? "light" : "dark";
     } catch { document.documentElement.dataset.theme = "dark"; }
   </script>
   <link rel="preload" href="/static/vendor/manrope.ttf" as="font" type="font/ttf" crossorigin>
@@ -164,14 +163,14 @@
             <option value="stagger">Alternate Exercises</option>
             <option value="block">Same Exercise</option>
           </select>
+          <span id="style-tip" class="field-hint">Switch between different exercises.</span>
         </label>
 
-        <p id="style-tip" class="field-hint">Switch between different exercises.</p>
-
-        <label class="field">Continue Mode
+        <label class="field">
+          <span class="field-label">Continue mode</span>
           <select id="continue-mode" aria-describedby="mode-tip"><option value="manual">Manual</option><option value="auto" selected>Auto</option></select>
+          <span id="mode-tip" class="field-hint">Timed sets advance on their own. Confirm reps with Done.</span>
         </label>
-        <p id="mode-tip" class="field-hint">Timed sets advance on their own. Confirm reps with Done.</p>
         <button type="button" class="audio-link" data-audio>Audio settings</button>
         <fieldset class="equipment-field">
           <legend class="field-label">Equipment you have</legend>
@@ -187,7 +186,9 @@
         </div>
       </form>
       <p id="planner-message" class="status-message" role="status" aria-live="polite"></p>
-    </section><aside class="dashboard-aside"><p class="landing-kicker">Your activity</p><h2>Your workouts, together.</h2><p>Find saved sessions and workout history in your tracker.</p><button type="button" id="open-tracker" class="dashboard-link">Open tracker ↗</button></aside></div>
+    </section><aside class="dashboard-aside"><p class="landing-kicker">Your activity</p><h2>Your workouts, together.</h2><p>Find saved sessions and workout history in your tracker.</p><button type="button" id="open-tracker" class="dashboard-link">Open tracker
+        <svg class="icon-outline" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
+      </button></aside></div>
 
     <section id="workout-section" class="workout-section panel" hidden aria-labelledby="workout-title">
       <div class="section-heading workout-heading">
@@ -271,52 +272,81 @@
 
     <section id="page-tracker" class="app-page" hidden>
 
-      <section class="stats-section panel" aria-labelledby="stats-title">
+      <section class="stats-section" aria-labelledby="stats-title">
         <div class="section-heading">
           <div>
-            <p class="eyebrow">YOUR CONSISTENCY</p>
             <h2 id="stats-title">Workout statistics</h2>
-            <p id="stats-period-label" class="field-hint">Your progress this week</p>
+            <p id="stats-period-label" class="field-hint"></p>
           </div>
-          <select id="stats-period" aria-label="Statistics period">
-            <option value="week">Weekly</option>
-            <option value="month">Monthly (this year)</option>
-          </select>
+          <div class="stats-period-picker">
+            <svg viewBox="0 0 24 24" class="icon-outline" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="16" rx="4"/>
+              <path d="M7 3v4m10-4v4M3 10h18"/>
+            </svg>
+            <select id="stats-period" aria-label="Statistics period">
+              <option value="week">This week</option>
+              <option value="month">This year</option>
+            </select>
+          </div>
         </div>
 
         <p id="stats-message" class="status-message" role="status"></p>
 
         <div class="stats-grid">
           <article class="stat-card">
-            <span class="stat-label">Workout sessions</span>
-            <strong id="stat-sessions">0</strong>
-            <span class="stat-description">Completed workouts</span>
+            <span class="stat-label"><span class="stats-swatch is-finished" aria-hidden="true"></span> Finished workouts</span>
+            <strong id="stat-sessions">—</strong>
+          </article>
+
+          <article class="stat-card">
+            <span class="stat-label"><span class="stats-swatch is-unfinished" aria-hidden="true"></span> Unfinished workouts</span>
+            <strong id="stat-unfinished">—</strong>
           </article>
 
           <article class="stat-card">
             <span class="stat-label">Active days</span>
-            <strong id="stat-days">0</strong>
-            <span class="stat-description">Days you showed up</span>
+            <strong id="stat-days">—</strong>
           </article>
 
           <article class="stat-card">
-            <span class="stat-label">Total time</span>
-            <strong id="stat-minutes">0</strong>
-            <span class="stat-description">Estimated minutes completed</span>
+            <span class="stat-label">Estimated minutes</span>
+            <strong id="stat-minutes">—</strong>
           </article>
 
           <article class="stat-card">
             <span class="stat-label">Completed sets</span>
-            <strong id="stat-sets">0</strong>
-            <span class="stat-description">Sets you've finished</span>
+            <strong id="stat-sets">—</strong>
           </article>
         </div>
 
-        <div class="stats-activity">
-          <h3>Activity overview</h3>
-          <p id="stats-activity-label" class="field-hint">Your completed workouts by day of the week</p>
-          <div id="stats-chart" class="stats-chart"></div>
+        <section class="stats-activity" aria-labelledby="stats-activity-title">
+          <div class="stats-activity-heading">
+            <h3 id="stats-activity-title">Workout activity</h3>
+            <ul class="stats-legend" aria-label="Workout status">
+              <li><span class="stats-swatch is-finished"></span> Finished</li>
+              <li><span class="stats-swatch is-unfinished"></span> Unfinished</li>
+            </ul>
+          </div>
+          <div class="stats-chart-scroll">
+            <div id="stats-chart" class="stats-chart" role="list" aria-label="Workouts by day"></div>
+          </div>
+        </section>
+      </section>
+      <section id="coach-stats" class="stats-section panel" aria-labelledby="coach-stats-title">
+        <div class="section-heading">
+          <h2 id="coach-stats-title">LockIn Coach Stats</h2>
+          <select id="coach-range" aria-label="Coach date range">
+            <option value="7">7 Days</option><option value="30">30 Days</option>
+            <option value="3m">3 Months</option><option value="1y">1 Year</option>
+            <option value="all" selected>All Time</option>
+          </select>
         </div>
+        <div role="tablist" aria-label="Coach mode">
+          <button role="tab" id="coach-learn" aria-controls="coach-panel" aria-selected="true">Learn</button>
+          <button role="tab" id="coach-train" aria-controls="coach-panel" aria-selected="false" tabindex="-1">Train</button>
+        </div>
+        <p id="coach-stats-status" class="field-hint" role="status"></p>
+        <div id="coach-panel" role="tabpanel" aria-labelledby="coach-learn"></div>
       </section>
     <section id="paused-workouts-section" class="history-section paused-workouts-section" hidden aria-labelledby="paused-workouts-title">
       <div class="section-heading">
@@ -334,7 +364,7 @@
           <p class="eyebrow">YOUR PROGRESS</p>
           <h2 id="history-title">Workout history</h2>
         </div>
-        <span class="history-icon" aria-hidden="true">↗</span>
+
       </div>
       <div id="history-list" class="history-list">
         <p class="field-hint">Loading your saved workouts…</p>
@@ -381,15 +411,15 @@
     <p id="audio-status" role="status"></p>
   </dialog>
   <dialog id="player-panel" aria-labelledby="player-heading">
-    <header><h2 id="player-heading">Player settings</h2><button id="close-player" autofocus>Done</button></header>
+    <header><h2 id="player-heading">Player settings</h2><button id="close-player" autofocus>Close</button></header>
       <label class="session-mode-field">Continue Mode <select id="session-mode" aria-describedby="session-mode-tip"><option value="manual">Manual</option><option value="auto">Auto</option></select></label>
       <small id="session-mode-tip"></small>
       <label>Keep screen awake <input id="wake" type="checkbox"></label>
-      <p>Space pauses or resumes. Enter uses the main action. M toggles music. R repeats instructions. Esc closes settings or fullscreen.</p>
+      <p>Space pauses or resumes the timer. Enter uses the main action. On a button, either key activates it. M toggles music. R repeats instructions. Esc closes settings or fullscreen.</p>
   </dialog>
   <dialog id="end-dialog" class="new-workout-confirm-dialog" aria-labelledby="end-title"><h2 id="end-title">End your workout?</h2>
-    <p>Save this unfinished session to resume later, or remove it. Your completed workout history stays saved.</p>
-    <button id="keep" autofocus>Continue Workout</button><button id="save-exit">Save &amp; Exit</button><button id="end-now" class="end-action">Exit Without Saving</button></dialog>
+    <p>Save to resume later from History. Discarding removes this workout and its progress.</p>
+    <button id="keep" autofocus>Back to Workout</button><button id="save-exit">Save &amp; Exit</button><button id="end-now" class="end-action">Discard Workout</button></dialog>
   <dialog
     id="new-workout-confirm-dialog"
     class="new-workout-confirm-dialog"
@@ -445,13 +475,10 @@
             <p id="finishing-instruction" class="finishing-instruction" hidden></p>
             <ol id="instruction-timeline" class="instruction-timeline" aria-label="Exercise instructions"></ol>
             <div id="clock-card">
-              <div class="clock-face" aria-hidden="true"></div><div><strong id="clock-phase"></strong><span id="clock-time" role="timer" aria-live="off"></span><small id="clock-caption">Time left · <span id="clock-percent"></span> complete</small></div>
-              <p id="clock-next"></p><div class="clock-controls"><button type="button" id="clock-toggle">Start</button><button type="button" id="clock-extra">Take more rest</button><button type="button" id="clock-skip" hidden>Skip optional rest</button><button type="button" id="work-skip" hidden>Skip set</button></div>
+              <div class="clock-face" aria-hidden="true"></div><div><strong id="clock-phase" role="status"></strong> <span id="clock-mode"></span><span id="clock-time" role="timer" aria-live="off"></span><small id="clock-caption"><span id="clock-caption-text">Time left</span> · <span id="clock-percent"></span> complete</small></div>
+              <p id="clock-next"></p><div class="clock-controls"><button type="button" id="clock-toggle">Start Workout</button><button type="button" id="complete-step-button">Finish Set</button><button type="button" id="clock-extra">Take more rest</button><button type="button" id="clock-skip" hidden>Skip Rest</button><button type="button" id="work-skip" hidden>Skip Set</button></div>
             </div>
-            <button id="complete-step-button" class="button button-primary" type="button">
-              Complete set
-            </button>
-            <button id="replay" type="button">Replay instructions</button>
+            <button id="replay" type="button">Replay Instructions</button>
             <button id="discard-workout" class="button end-action" type="button">End Workout</button>
           </div>
         </div>
@@ -464,7 +491,7 @@
             <p id="feedback-save-status" class="status-message" role="status" hidden></p>
             <button id="recap-history" hidden>View Workout History</button><button id="recap-home" hidden>Back to Home</button>
             <button id="finish-workout-button" class="button button-primary" type="button" hidden>
-              Finish workout
+              Save Workout
             </button>
           </div>
         </div>

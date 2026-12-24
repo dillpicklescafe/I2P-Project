@@ -3,6 +3,7 @@ import json
 import sqlite3
 import secrets
 from contextlib import closing
+from datetime import datetime
 from uuid import UUID
 from flask import jsonify, request, session, render_template, current_app
 
@@ -22,6 +23,16 @@ def valid(kind, data):
     if kind == "preset":
         return set(data) == {"name", "sequence"} and isinstance(data["name"], str) and 1 <= len(data["name"].strip()) <= 60 and sequence(data["sequence"])
     fields = {"sequence", "mode", "persona", "items", "index", "notes"}
+    if "startedAt" in data:
+        fields.add("startedAt")
+        try:
+            datetime.strptime(data["startedAt"], "%Y-%m-%dT%H:%M:%S.%fZ")
+        except (TypeError, ValueError):
+            return False
+    if "completed" in data:
+        if type(data["completed"]) is not bool or (kind == "draft" and data.get("resumeAt") != "summary"):
+            return False
+        fields.add("completed")
     if "autoProgression" in data:
         if type(data["autoProgression"]) is not bool:
             return False
@@ -68,6 +79,11 @@ def valid(kind, data):
             or item.get("setObserved", 0) > data["targets"]["holdSeconds"] * 1000
         ):
             return False
+    if data.get("completed") and not (
+        data.get("autoProgression") and "targets" in data
+        and all(item["sets"] >= data["targets"]["sets"] for item in data["items"])
+    ):
+        return False
     return True
 
 
@@ -77,6 +93,12 @@ def register_coach(app, authenticated):
     def coach_home():
         token = session.setdefault("coach_context", secrets.token_urlsafe(24))
         return render_template("coach.html", coach_context=token), 200, {"Cache-Control": "no-store", "Permissions-Policy": "camera=(self), microphone=()"}
+
+    @app.get("/api/coach/context")
+    @authenticated
+    def coach_context():
+        token = session.setdefault("coach_context", secrets.token_urlsafe(24))
+        return jsonify(owner=session["user_id"], token=token), 200, {"Cache-Control": "no-store"}
 
     @app.route("/api/coach", methods=["GET", "POST"])
     @authenticated
@@ -95,7 +117,7 @@ def register_coach(app, authenticated):
                 PRIMARY KEY(owner,id))""")
             if request.method == "GET":
                 rows = db.execute("SELECT id,kind,revision,data,updated FROM coach_records WHERE owner=? ORDER BY updated DESC,id", (owner,))
-                return jsonify(records=[dict(id=i, kind=k, revision=r, data=json.loads(d), updated=t) for i,k,r,d,t in rows])
+                return jsonify(records=[dict(id=i, kind=k, revision=r, data=json.loads(d), updated=t) for i,k,r,d,t in rows]), 200, {"Cache-Control": "no-store"}
             body = request.get_json(silent=True)
             if not isinstance(body, dict):
                 return jsonify(error="Invalid record."), 400

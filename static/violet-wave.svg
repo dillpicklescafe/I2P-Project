@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="silk">
+      <stop stop-color="#6825fb" stop-opacity=".35"/>
+      <stop offset=".17" stop-color="#f4bcff"/>
+      <stop offset=".3" stop-color="#9555ff" stop-opacity=".48"/>
+      <stop offset=".51" stop-color="#4820c8" stop-opacity=".23"/>
+      <stop offset=".74" stop-color="#c565ff" stop-opacity=".65"/>
+      <stop offset=".92" stop-color="#f7ceff"/>
+      <stop offset="1" stop-color="#8c49ee" stop-opacity=".3"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#d394ff" stop-opacity="0"/>
+      <stop offset=".14" stop-color="#fff0ff"/>
+      <stop offset=".31" stop-color="#a296ff" stop-opacity=".05"/>
+      <stop offset=".68" stop-color="#7841f5" stop-opacity=".16"/>
+      <stop offset=".9" stop-color="#ffedff"/>
+      <stop offset="1" stop-color="#ec91ff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="haze" x="-30%" y="-60%" width="160%" height="220%">
+      <feGaussianBlur stdDeviation="48"/>
+    </filter>
+    <filter id="bloom" x="-20%" y="-45%" width="140%" height="190%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+    <filter id="soft" x="-10%" y="-30%" width="120%" height="160%">
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+    <path id="crest" d="M-120 665 C260 80 355 1000 900 762 S1370 307 1760 545"/>
+    <path id="fold" d="M-100 355 C277 448 445 1038 929 777 S1465 717 1710 195"/>
+  </defs>
+  <g fill="none">
+    <path d="M880 345 Q1150 10 1575 -75 L1650 50 Q1350 20 880 345" fill="url(#silk)" filter="url(#haze)" opacity=".62"/>
+    <use href="#fold" stroke="#8222ff" stroke-width="165" filter="url(#haze)" opacity=".63"/>
+    <use href="#crest" stroke="url(#silk)" stroke-width="146" filter="url(#haze)"/>
+    <path d="M-120 665 C260 80 355 1000 900 762 S1370 307 1760 545
+             C1290 185 1175 960 715 807 S160 65 -120 665" fill="url(#silk)" opacity=".63" filter="url(#soft)"/>
+    <path d="M-100 355 C277 448 445 1038 929 777 S1465 717 1710 195
+             C1550 886 1270 535 880 820 S205 374 -100 355" fill="url(#silk)" opacity=".4"/>
+    <g stroke="url(#silk)" filter="url(#bloom)">
+      <use href="#crest" stroke-width="34"/>
+      <use href="#fold" stroke-width="29"/>
+    </g>
+    <g stroke="url(#edge)">
+      <use href="#crest" stroke-width="10" filter="url(#soft)"/>
+      <use href="#fold" stroke-width="5" filter="url(#soft)"/>
+      <use href="#crest" stroke-width="1.5"/>
+      <use href="#fold" stroke-width="1.5"/>
+    </g>
+  </g>
+</svg>

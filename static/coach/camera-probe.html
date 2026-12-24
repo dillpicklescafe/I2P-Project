@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Local camera probe</title>
+  <style>
+    body {
+      font: 1rem system-ui;
+      max-width: 48rem;
+      margin: 1rem auto;
+      padding: 0 1rem;
+    }
+    video {
+      display: block;
+      width: min(100%, 40rem);
+      background: #181818;
+      margin-block: 1rem;
+    }
+    button,
+    select {
+      font: inherit;
+      margin: 0.25rem;
+    }
+    pre {
+      max-height: 22rem;
+      overflow: auto;
+      white-space: pre-wrap;
+    }
+  </style>
+  <h1>Local camera probe</h1>
+  <p>
+    Compare native browser capture with the Coach camera controller. Both modes
+    run without inference or workout data. Keep this tab in the foreground.
+  </p>
+  <label
+    >Layer
+    <select id="layer">
+      <option value="native">Native camera only</option>
+      <option value="managed">Coach controller, preview only</option>
+    </select>
+  </label>
+  <label
+    >Constraints
+    <select id="constraints">
+      <option value="default">Browser default</option>
+      <option value="coach">Coach front camera, 640 ideal width</option>
+    </select>
+  </label>
+  <button id="start">Start</button>
+  <button id="stop">Stop</button>
+  <video id="preview" muted autoplay playsinline></video>
+  <p id="status" role="status">Stopped</p>
+  <pre id="trace" aria-label="Camera status and diagnostic trace"></pre>
+  <script type="module" src="./camera-probe.mjs"></script>
+</html>
