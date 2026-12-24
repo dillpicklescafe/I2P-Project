@@ -458,6 +458,29 @@ class WorkoutUiTests(unittest.TestCase):
                 {second_workout["session_id"], third_workout["session_id"]},
             )
 
+            for period in ("week", "month"):
+                stats = client.get(f"/api/stats?period={period}").get_json()
+                self.assertEqual(stats["total_sessions"], 0)
+                self.assertEqual(sum(bucket["unfinished_sessions"] for bucket in stats["activity"]), 3)
+
+            active = resumed.json["active_workout"]
+            progress = {
+                "session_id": active["session_id"],
+                "revision": active["revision"],
+                "structure_mode": active["structure_mode"],
+                "completed_set_keys": [step["key"] for step in active["sequence"]],
+            }
+            updated = client.put("/api/active-workout", json=progress)
+            self.assertEqual(updated.status_code, 200)
+            saved = client.post("/api/workouts", json=updated.json["active_workout"])
+            self.assertEqual(saved.status_code, 201)
+
+            for period in ("week", "month"):
+                stats = client.get(f"/api/stats?period={period}").get_json()
+                self.assertEqual(stats["total_sessions"], 1)
+                self.assertEqual(sum(bucket["sessions"] for bucket in stats["activity"]), 1)
+                self.assertEqual(sum(bucket["unfinished_sessions"] for bucket in stats["activity"]), 2)
+
     def test_save_and_clear_multiple_sessions_revision_checked(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             app = create_app({

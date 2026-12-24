@@ -7,13 +7,14 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <meta name="coach-context" content="{{ coach_context }}" />
+    <meta name="theme-color" content="#0e081a" />
     <title>LockIn Coach</title>
     <link rel="stylesheet" href="/static/app.css" />
     <link rel="stylesheet" href="/static/coach/coach.css" />
     <script>
-      document.documentElement.dataset.theme =
-        localStorage.getItem("lockin-theme") ||
-        (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem("lockin-theme") === "light" ? "light" : "dark";
+      } catch { document.documentElement.dataset.theme = "dark"; }
     </script>
     <script defer src="/static/workout-audio.js"></script>
     <script type="module" src="/static/coach/app.mjs"></script>
@@ -30,6 +31,13 @@
           <a href="#setup">Practice setup</a>
           <a href="/#coach-stats">Workout Stats</a>
         </nav>
+        <a class="coach-home" href="/">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 12H4m7-7-7 7 7 7" fill="none" stroke="currentColor"
+              stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Back to home
+        </a>
       </header>
       <section id="setup" aria-label="Practice setup">
         <div id="drafts"></div>

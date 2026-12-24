@@ -559,7 +559,7 @@ def get_workout_by_id(session_id, db_path=DATABASE_NAME, user_id=None):
 
 
 def get_workout_stats(period="week", db_path=DATABASE_NAME, user_id=None):
-    """Return weekly daily totals or year-to-date monthly activity."""
+    """Return completed totals and activity buckets for both workout states."""
     if period not in ("week", "month"):
         raise ValueError("Period must be 'week' or 'month'.")
 
@@ -576,6 +576,8 @@ def get_workout_stats(period="week", db_path=DATABASE_NAME, user_id=None):
 
     with closing(connect(db_path)) as connection:
         connection.row_factory = sqlite3.Row
+        # Keep the totals and chart on the same snapshot during a workout save.
+        connection.execute("BEGIN")
 
         user_filter = ""
         parameters = [start_date.isoformat(), end_date.isoformat()]
@@ -598,28 +600,30 @@ def get_workout_stats(period="week", db_path=DATABASE_NAME, user_id=None):
               AND date(w.date) < date(?)
         """ + user_filter, parameters).fetchone()
 
-        activity_date = (
-            "date(w.date)"
-            if period == "week"
-            else "strftime('%Y-%m-01', date(w.date))"
-        )
+        activity_date = "w.workout_day" if period == "week" else "strftime('%Y-%m-01', w.workout_day)"
         activity = connection.execute(f"""
             SELECT
                 {activity_date} AS workout_date,
-                COUNT(DISTINCT w.session_id) AS sessions
-            FROM workouts w
-            WHERE w.completed = 1
-              AND date(w.date) >= date(?)
-              AND date(w.date) < date(?)
+                SUM(w.completed) AS sessions,
+                SUM(1 - w.completed) AS unfinished_sessions
+            FROM (
+                SELECT user_id, date(date) AS workout_day, 1 AS completed
+                FROM workouts WHERE completed = 1
+                UNION ALL
+                SELECT user_id, COALESCE(date(json_extract(workout_json, '$.started_at')), date(updated_at)), 0
+                FROM active_workouts
+                UNION ALL
+                SELECT user_id, COALESCE(date(json_extract(workout_json, '$.started_at')), date(updated_at)), 0
+                FROM paused_workouts
+            ) w
+            WHERE w.workout_day >= ?
+              AND w.workout_day < ?
         """ + user_filter + f"""
             GROUP BY {activity_date}
             ORDER BY {activity_date}
         """, parameters).fetchall()
 
-    sessions_by_date = {
-        row["workout_date"]: row["sessions"]
-        for row in activity
-    }
+    counts_by_date = {row["workout_date"]: row for row in activity}
     if period == "week":
         activity_dates = [
             start_date + timedelta(days=offset)
@@ -631,6 +635,16 @@ def get_workout_stats(period="week", db_path=DATABASE_NAME, user_id=None):
             for month in range(1, 13)
         ]
 
+    buckets = []
+    for activity_date in activity_dates:
+        day = activity_date.isoformat()
+        counts = counts_by_date.get(day)
+        buckets.append({
+            "date": day,
+            "sessions": counts["sessions"] if counts else 0,
+            "unfinished_sessions": counts["unfinished_sessions"] if counts else 0,
+        })
+
     return {
         "period": period,
         "start_date": start_date.isoformat(),
@@ -639,11 +653,5 @@ def get_workout_stats(period="week", db_path=DATABASE_NAME, user_id=None):
         "workout_days": totals["workout_days"],
         "total_duration": round(totals["total_duration"], 2),
         "total_sets": totals["total_sets"],
-        "activity": [
-            {
-                "date": activity_date.isoformat(),
-                "sessions": sessions_by_date.get(activity_date.isoformat(), 0),
-            }
-            for activity_date in activity_dates
-        ],
+        "activity": buckets,
     }

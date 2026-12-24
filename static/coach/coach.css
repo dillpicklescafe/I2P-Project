@@ -102,9 +102,10 @@
 }
 .coach-page #lesson img,
 .coach-page #lesson video {
-  width: min(12rem, 100%);
+  width: min(10rem, 100%);
   max-height: 10rem;
   object-fit: contain;
+  border-radius: 16px;
 }
 .coach-page [hidden] {
   display: none !important;
@@ -122,13 +123,18 @@
 }
 .coach-page #lesson {
   display: flex;
-  gap: 1rem;
+  padding-top: .45rem;
+  gap: 1rem 2rem;
   align-items: center;
   flex-wrap: wrap;
 }
 .coach-page #lesson ol {
   flex: 1 1 16rem;
+  line-height: 1.65;
+  padding-left: 1.4rem;
+  margin-block: .5rem;
 }
+#lesson li::marker { color: var(--accent); font-weight: 750; }
 .coach-page button:focus-visible,
 .coach-page summary:focus-visible {
   outline: 3px solid var(--ink);
@@ -225,20 +231,65 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.5rem 1.25rem;
-  margin: 0 0 0.75rem;
+  gap: .65rem 1rem;
+  margin: 6px 0 1.15rem;
 }
 .coach-header .brand {
   font-family: "LockIn Manrope", sans-serif;
 }
 .coach-header h1 {
   font-size: 1.2rem;
+  padding-left: .9rem;
+  border-left: 1px solid var(--border);
   margin: 0;
 }
 .coach-header nav {
   display: flex;
   flex-wrap: wrap;
   margin-left: auto;
+  gap: .25rem;
+}
+.coach-header nav a,
+.coach-home {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  text-decoration: none;
+  font-size: .87rem;
+  font-weight: 650;
+  border-radius: 999px;
+  padding: 0 .85rem;
+}
+.coach-header nav a:hover { background: var(--liquid-secondary); }
+.coach-home {
+  gap: .5rem;
+  background: var(--liquid-tint);
+  border: 1px solid var(--glass-rim, var(--border));
+  box-shadow: inset 0 1px var(--glass-shine), 0 6px 18px #14042d26;
+  padding-inline: 1rem;
+}
+.coach-practicing .coach-home { margin-left: auto; }
+:root[data-theme="dark"] .coach-home {
+  background: linear-gradient(115deg, #7241ac9e, #4f278676);
+  border-color: #e9cfff66;
+}
+@media (max-width: 880px) {
+  .coach-home { margin-left: auto; }
+  .coach-header nav {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: space-between;
+    margin-left: 0;
+  }
+  .coach-header nav a { padding: 0 .4rem; font-size: .8rem; }
+}
+@media (max-width: 450px) {
+  .coach-header { gap: .5rem; }
+  .coach-header .brand { font-size: 1rem; }
+  .coach-header h1 { font-size: 1rem; padding-left: .5rem; }
+  .coach-home { font-size: .8rem; gap: .25rem; padding-inline: .65rem; }
+  .coach-header nav a { font-size: .75rem; padding-inline: .25rem; }
 }
 .coach-practicing :is(.coach-header nav, #setup) {
   display: none;
@@ -646,4 +697,27 @@
   #studio .session-readout { display: grid; grid-template-columns: 1.2fr 1fr; gap: .25rem; }
   #studio .session-readout > :is(#state-label, #status, .smart-countdown, #rest-clock, .coach-feedback, #inspector) { grid-column: 1 / -1; }
   #studio .controls :is(#pause, #begin) { flex-basis: auto; }
+}
+
+:root[data-theme="dark"] .coach-page main > section,
+:root[data-theme="dark"] #coach-settings {
+  background: var(--glass-sheen), var(--surface);
+  border: 1px solid var(--glass-rim);
+  border-radius: clamp(20px, 3vw, 32px);
+  box-shadow: var(--glass-shadow);
+}
+
+@supports (backdrop-filter: blur(18px)) {
+  :root[data-theme="dark"] .coach-page main > section {
+    background: var(--glass-sheen), var(--liquid-tint);
+    backdrop-filter: blur(18px) saturate(140%);
+  }
+
+  :root[data-theme="dark"] #coach-settings {
+    background: var(--glass-sheen), var(--liquid-elevated);
+  }
+}
+
+:root[data-theme="dark"] .coach-page .preview {
+  background: #12091f;
 }

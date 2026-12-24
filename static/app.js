@@ -160,6 +160,7 @@ async function closeWorkoutSheet() {
   workoutSheetClosing = true;
   workoutSheet.classList.remove("is-open");
   workoutSheetPanel.setAttribute("aria-hidden", "true");
+  if (reducedMotion.matches) finishWorkoutSheetClose();
 }
 
 workoutSheetPanel.addEventListener("transitionend", (event) => {
@@ -1907,81 +1908,96 @@ async function redoSavedWorkout(sessionId) {
   await loadPausedWorkouts();
 }
 
-async function loadStats(period = "week") {
+const statsPeriod = document.querySelector("#stats-period");
+const statsChart = document.querySelector("#stats-chart");
+const statsMessage = document.querySelector("#stats-message");
+let latestStatsRequest = 0;
+
+function statsDate(value) {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function renderStatsChart(activity, period) {
+  const peak = Math.max(...activity.map(bucket => bucket.sessions + bucket.unfinished_sessions));
+  const sessionsPerBlock = Math.max(1, Math.ceil(peak / 10));
+  const rows = Math.max(5, Math.ceil(peak / sessionsPerBlock));
+  const weekly = period === "week";
+  const shortDate = new Intl.DateTimeFormat(undefined, weekly ? { weekday: "short" } : { month: "short" });
+  const fullDate = new Intl.DateTimeFormat(undefined, weekly
+    ? { weekday: "long", month: "long", day: "numeric" }
+    : { month: "long", year: "numeric" });
+
+  statsChart.style.setProperty("--stats-columns", activity.length);
+  statsChart.style.setProperty("--stats-blocks", rows);
+  statsChart.setAttribute("aria-label", weekly ? "Workouts by day" : "Workouts by month");
+  statsChart.replaceChildren(...activity.map((bucket, index) => {
+    const day = statsDate(bucket.date);
+    const total = bucket.sessions + bucket.unfinished_sessions;
+    const description = `${fullDate.format(day)}. ${bucket.sessions} finished, ${bucket.unfinished_sessions} unfinished.`;
+    const column = makeElement("div", "stats-column");
+    column.setAttribute("role", "listitem");
+    column.tabIndex = 0;
+    column.style.setProperty("--column", index);
+
+    const count = makeElement("span", "stats-column-count", total ? total.toLocaleString() : "–");
+    const label = makeElement("span", "stats-column-label", shortDate.format(day));
+    const track = makeElement("div", "stats-block-track");
+    // Each cell spans a range of sessions, including a possible split between states.
+    for (let row = 0; row < rows; row++) {
+      const start = row * sessionsPerBlock;
+      const filled = Math.min(sessionsPerBlock, Math.max(0, total - start));
+      const finished = Math.min(filled, Math.max(0, bucket.sessions - start));
+      const cell = makeElement("span", "stats-block");
+      for (const [state, amount] of [["finished", finished], ["unfinished", filled - finished]]) {
+        if (!amount) continue;
+        const fill = makeElement("span", `stats-blocks is-${state}`);
+        fill.style.height = `${amount / sessionsPerBlock * 100}%`;
+        cell.append(fill);
+      }
+      track.prepend(cell);
+    }
+    for (const element of [count, track, label]) element.setAttribute("aria-hidden", "true");
+    column.append(count, track, label, makeElement("span", "stats-column-description", description));
+    return column;
+  }));
+}
+
+async function loadStats() {
+  const period = statsPeriod.value;
+  const request = ++latestStatsRequest;
+  const user = accountIdentity;
+  statsChart.setAttribute("aria-busy", "true");
+
   try {
     const stats = await requestJson(`/api/stats?period=${period}`);
-
-    document.querySelector("#stats-period-label").textContent =
-      period === "week" ? "Your progress this week" : "Your progress this year";
-    document.querySelector("#stats-activity-label").textContent =
-      period === "week"
-        ? "Your completed workouts by day of the week"
-        : "Your completed workouts by month";
-
-    document.querySelector("#stat-sessions").textContent =
-      stats.total_sessions;
-
-    document.querySelector("#stat-days").textContent =
-      stats.workout_days;
-
-    document.querySelector("#stat-minutes").textContent =
-      stats.total_duration;
-
-    document.querySelector("#stat-sets").textContent =
-      stats.total_sets;
-
-    document.querySelector("#stats-message").textContent = "";
-    const chart = document.querySelector("#stats-chart");
-    chart.replaceChildren();
-
-    if (!stats.activity || stats.activity.length === 0) {
-      chart.textContent = "No workouts recorded during this period yet.";
-      return;
-    }
-
-    const maxSessions = Math.max(...stats.activity.map(bucket => bucket.sessions), 1);
-
-    stats.activity.forEach(bucket => {
-      const barContainer = document.createElement("div");
-      barContainer.className = "stats-bar-item";
-
-      const bar = document.createElement("div");
-      bar.className = "stats-bar";
-
-      if (bucket.sessions === 0) {
-        bar.style.height = "0";
-        bar.style.minHeight = "0";
-      } else {
-        bar.style.height = `${Math.max((bucket.sessions / maxSessions) * 100, 5)}%`;
-      }
-
-      bar.title = `${bucket.sessions} workout(s)`;
-
-      const label = document.createElement("span");
-      label.className = "stats-bar-label";
-      const [year, month, day] = bucket.date.split("-").map(Number);
-      const bucketDate = new Date(year, month - 1, day);
-      label.textContent = period === "week"
-        ? bucketDate.toLocaleDateString(undefined, { weekday: "short" })
-        : bucketDate.toLocaleDateString(undefined, { month: "short" });
-
-      const count = document.createElement("span");
-      count.className = "stats-bar-count";
-      count.textContent = bucket.sessions;
-
-      barContainer.append(count, bar, label);
-      chart.appendChild(barContainer);
+    if (request !== latestStatsRequest || user !== accountIdentity) return;
+    const dates = new Intl.DateTimeFormat(undefined, {
+      month: "short", day: "numeric", year: "numeric",
     });
-
+    document.querySelector("#stats-period-label").textContent =
+      dates.formatRange(statsDate(stats.start_date), statsDate(stats.end_date));
+    const unfinished = stats.activity.reduce((total, bucket) => total + bucket.unfinished_sessions, 0);
+    document.querySelector("#stat-sessions").textContent = stats.total_sessions.toLocaleString();
+    document.querySelector("#stat-unfinished").textContent = unfinished.toLocaleString();
+    document.querySelector("#stat-days").textContent = stats.workout_days.toLocaleString();
+    document.querySelector("#stat-minutes").textContent = stats.total_duration.toLocaleString();
+    document.querySelector("#stat-sets").textContent = stats.total_sets.toLocaleString();
+    renderStatsChart(stats.activity, period);
+    statsMessage.textContent = stats.total_sessions || unfinished
+      ? "" : "No workouts in this period yet.";
   } catch (error) {
-    document.querySelector("#stats-chart").textContent =
-      "Could not load statistics: " + error.message;
+    if (request !== latestStatsRequest || user !== accountIdentity) return;
+    statsChart.replaceChildren();
+    document.querySelector("#stats-period-label").textContent = "";
+    statsChart.closest(".stats-section").querySelectorAll(".stat-card strong").forEach(label => { label.textContent = "—"; });
+    statsMessage.textContent = "Could not load statistics: " + error.message;
+  } finally {
+    if (request === latestStatsRequest) statsChart.removeAttribute("aria-busy");
   }
 }
 
-document.querySelector("#stats-period").addEventListener("change", () => {
-  loadStats(document.querySelector("#stats-period").value);
-});
+statsPeriod.addEventListener("change", loadStats);
 
 async function loadOptions() {
   try {
@@ -2156,12 +2172,17 @@ function showPage(pageName) {
   });
   if (pageName === "tracker") {
     loadHistory();
-    loadStats(document.querySelector("#stats-period").value);
+    loadStats();
     openCoachStats();
     loadPausedWorkouts();
   }
   if (pageName === "library") loadLibrary();
-  if (window.Motion && !matchMedia("(prefers-reduced-motion: reduce)").matches) window.Motion.animate(page, {opacity:[0,1], transform:["scale(.985)","scale(1)"]}, {duration:.25});
+  if (window.Motion && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    window.Motion.animate(page, {
+      opacity: [0, 1],
+      transform: ["translateY(14px)", "translateY(0)"],
+    }, { duration: .48, ease: [.2, .8, .2, 1] });
+  }
   window.scrollTo({ top: 0, behavior: "instant" });
 }
 
@@ -2232,7 +2253,7 @@ async function loadProfile() {
     const chip = renderEquipmentOption(input.value); chip.querySelector("input").name = "profile-equipment"; return chip;
   }));
   const defaults = {goal:"", level:"beginner", duration:30, structure_mode:"stagger", continue_mode:"auto", equipment:[],
-    theme:matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
+    theme:document.documentElement.dataset.theme,
     audio:{voice:"guided", effects:false, music:true, volume:.65, shuffle:false, loop:false, track:0}};
   try {
     const result = await requestJson("/api/profile/preferences");
