@@ -357,6 +357,7 @@ class WorkoutUiTests(unittest.TestCase):
             }
             preview = client.post("/api/recommendations", json=preferences)
             self.assertEqual(preview.status_code, 200)
+            self.assertEqual(client.get("/api/stats").json["unfinished_sessions"], 0)
             start_payload = {
                 **preferences,
                 "structure_mode": "stagger",
@@ -364,6 +365,7 @@ class WorkoutUiTests(unittest.TestCase):
             }
             started = client.post("/api/active-workout", json=start_payload)
             self.assertEqual(started.status_code, 201)
+            self.assertEqual(client.get("/api/stats").json["unfinished_sessions"], 1)
             paused_candidate = started.get_json()["active_workout"]
             self.assertEqual(
                 client.post("/api/active-workout", json=start_payload).status_code,
@@ -461,6 +463,7 @@ class WorkoutUiTests(unittest.TestCase):
             for period in ("week", "month"):
                 stats = client.get(f"/api/stats?period={period}").get_json()
                 self.assertEqual(stats["total_sessions"], 0)
+                self.assertEqual(stats["unfinished_sessions"], 3)
                 self.assertEqual(sum(bucket["unfinished_sessions"] for bucket in stats["activity"]), 3)
 
             active = resumed.json["active_workout"]
@@ -474,12 +477,25 @@ class WorkoutUiTests(unittest.TestCase):
             self.assertEqual(updated.status_code, 200)
             saved = client.post("/api/workouts", json=updated.json["active_workout"])
             self.assertEqual(saved.status_code, 201)
+            retry = client.post("/api/workouts", json=updated.json["active_workout"])
+            self.assertEqual(retry.status_code, 200)
+            isolated = stranger.get("/api/stats").json
+            self.assertEqual((isolated["total_sessions"], isolated["unfinished_sessions"]), (0, 0))
 
             for period in ("week", "month"):
                 stats = client.get(f"/api/stats?period={period}").get_json()
                 self.assertEqual(stats["total_sessions"], 1)
+                self.assertEqual(stats["unfinished_sessions"], 2)
                 self.assertEqual(sum(bucket["sessions"] for bucket in stats["activity"]), 1)
                 self.assertEqual(sum(bucket["unfinished_sessions"] for bucket in stats["activity"]), 2)
+
+            fresh = client.post("/api/active-workout", json=start_payload).json["active_workout"]
+            self.assertEqual(client.get("/api/stats").json["unfinished_sessions"], 3)
+            discarded = client.delete("/api/active-workout", json={
+                "session_id": fresh["session_id"], "revision": fresh["revision"],
+            })
+            self.assertEqual(discarded.status_code, 200)
+            self.assertEqual(client.get("/api/stats").json["unfinished_sessions"], 2)
 
     def test_save_and_clear_multiple_sessions_revision_checked(self):
         with tempfile.TemporaryDirectory() as temp_dir:

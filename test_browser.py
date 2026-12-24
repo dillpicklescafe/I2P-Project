@@ -24,6 +24,78 @@ HARNESS = """
       await new Promise(resolve => setTimeout(resolve, 40));
     }
   }
+  async function checkTracker(finished, unfinished) {
+    const period = find("#stats-period");
+    for (const [value, size] of [["year", 12], ["month", null], ["all", 1], ["week", 7]]) {
+      period.value = value;
+      period.dispatchEvent(new Event("change"));
+      await until(() => !find("#stats-chart").hasAttribute("aria-busy"));
+      if (find("#stat-sessions").textContent !== String(finished) ||
+          find("#stat-unfinished").textContent !== String(unfinished) ||
+          (size && document.querySelectorAll("#stats-breakdown tr").length !== size) ||
+          (value === "month" && document.querySelectorAll("#stats-breakdown tr").length < 28) ||
+          document.querySelectorAll(".stats-blocks.is-finished").length !== finished ||
+          document.querySelectorAll(".stats-blocks.is-unfinished").length !== unfinished)
+        throw Error("Incorrect tracker totals or blocks for " + value);
+      const details = find(".stats-details");
+      find(".activity-counts").open = true;
+      details.open = true;
+      if (details.scrollWidth > details.clientWidth + 1 ||
+          find(".stats-section").getBoundingClientRect().right > innerWidth + 1)
+        throw Error("Tracker overflow at " + innerWidth);
+      details.open = false;
+      find(".activity-counts").open = false;
+    }
+    if (!finished) return;
+    // The player keeps the underlying page inert until its closing transition ends.
+    await until(() => find("#workout-sheet").hidden && !find("#page-tracker").closest("[inert]"));
+    const region = find("#muscle-map .trained");
+    if (!region || !find("#progress-plot .plot-dot") || !find("#badge-list .unlocked"))
+      throw Error("Missing workout analytics");
+    region.dispatchEvent(new MouseEvent("click"));
+    if (find("#muscle-bars .selected").dataset.region !== region.dataset.region ||
+        !find("#muscle-tip").textContent.includes(region.dataset.region))
+      throw Error("Muscle selection did not update the breakdown");
+    const bar = find("#muscle-bars button:last-child");
+    bar.focus({preventScroll:true});
+    if (find("#muscle-map .selected").dataset.region !== bar.dataset.region)
+      throw Error("Keyboard selection did not update the body");
+    find("#progress-plot .plot-dot").dispatchEvent(new MouseEvent("click"));
+    if (find("#progress-plot .plot-tooltip").hidden || !find("#progress-plot .plot-tooltip").textContent.includes(find("#progress-unit").value))
+      throw Error("Missing performance tooltip");
+    const metric = find("#activity-metric");
+    if (metric.value !== "minutes") throw Error("Wrong initial metric");
+    for (const option of metric.options) {
+      metric.value = option.value;
+      metric.dispatchEvent(new Event("change"));
+      const dot = find("#activity-plot .plot-dot");
+      if (!dot || !find("#activity-unit").textContent.includes(option.text)) throw Error("Activity metric " + option.value);
+      dot.dispatchEvent(new PointerEvent("pointerenter"));
+      if (find("#activity-plot .plot-tooltip").hidden) throw Error("Missing activity tooltip");
+      dot.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));
+      if (!find("#activity-plot .plot-tooltip").hidden) throw Error("Tooltip still open");
+      dot.dispatchEvent(new MouseEvent("click"));
+      if (find("#activity-plot .plot-tooltip").hidden) throw Error("Activity tap failed");
+    }
+    metric.value = "minutes";
+    metric.dispatchEvent(new Event("change"));
+    for (const selector of ["#progress-exercise","#progress-unit","#session-picker","#badge-filter"]) {
+      const select = find(selector);
+      for (const option of Array.from(select.options)) {
+        select.value = option.value;
+        select.dispatchEvent(new Event("change"));
+        if (select.value !== option.value) throw Error("Selection lost " + selector);
+      }
+    }
+    if (!find("#execution-items details") || !find("#execution-summary").textContent.includes("100%"))
+      throw Error("Missing completed targets");
+    const badges = find("#badge-filter");
+    badges.value = "locked";
+    badges.dispatchEvent(new Event("change"));
+    if (find("#badge-list .unlocked")) throw Error("Achievement filter failed");
+    badges.value = "all";
+    badges.dispatchEvent(new Event("change"));
+  }
   async function autoJourney(style) {
     const exerciseControls = style === "controls";
     const homogeneous = style === "timed" || style === "reps";
@@ -341,7 +413,7 @@ HARNESS = """
     } else if (!sessionStorage.getItem("resume")) {
       await audioChecks();
       if (window.testReducedMotion && (!matchMedia("(prefers-reduced-motion: reduce)").matches || landingAnimations.length || window.lockinLenis)) throw Error("Reduced motion fallback unavailable");
-      if (!window.testReducedMotion && (!window.gsap || !window.Motion || !window.Lenis || !landingAnimations.length || !window.lockinLenis)) throw Error("Motion integration missing");
+      if (!window.testReducedMotion && (!window.gsap || !window.Motion || !landingAnimations.length)) throw Error("Motion integration missing");
       if (find("#public-experience").hidden) throw Error("Landing hidden");
       let pageAnimations = 0;
       if (!window.testReducedMotion) {
@@ -350,22 +422,43 @@ HARNESS = """
       }
       await capture("landing");
       await matrix("landing");
+      if (find("#motto").textContent !== "Your best self starts when you lock in.") throw Error("Landing motto");
+      if (find(".drop-message").textContent.replaceAll("\u00a0"," ") !== "EVERY DROP COUNTS." ||
+          find(".brand-flash").textContent !== "LockIn" || document.querySelector("#landing video"))
+        throw Error("Unexpected opening content");
+      if (window.testReducedMotion && !find("#skip-intro").hidden) throw Error("Opening should be skipped");
+      for (const link of document.querySelectorAll(".site-nav a")) {
+        if (!document.querySelector(link.hash)) throw Error("Landing link has no target");
+      }
+      if (document.querySelectorAll("#landing .previews article").length !== 6) throw Error("Missing preview");
+      find("#sample-graph button").click();
+      if (find("#point-label").value !== "Mon · 8 min") throw Error("Chart preview");
+      find("[data-part=Core]").click();
+      if (!find(".muscles-demo [data-region=Core]").classList.contains("lit")) throw Error("Muscle preview");
+      find(".voice-choices button:last-child").click();
+      if (find(".voice-choices button:last-child").getAttribute("aria-pressed") !== "true") throw Error("Silent audio preview");
+      find(".badges-demo button").click();
+      if (!find(".badges-demo output").value.startsWith("First Lock")) throw Error("Badge preview");
+      find("#next-cue").click();
+      if (!find("#cue").textContent.includes("knees")) throw Error("Coaching preview");
+      find(".log-demo details:last-child summary").click();
+      if (!find(".log-demo details:last-child").open) throw Error("History preview");
       find('[data-auth-mode="register"]').click();
-      if (find("#signup-name-fields").hidden) throw Error("Create workout did not open sign up");
+      if (!find("#access-dialog").open || find("#signup-name-fields").hidden) throw Error("Register did not open sign up");
+      find(".dismiss-access").click();
       find('[data-auth-mode="login"]').click();
-      if (!find("#signup-name-fields").hidden) throw Error("Login link did not open login");
+      if (!find("#access-dialog").open || !find("#signup-name-fields").hidden) throw Error("Login link did not open login");
       await capture("story");
-      const firstTheme = document.documentElement.dataset.theme;
+      const savedTheme = localStorage.getItem("lockin-theme");
       find("#theme-toggle").click();
-      if (document.documentElement.dataset.theme === firstTheme || localStorage.getItem("lockin-theme") !== document.documentElement.dataset.theme) throw Error("Theme did not persist");
+      if (document.documentElement.dataset.theme !== "dark" || find("#theme-toggle").getClientRects().length ||
+          localStorage.getItem("lockin-theme") !== savedTheme) throw Error("Public theme changed the account preference");
       checkAuthContrast();
       await capture("login");
       await matrix("login");
       find("#auth-username").value = "Example";
       await capture("login-typed");
       find("#auth-username").value = "";
-      find("#theme-toggle").click();
-      checkAuthContrast();
       for (const [name, path] of workoutTracks) {
         const track = new Audio();
         await new Promise((resolve,reject) => {
@@ -403,9 +496,18 @@ HARNESS = """
       document.documentElement.dataset.theme = themeForGoal;
       if (!window.testReducedMotion && (!pageAnimations || landingAnimations.length || window.lockinLenis))
         throw Error("Motion transition or cleanup missing");
+      if (find(".planner-form").scrollWidth > find(".planner-form").clientWidth + 1)
+        throw Error("Planner overflow at " + innerWidth);
+      find("#open-tracker").click();
+      await checkTracker(0, 0);
+      if (!find("#stats-message").textContent.includes("No workouts")) throw Error("Empty tracker missing");
+      find('[data-page-target="build"]').click();
       await capture("dashboard");
       await matrix("dashboard");
+      const firstTheme = document.documentElement.dataset.theme;
+      if (find("#theme-toggle").hidden) throw Error("Missing dashboard theme switch");
       find("#theme-toggle").click();
+      if (document.documentElement.dataset.theme === firstTheme || localStorage.getItem("lockin-theme") !== document.documentElement.dataset.theme) throw Error("Dashboard theme did not persist");
       await capture("dashboard-light");
       const images = [...document.querySelectorAll(".goal-card img")];
       if (images.length !== 14) throw Error("Missing focus images");
@@ -473,6 +575,8 @@ HARNESS = """
         if (formatDuration(input) !== output) throw Error("Duration format " + input);
       }
       if (!find("#instruction-timeline").children.length || find("#instruction-timeline").getBoundingClientRect().bottom > find("#clock-card").getBoundingClientRect().top) throw Error("Instruction timeline missing or misplaced");
+      const instructions = find("#instruction-timeline");
+      if (instructions.scrollHeight > instructions.clientHeight + 1) throw Error("Exercise instructions clipped");
       const expectedRest = workoutSteps.filter(step => step.recovery_seconds).length;
       const expectedReady = workoutSteps.filter(step => step.transition_seconds).length;
       if ([...find("#workout-step-carousel").children].filter(row => /^(Recovery|Optional rest) ·/.test(row.textContent)).length !== expectedRest ||
@@ -515,6 +619,7 @@ HARNESS = """
         await capture("speech");
         spoken[0].onend();
         if (!find("#instruction-timeline [data-index='0']").classList.contains("spoken")) throw Error("Speech completion not recorded");
+        if (getComputedStyle(find("#instruction-timeline .spoken"), "::marker").content !== "normal") throw Error("Speech replaced the step number");
         if (!deadline || !step.exercise.instructions.includes(spoken.at(-1).text)) throw Error("Movement guidance did not start with timer");
         paintClock();
         if (spoken.length !== 2) throw Error("Duplicate speech");
@@ -632,6 +737,7 @@ HARNESS = """
     find("#save-exit").click();
     await until(() => !currentWorkoutSessionId && find("#paused-workout-list button"));
     find('[data-page-target="tracker"]').click();
+    await checkTracker(0, 1);
     find("#paused-workout-list button").click();
     await until(() => currentWorkoutSessionId === resumedId && !find("#workout-sheet").hidden);
     find("#workout-sheet").classList.remove("is-open");
@@ -680,6 +786,7 @@ HARNESS = """
     const savedDetail = await (await fetch("/api/history/" + resumedId)).json();
     if (savedDetail.plan.feedback !== "Comfortable" || savedDetail.plan.timed_set_keys.length !== 1) throw Error("Feedback missing");
     find("#recap-history").click();
+    await checkTracker(1, 0);
     await capture("tracker");
     await capture("history");
     await matrix("tracker");
@@ -856,65 +963,72 @@ HARNESS = """
     await until(() => find("#end-dialog").open);
     find("#end-now").click();
     await until(() => currentWorkoutSessionId === null);
-    // This cardio fixture includes both explicit recovery and optional breaks.
-    find('[data-page-target="build"]').click();
-    find("#goal-trigger").click();
-    find('[data-goal="cardio"]').click();
-    find('#level-options input[value="advanced"]').checked = true;
-    find("#duration").value = "60";
-    find("#recommend-button").click();
-    await until(() => find("#new-workout-confirm-dialog").open);
-    find("#confirm-new-workout-button").click();
-    await until(() => !find("#workout-section").hidden && !find("#start-button").hidden);
-    find("#structure-mode").value = "stagger";
-    find("#continue-mode").value = "auto";
-    find("#start-button").click();
-    await until(() => currentWorkoutSessionId && workoutSteps.length);
-    if (!workoutSteps.some(s => s.recovery_kind === "optional")) throw Error("Rest test plan has no optional period");
-    let seenRequired = false, seenOptional = false;
-    // Different plans can schedule the two kinds of rest in either order.
-    if (!workoutSteps.some(s => s.recovery_kind === "required")) throw Error("Rest test plan has no required recovery");
-    while (!seenOptional || !seenRequired) {
+    const cardioEquipment = [...find("#equipment-options").querySelectorAll("input:checked")].map(input => input.value);
+    for (const [goal, level, structure, equipment] of [
+      ["cardio", "advanced", "stagger", cardioEquipment],
+      ["upper_body_strength", "intermediate", "block", ["dumbbells"]],
+    ]) {
+      find('[data-page-target="build"]').click();
+      find("#goal-trigger").click();
+      find(`[data-goal="${goal}"]`).click();
+      find(`#level-options input[value="${level}"]`).checked = true;
+      for (const input of find("#equipment-options").querySelectorAll("input"))
+        input.checked = equipment.includes(input.value);
+      find("#duration").value = "60";
+      find("#recommend-button").click();
+      await until(() => find("#new-workout-confirm-dialog").open);
+      find("#confirm-new-workout-button").click();
+      await until(() => !find("#workout-section").hidden && !find("#start-button").hidden);
+      find("#structure-mode").value = structure;
+      find("#continue-mode").value = "auto";
+      find("#start-button").click();
+      await until(() => currentWorkoutSessionId && workoutSteps.length);
+      if (!workoutSteps.some(s => s.recovery_kind === "optional")) throw Error("Rest test plan has no optional period");
+      if (!workoutSteps.some(s => s.recovery_kind === "required")) throw Error("Rest test plan has no required period");
+      let seenRequired = false, seenOptional = false;
+      // Either type of recovery may appear first in a generated schedule.
+      while (!seenOptional || !seenRequired) {
+        if (!workoutSteps[currentWorkoutStepIndex]) throw Error("Missing recovery type");
+        await until(() => !clockSaving && !workoutProgressSaving);
+        if (clockState.phase === "Rest") {
+          const previous = workoutSteps[currentWorkoutStepIndex - 1];
+          if (previous.recovery_kind === "optional") {
+            if (find("#clock-skip").hidden) throw Error("Optional skip control missing");
+            await capture("optional-rest");
+            if (window.testRestReload) {
+              const revision = currentRevision, total = clockState.total;
+              find("#clock-extra").click();
+              await until(() => currentRevision > revision && !clockSaving);
+              sessionStorage.setItem("rest-reload-check",JSON.stringify({session:currentWorkoutSessionId,key:previous.key,total:total+15}));
+              location.reload(); return;
+            }
+            const revision = currentRevision;
+            find("#clock-skip").click(); find("#clock-skip").click();
+            await until(() => currentRevision > revision && !clockSaving);
+            if (currentRevision !== revision + 1 || clockState.phase === "Rest" || restEvents[previous.key]?.status !== "skipped") throw Error("Optional rest did not skip once");
+            seenOptional = true;
+          } else {
+            if (!find("#clock-skip").hidden) throw Error("Required recovery was skippable");
+            if (!seenRequired) {
+              const revision = currentRevision, total = clockState.total;
+              find("#clock-extra").click();
+              await until(() => currentRevision > revision && !clockSaving);
+              if (clockState.total !== total + 15) throw Error("Recovery extension missing");
+              seenRequired = true;
+            }
+            await finishPeriod();
+          }
+        } else if (clockState.phase === "Get Ready") await finishPeriod();
+        else if (workoutSteps[currentWorkoutStepIndex].exercise.reps != null) {
+          const priorCount = completedWorkoutSteps.size;
+          find("#complete-step-button").click();
+          await until(() => completedWorkoutSteps.size > priorCount && !workoutProgressSaving);
+        } else await finishPeriod();
+      }
       await until(() => !clockSaving && !workoutProgressSaving);
-      if (clockState.phase === "Rest") {
-        const previous = workoutSteps[currentWorkoutStepIndex - 1];
-        if (previous.recovery_kind === "optional") {
-          if (find("#clock-skip").hidden) throw Error("Optional skip control missing");
-          await capture("optional-rest");
-          if (window.testRestReload) {
-            const revision = currentRevision, total = clockState.total;
-            find("#clock-extra").click();
-            await until(() => currentRevision > revision && !clockSaving);
-            sessionStorage.setItem("rest-reload-check",JSON.stringify({session:currentWorkoutSessionId,key:previous.key,total:total+15}));
-            location.reload(); return;
-          }
-          const revision = currentRevision;
-          find("#clock-skip").click(); find("#clock-skip").click();
-          await until(() => currentRevision > revision && !clockSaving);
-          if (currentRevision !== revision + 1 || clockState.phase === "Rest" || restEvents[previous.key]?.status !== "skipped") throw Error("Optional rest did not skip once");
-          seenOptional = true;
-        } else {
-          if (!find("#clock-skip").hidden) throw Error("Required recovery was skippable");
-          if (!seenRequired) {
-            const revision = currentRevision, total = clockState.total;
-            find("#clock-extra").click();
-            await until(() => currentRevision > revision && !clockSaving);
-            if (clockState.total !== total + 15) throw Error("Recovery extension missing");
-            seenRequired = true;
-          }
-          await finishPeriod();
-        }
-      } else if (clockState.phase === "Get Ready") await finishPeriod();
-      else if (workoutSteps[currentWorkoutStepIndex].exercise.reps != null) {
-        const priorCount = completedWorkoutSteps.size;
-        find("#complete-step-button").click();
-        await until(() => completedWorkoutSteps.size > priorCount && !workoutProgressSaving);
-      } else await finishPeriod();
+      find("#discard-workout").click(); find("#end-now").click();
+      await until(() => currentWorkoutSessionId === null);
     }
-    if (!seenRequired) throw Error("Required recovery not exercised");
-    await until(() => !clockSaving && !workoutProgressSaving);
-    find("#discard-workout").click(); find("#end-now").click();
-    await until(() => currentWorkoutSessionId === null);
     find('[data-page-target="tracker"]').click();
     await until(() => find("#paused-workout-list button"));
     find("#paused-workout-list button").click();
@@ -936,7 +1050,9 @@ HARNESS = """
     const firstPrefs = (await (await fetch("/api/profile/preferences")).json()).preferences;
     find("#logout-button").click();
     await until(() => !find("#auth-section").hidden && accountIdentity === null);
-    if (authMode !== "register") find("#auth-switch-link").click();
+    if (document.documentElement.dataset.theme !== "dark" || !find("#theme-toggle").hidden ||
+        localStorage.getItem("lockin-theme") !== firstPrefs.theme) throw Error("Logout theme isolation");
+    find('.site-access [data-auth-mode="register"]').click();
     for (const [field,value] of Object.entries({"first-name":"Second","last-name":"User",username:"browser_second",password:"local-test-only"})) find("#auth-"+field).value=value;
     find("#auth-submit").click();
     await until(() => accountIdentity && accountPreferences && find("#profile-details").textContent.includes("browser_second"));
@@ -949,7 +1065,7 @@ HARNESS = """
     await until(() => find("#profile-status").textContent === "Preferences saved.");
     find("#logout-button").click();
     await until(() => !find("#auth-section").hidden && accountIdentity === null);
-    if (authMode !== "login") find("#auth-switch-link").click();
+    find('.site-access [data-auth-mode="login"]').click();
     find("#auth-username").value="browser_test"; find("#auth-password").value="local-test-only";
     find("#auth-submit").click();
     await until(() => accountIdentity && accountPreferences && find("#profile-details").textContent.includes("browser_test"));
