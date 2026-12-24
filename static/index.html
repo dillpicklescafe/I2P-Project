@@ -318,6 +318,22 @@
           <div id="stats-chart" class="stats-chart"></div>
         </div>
       </section>
+      <section id="coach-stats" class="stats-section panel" aria-labelledby="coach-stats-title">
+        <div class="section-heading">
+          <h2 id="coach-stats-title">LockIn Coach Stats</h2>
+          <select id="coach-range" aria-label="Coach date range">
+            <option value="7">7 Days</option><option value="30">30 Days</option>
+            <option value="3m">3 Months</option><option value="1y">1 Year</option>
+            <option value="all" selected>All Time</option>
+          </select>
+        </div>
+        <div role="tablist" aria-label="Coach mode">
+          <button role="tab" id="coach-learn" aria-controls="coach-panel" aria-selected="true">Learn</button>
+          <button role="tab" id="coach-train" aria-controls="coach-panel" aria-selected="false" tabindex="-1">Train</button>
+        </div>
+        <p id="coach-stats-status" class="field-hint" role="status"></p>
+        <div id="coach-panel" role="tabpanel" aria-labelledby="coach-learn"></div>
+      </section>
     <section id="paused-workouts-section" class="history-section paused-workouts-section" hidden aria-labelledby="paused-workouts-title">
       <div class="section-heading">
         <div>

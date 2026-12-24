@@ -1,0 +1,3278 @@
+[
+  {
+    "theme": "dark",
+    "width": 1440,
+    "results": [
+      {
+        "label": "Bar",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Bar",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Bench",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Bench",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Chair",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Chair",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Dumbbells",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Dumbbells",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Resistance Band",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Resistance Band",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Step",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Step",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Wall",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Wall",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "No equipment",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "No equipment",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Chest",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Chest",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Triceps",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Triceps",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Shoulders",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Shoulders",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Back",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Back",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Biceps",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Biceps",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Abs / Core",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Abs / Core",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Quads",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Quads",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Glutes",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Glutes",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Hamstrings",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Hamstrings",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Calves",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Calves",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Hips",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Hips",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Hip Flexors",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Hip Flexors",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Legs",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Legs",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Full Body",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Full Body",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Cardio",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Cardio",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Forearms",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Forearms",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Inner Thighs",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Inner Thighs",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Neck",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Neck",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Arms",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Arms",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Spine",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Spine",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      }
+    ],
+    "controls": [],
+    "save": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(104, 81, 133)",
+      "border": "0px none rgb(255, 255, 255)",
+      "outline": "none",
+      "ratio": 6.764866520219867
+    },
+    "overflow": false,
+    "focus": "none",
+    "keyboardFocus": {
+      "visible": true,
+      "outline": "solid",
+      "width": 3,
+      "label": "Bench"
+    }
+  },
+  {
+    "theme": "dark",
+    "width": 768,
+    "results": [
+      {
+        "label": "Bar",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Bar",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Bench",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Bench",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Chair",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Chair",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Dumbbells",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Dumbbells",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Resistance Band",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Resistance Band",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Step",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Step",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Wall",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Wall",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "No equipment",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "No equipment",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Chest",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Chest",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Triceps",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Triceps",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Shoulders",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Shoulders",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Back",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Back",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Biceps",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Biceps",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Abs / Core",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Abs / Core",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Quads",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Quads",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Glutes",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Glutes",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Hamstrings",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Hamstrings",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Calves",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Calves",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Hips",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Hips",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Hip Flexors",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Hip Flexors",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Legs",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Legs",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Full Body",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Full Body",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Cardio",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Cardio",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Forearms",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Forearms",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Inner Thighs",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Inner Thighs",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Neck",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Neck",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Arms",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Arms",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Spine",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Spine",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      }
+    ],
+    "controls": [],
+    "save": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(104, 81, 133)",
+      "border": "0px none rgb(255, 255, 255)",
+      "outline": "none",
+      "ratio": 6.764866520219867
+    },
+    "overflow": false,
+    "focus": "solid"
+  },
+  {
+    "theme": "dark",
+    "width": 390,
+    "results": [
+      {
+        "label": "Bar",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Bar",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Bench",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Bench",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Chair",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Chair",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Dumbbells",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Dumbbells",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Resistance Band",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Resistance Band",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Step",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Step",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Wall",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Wall",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "No equipment",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "No equipment",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Chest",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Chest",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Triceps",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Triceps",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Shoulders",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Shoulders",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Back",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Back",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Biceps",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Biceps",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Abs / Core",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Abs / Core",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Quads",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Quads",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Glutes",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Glutes",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Hamstrings",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Hamstrings",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Calves",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Calves",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Hips",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Hips",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Hip Flexors",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Hip Flexors",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Legs",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Legs",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Full Body",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Full Body",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Cardio",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Cardio",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Forearms",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Forearms",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Inner Thighs",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Inner Thighs",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Neck",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Neck",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Arms",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Arms",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Spine",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Spine",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      }
+    ],
+    "controls": [],
+    "save": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(104, 81, 133)",
+      "border": "0px none rgb(255, 255, 255)",
+      "outline": "none",
+      "ratio": 6.764866520219867
+    },
+    "overflow": false,
+    "focus": "solid"
+  },
+  {
+    "theme": "dark",
+    "width": 320,
+    "results": [
+      {
+        "label": "Bar",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Bar",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Bench",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Bench",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Chair",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Chair",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Dumbbells",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Dumbbells",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Resistance Band",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Resistance Band",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Step",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Step",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Wall",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Wall",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "No equipment",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "No equipment",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Chest",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Chest",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Triceps",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Triceps",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Shoulders",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Shoulders",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Back",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Back",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Biceps",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Biceps",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Abs / Core",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Abs / Core",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Quads",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Quads",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Glutes",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Glutes",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Hamstrings",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Hamstrings",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Calves",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Calves",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Hips",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Hips",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Hip Flexors",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Hip Flexors",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Legs",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Legs",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Full Body",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Full Body",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Cardio",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Cardio",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Forearms",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Forearms",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Inner Thighs",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Inner Thighs",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Neck",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Neck",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Arms",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Arms",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Spine",
+        "selected": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Spine",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      }
+    ],
+    "controls": [],
+    "save": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(104, 81, 133)",
+      "border": "0px none rgb(255, 255, 255)",
+      "outline": "none",
+      "ratio": 6.764866520219867
+    },
+    "overflow": false,
+    "focus": "solid"
+  },
+  {
+    "theme": "light",
+    "width": 1440,
+    "results": [
+      {
+        "label": "Bar",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Bar",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Bench",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Bench",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Chair",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Chair",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Dumbbells",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Dumbbells",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Resistance Band",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Resistance Band",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Step",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Step",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Wall",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Wall",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "No equipment",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "No equipment",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Chest",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Chest",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Triceps",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Triceps",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Shoulders",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Shoulders",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Back",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Back",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Biceps",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Biceps",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Abs / Core",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Abs / Core",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Quads",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Quads",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Glutes",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Glutes",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Hamstrings",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Hamstrings",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Calves",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Calves",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Hips",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Hips",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Hip Flexors",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Hip Flexors",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Legs",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Legs",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Full Body",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Full Body",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Cardio",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Cardio",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Forearms",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Forearms",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Inner Thighs",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Inner Thighs",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Neck",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Neck",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Arms",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Arms",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Spine",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(230, 221, 236)",
+        "ratio": 9.798627558093076
+      },
+      {
+        "label": "Spine",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      }
+    ],
+    "controls": [],
+    "save": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(104, 81, 133)",
+      "border": "0px none rgb(255, 255, 255)",
+      "outline": "none",
+      "ratio": 6.764866520219867
+    },
+    "overflow": false,
+    "focus": "solid",
+    "keyboardFocus": {
+      "visible": true,
+      "outline": "solid",
+      "width": 3,
+      "label": "Bench"
+    }
+  },
+  {
+    "theme": "light",
+    "width": 768,
+    "results": [
+      {
+        "label": "Bar",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Bar",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Bench",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Bench",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Chair",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Chair",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Dumbbells",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Dumbbells",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Resistance Band",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Resistance Band",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Step",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Step",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Wall",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Wall",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "No equipment",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "No equipment",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Chest",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Chest",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Triceps",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Triceps",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Shoulders",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Shoulders",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Back",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Back",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Biceps",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Biceps",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Abs / Core",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Abs / Core",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Quads",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Quads",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Glutes",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Glutes",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Hamstrings",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Hamstrings",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Calves",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Calves",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Hips",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Hips",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Hip Flexors",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Hip Flexors",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Legs",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Legs",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Full Body",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Full Body",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Cardio",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Cardio",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Forearms",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Forearms",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Inner Thighs",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Inner Thighs",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Neck",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Neck",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Arms",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Arms",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Spine",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Spine",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      }
+    ],
+    "controls": [],
+    "save": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(104, 81, 133)",
+      "border": "0px none rgb(255, 255, 255)",
+      "outline": "none",
+      "ratio": 6.764866520219867
+    },
+    "overflow": false,
+    "focus": "solid"
+  },
+  {
+    "theme": "light",
+    "width": 390,
+    "results": [
+      {
+        "label": "Bar",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Bar",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Bench",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Bench",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Chair",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Chair",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Dumbbells",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Dumbbells",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Resistance Band",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Resistance Band",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Step",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Step",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Wall",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Wall",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "No equipment",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "No equipment",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Chest",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Chest",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Triceps",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Triceps",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Shoulders",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Shoulders",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Back",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Back",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Biceps",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Biceps",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Abs / Core",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Abs / Core",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Quads",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Quads",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Glutes",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Glutes",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Hamstrings",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Hamstrings",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Calves",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Calves",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Hips",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Hips",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Hip Flexors",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Hip Flexors",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Legs",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Legs",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Full Body",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Full Body",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Cardio",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Cardio",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Forearms",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Forearms",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Inner Thighs",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Inner Thighs",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Neck",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Neck",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Arms",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Arms",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Spine",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Spine",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      }
+    ],
+    "controls": [],
+    "save": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(104, 81, 133)",
+      "border": "0px none rgb(255, 255, 255)",
+      "outline": "none",
+      "ratio": 6.764866520219867
+    },
+    "overflow": false,
+    "focus": "solid"
+  },
+  {
+    "theme": "light",
+    "width": 320,
+    "results": [
+      {
+        "label": "Bar",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Bar",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Bench",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Bench",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Chair",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Chair",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Dumbbells",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Dumbbells",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Resistance Band",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Resistance Band",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Step",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Step",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Wall",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Wall",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "No equipment",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "No equipment",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Chest",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Chest",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Triceps",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Triceps",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Shoulders",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Shoulders",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Back",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Back",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Biceps",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Biceps",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Abs / Core",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Abs / Core",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Quads",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Quads",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Glutes",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Glutes",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Hamstrings",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Hamstrings",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Calves",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Calves",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Hips",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Hips",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Hip Flexors",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Hip Flexors",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Legs",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Legs",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Full Body",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Full Body",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Cardio",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Cardio",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Forearms",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Forearms",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Inner Thighs",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Inner Thighs",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Neck",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Neck",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Arms",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Arms",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      },
+      {
+        "label": "Spine",
+        "selected": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Spine",
+        "selected": true,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607
+      }
+    ],
+    "controls": [],
+    "save": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(104, 81, 133)",
+      "border": "0px none rgb(255, 255, 255)",
+      "outline": "none",
+      "ratio": 6.764866520219867
+    },
+    "overflow": false,
+    "focus": "solid"
+  }
+]

@@ -1,7 +1,6 @@
 import { canTransition, reorder, SessionMachine } from "./session.mjs";
 import { skeleton } from "./skeleton.mjs";
 import { evaluateRule } from "./rules.mjs";
-import { drawProgress, trackingLabel } from "./progress.mjs";
 import { Camera } from "./camera.mjs";
 import { Analyzer, movements, sample } from "./analysis.mjs";
 import { ActivityMonitor } from "./activity-monitor.mjs";
@@ -1201,7 +1200,6 @@ function render() {
   el("confirm-continue").hidden = phase !== "inactivity-confirmation";
   el("confirm-continue").textContent = "Continue Practice";
   document.body.classList.toggle("coach-practicing", practicing);
-  el("recent").hidden = practicing;
   el("camera").hidden =
     phase === "summary" ||
     Boolean(run?.demo) ||
@@ -1307,6 +1305,7 @@ el("begin").onclick = () => {
     setOpen: true,
     data: {
       mode: el("mode").value,
+      startedAt: new Date().toISOString(),
       autoProgression: el("automatic-progression").checked,
       sequence: seq,
       targets,
@@ -1395,7 +1394,9 @@ function finish(restoring = false, completed = false) {
   stop("Session ended");
   el("inspector").open = false;
   setPhase("summary");
-  if (restoring) completed = run.data.autoProgression && run.data.items.every(entry => entry.sets >= run.data.targets.sets);
+  const allSetsDone = run.data.autoProgression && run.data.items.every(entry => entry.sets >= run.data.targets.sets);
+  completed = allSetsDone && (restoring ? run.data.completed ?? true : completed);
+  run.data.completed = Boolean(completed);
   el("summary-title").textContent = run.demo ? "Sample practice" : completed ? "Workout complete!" : "Review your practice";
   phaseMessage = completed
     ? "Workout complete. Review and save your session."
@@ -1430,39 +1431,6 @@ function finish(restoring = false, completed = false) {
   if (!restoring) saveDraft();
 }
 el("end").onclick = () => finish();
-function summary(d) {
-  const activeSeconds = Math.round(
-    d.items.reduce((sum, item) => sum + item.ms, 0) / 1000,
-  );
-  return (
-    d.mode +
-    " practice · " +
-    activeSeconds +
-    " seconds active. " +
-    d.items
-      .map(
-        (v, i) =>
-          movements[d.sequence[i]].name +
-          ": " +
-          v.count +
-          " observed cycles, manual adjustment " +
-          v.adjust +
-          ", " +
-          v.sets +
-          " ended sets, " +
-          Math.round(v.observed / 1000) +
-          " s tracked, " +
-          Math.round(v.ms / 1000) +
-          " s active, " +
-          v.losses +
-          " tracking interruptions. " +
-          Math.round(Math.max(0, v.ms - v.observed) / 1000) +
-          " seconds without an assessed movement interval. " +
-          trackingLabel([v]),
-      )
-      .join(" | ")
-  );
-}
 async function api(body) {
   const headers = {
     "X-LockIn-Coach": document.querySelector('meta[name="coach-context"]')
@@ -1646,11 +1614,10 @@ el("persona").onchange = () => {
 };
 el("voice").onchange = () => feedback.cancel();
 function showRecords() {
-  const sessions = records.filter((r) => r.kind === "session");
-  el("history").replaceChildren();
   el("drafts").replaceChildren();
   el("presets").replaceChildren();
   for (const r of records) {
+    if (!["preset", "draft"].includes(r.kind)) continue;
     const d = r.data,
       div = document.createElement("div");
     const del = button("Delete", () => {
@@ -1674,7 +1641,7 @@ function showRecords() {
       el("presets").append(div);
     }
     if (r.kind === "draft" && r.id !== run?.id) {
-      div.textContent = "Unfinished " + d.mode + " practice ";
+      div.textContent = (d.mode === "Exercise" ? "Train" : "Learn") + " · " + d.sequence.map(id => movements[id].name).join(" + ") + " · " + r.updated + " UTC ";
       div.append(
         button("Resume draft", () => {
           if (run) return;
@@ -1727,45 +1694,7 @@ function showRecords() {
       );
       el("drafts").append(div);
     }
-    if (
-      r.kind === "session" &&
-      (!el("date-filter").value ||
-        r.updated.startsWith(el("date-filter").value)) &&
-      (!el("exercise-filter").value ||
-        d.sequence.includes(Number(el("exercise-filter").value))) &&
-      ["All", d.mode].includes(el("filter").value)
-    ) {
-      const entry = document.createElement("details"),
-        heading = document.createElement("summary"),
-        description = document.createElement("p");
-      heading.textContent =
-        r.updated +
-        " UTC | " +
-        d.mode +
-        " | " +
-        d.sequence.map((id) => movements[id].name).join(", ");
-      description.textContent = summary(d) + (d.notes ? " | " + d.notes : "");
-      entry.append(heading, description, del);
-      div.append(entry);
-      el("history").append(div);
-    }
   }
-  if (!el("history").children.length)
-    el("history").textContent = "No saved sessions for this view.";
-  const recent = sessions[0];
-  el("recent").textContent = recent
-    ? "Last saved practice: " +
-      recent.data.mode +
-      " | " +
-      recent.data.sequence.map((id) => movements[id].name).join(", ")
-    : "Your first saved practice will appear here.";
-  drawProgress(
-    el("progress"),
-    sessions,
-    Number(el("period").value),
-    el("exercise-filter").value,
-    el("progress-date").value || undefined,
-  );
 }
 async function reload() {
   try {
@@ -1776,15 +1705,6 @@ async function reload() {
     notice(e.message);
   }
 }
-el("date-filter").onchange =
-  el("exercise-filter").onchange =
-  el("filter").onchange =
-  el("progress-date").onchange =
-  el("period").onchange =
-    showRecords;
-el("clear").onclick = () => {
-  if (confirm("Clear all saved Coach sessions?")) act({ op: "clear" });
-};
 function buildGallery() {
   const recorded = recordedCoaches(feedback.assets);
   for (const [name, details] of Object.entries(characters)) {
@@ -1842,7 +1762,6 @@ function buildGallery() {
   }
 }
 async function init() {
-  el("progress-date").value = new Date().toISOString().slice(0, 10);
   render();
   try {
     feedback.assets = await (await fetch("/static/coach/assets.json")).json();

@@ -1,0 +1,2108 @@
+[
+  {
+    "theme": "dark",
+    "width": 1440,
+    "results": [
+      {
+        "label": "Bar",
+        "selected": false,
+        "width": 122.953125,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Bar",
+        "selected": true,
+        "width": 122.953125,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Bench",
+        "selected": false,
+        "width": 122.953125,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Bench",
+        "selected": true,
+        "width": 122.953125,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Chair",
+        "selected": false,
+        "width": 122.96875,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Chair",
+        "selected": true,
+        "width": 122.96875,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Dumbbells",
+        "selected": false,
+        "width": 122.953125,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Dumbbells",
+        "selected": true,
+        "width": 122.953125,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Resistance Band",
+        "selected": false,
+        "width": 122.953125,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Resistance Band",
+        "selected": true,
+        "width": 122.953125,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Step",
+        "selected": false,
+        "width": 122.953125,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Step",
+        "selected": true,
+        "width": 122.953125,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Wall",
+        "selected": false,
+        "width": 122.953125,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Wall",
+        "selected": true,
+        "width": 122.953125,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      }
+    ],
+    "controls": [
+      {
+        "label": "profile-goal",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "profile-level",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "profile-duration",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "profile-style",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "profile-continue",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Save workout defaults",
+        "disabled": false,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(104, 81, 133)",
+        "opacity": "1",
+        "ratio": 6.764866520219867
+      },
+      {
+        "label": "profile-voice",
+        "disabled": true,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "0.7",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "profile-track",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "More audio settings",
+        "disabled": false,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(107, 107, 107)",
+        "opacity": "1",
+        "ratio": 5.32921162976606
+      },
+      {
+        "label": "profile-theme",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "profile-logout",
+        "disabled": false,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(107, 107, 107)",
+        "opacity": "1",
+        "ratio": 5.32921162976606
+      }
+    ],
+    "save": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(104, 81, 133)",
+      "border": "0px none rgb(255, 255, 255)",
+      "outline": "none",
+      "ratio": 6.764866520219867
+    },
+    "overflow": false,
+    "focus": "none",
+    "keyboardFocus": {
+      "visible": true,
+      "outline": "solid",
+      "width": 3,
+      "label": "bench"
+    },
+    "saveHover": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(80, 60, 105)",
+      "ratio": 9.582817358306496
+    },
+    "saveFocus": {
+      "isSave": true,
+      "visible": true,
+      "outline": "solid",
+      "width": 3
+    }
+  },
+  {
+    "theme": "dark",
+    "width": 768,
+    "results": [
+      {
+        "label": "Bar",
+        "selected": false,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Bar",
+        "selected": true,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Bench",
+        "selected": false,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Bench",
+        "selected": true,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Chair",
+        "selected": false,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Chair",
+        "selected": true,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Dumbbells",
+        "selected": false,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Dumbbells",
+        "selected": true,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Resistance Band",
+        "selected": false,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Resistance Band",
+        "selected": true,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Step",
+        "selected": false,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Step",
+        "selected": true,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Wall",
+        "selected": false,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Wall",
+        "selected": true,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      }
+    ],
+    "controls": [
+      {
+        "label": "profile-goal",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "profile-level",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "profile-duration",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "profile-style",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "profile-continue",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Save workout defaults",
+        "disabled": false,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(104, 81, 133)",
+        "opacity": "1",
+        "ratio": 6.764866520219867
+      },
+      {
+        "label": "profile-voice",
+        "disabled": true,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "0.7",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "profile-track",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "More audio settings",
+        "disabled": false,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(107, 107, 107)",
+        "opacity": "1",
+        "ratio": 5.32921162976606
+      },
+      {
+        "label": "profile-theme",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "profile-logout",
+        "disabled": false,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(107, 107, 107)",
+        "opacity": "1",
+        "ratio": 5.32921162976606
+      }
+    ],
+    "save": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(104, 81, 133)",
+      "border": "0px none rgb(255, 255, 255)",
+      "outline": "solid",
+      "ratio": 6.764866520219867
+    },
+    "overflow": false,
+    "focus": "solid"
+  },
+  {
+    "theme": "dark",
+    "width": 390,
+    "results": [
+      {
+        "label": "Bar",
+        "selected": false,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Bar",
+        "selected": true,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Bench",
+        "selected": false,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Bench",
+        "selected": true,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Chair",
+        "selected": false,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Chair",
+        "selected": true,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Dumbbells",
+        "selected": false,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Dumbbells",
+        "selected": true,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Resistance Band",
+        "selected": false,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Resistance Band",
+        "selected": true,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Step",
+        "selected": false,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Step",
+        "selected": true,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Wall",
+        "selected": false,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Wall",
+        "selected": true,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      }
+    ],
+    "controls": [
+      {
+        "label": "profile-goal",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "profile-level",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "profile-duration",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "profile-style",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "profile-continue",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Save workout defaults",
+        "disabled": false,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(104, 81, 133)",
+        "opacity": "1",
+        "ratio": 6.764866520219867
+      },
+      {
+        "label": "profile-voice",
+        "disabled": true,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "0.7",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "profile-track",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "More audio settings",
+        "disabled": false,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(107, 107, 107)",
+        "opacity": "1",
+        "ratio": 5.32921162976606
+      },
+      {
+        "label": "profile-theme",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "profile-logout",
+        "disabled": false,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(107, 107, 107)",
+        "opacity": "1",
+        "ratio": 5.32921162976606
+      }
+    ],
+    "save": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(104, 81, 133)",
+      "border": "0px none rgb(255, 255, 255)",
+      "outline": "solid",
+      "ratio": 6.764866520219867
+    },
+    "overflow": false,
+    "focus": "solid"
+  },
+  {
+    "theme": "dark",
+    "width": 320,
+    "results": [
+      {
+        "label": "Bar",
+        "selected": false,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Bar",
+        "selected": true,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Bench",
+        "selected": false,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Bench",
+        "selected": true,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Chair",
+        "selected": false,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Chair",
+        "selected": true,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Dumbbells",
+        "selected": false,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Dumbbells",
+        "selected": true,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Resistance Band",
+        "selected": false,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Resistance Band",
+        "selected": true,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Step",
+        "selected": false,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Step",
+        "selected": true,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Wall",
+        "selected": false,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "ratio": 4.9724053235052255,
+        "icon": 4.9724053235052255,
+        "indicator": "none"
+      },
+      {
+        "label": "Wall",
+        "selected": true,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      }
+    ],
+    "controls": [
+      {
+        "label": "profile-goal",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "profile-level",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "profile-duration",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "profile-style",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "profile-continue",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "Save workout defaults",
+        "disabled": false,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(104, 81, 133)",
+        "opacity": "1",
+        "ratio": 6.764866520219867
+      },
+      {
+        "label": "profile-voice",
+        "disabled": true,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "0.7",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "profile-track",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "More audio settings",
+        "disabled": false,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(107, 107, 107)",
+        "opacity": "1",
+        "ratio": 5.32921162976606
+      },
+      {
+        "label": "profile-theme",
+        "disabled": false,
+        "fg": "rgb(252, 248, 255)",
+        "bg": "rgb(117, 103, 131)",
+        "opacity": "1",
+        "ratio": 4.9724053235052255
+      },
+      {
+        "label": "profile-logout",
+        "disabled": false,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(107, 107, 107)",
+        "opacity": "1",
+        "ratio": 5.32921162976606
+      }
+    ],
+    "save": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(104, 81, 133)",
+      "border": "0px none rgb(255, 255, 255)",
+      "outline": "solid",
+      "ratio": 6.764866520219867
+    },
+    "overflow": false,
+    "focus": "solid"
+  },
+  {
+    "theme": "light",
+    "width": 1440,
+    "results": [
+      {
+        "label": "Bar",
+        "selected": false,
+        "width": 122.953125,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Bar",
+        "selected": true,
+        "width": 122.953125,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Bench",
+        "selected": false,
+        "width": 122.953125,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Bench",
+        "selected": true,
+        "width": 122.953125,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Chair",
+        "selected": false,
+        "width": 122.96875,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Chair",
+        "selected": true,
+        "width": 122.96875,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Dumbbells",
+        "selected": false,
+        "width": 122.953125,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Dumbbells",
+        "selected": true,
+        "width": 122.953125,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Resistance Band",
+        "selected": false,
+        "width": 122.953125,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Resistance Band",
+        "selected": true,
+        "width": 122.953125,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Step",
+        "selected": false,
+        "width": 122.953125,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Step",
+        "selected": true,
+        "width": 122.953125,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Wall",
+        "selected": false,
+        "width": 122.953125,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Wall",
+        "selected": true,
+        "width": 122.953125,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      }
+    ],
+    "controls": [
+      {
+        "label": "profile-goal",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "profile-level",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "profile-duration",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "profile-style",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "profile-continue",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Save workout defaults",
+        "disabled": false,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(80, 60, 105)",
+        "opacity": "1",
+        "ratio": 9.582817358306496
+      },
+      {
+        "label": "profile-voice",
+        "disabled": true,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "0.7",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "profile-track",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "More audio settings",
+        "disabled": false,
+        "fg": "rgb(0, 0, 0)",
+        "bg": "rgb(240, 240, 240)",
+        "opacity": "1",
+        "ratio": 18.427342383975944
+      },
+      {
+        "label": "profile-theme",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "profile-logout",
+        "disabled": false,
+        "fg": "rgb(0, 0, 0)",
+        "bg": "rgb(240, 240, 240)",
+        "opacity": "1",
+        "ratio": 18.427342383975944
+      }
+    ],
+    "save": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(80, 60, 105)",
+      "border": "0px none rgb(255, 255, 255)",
+      "outline": "solid",
+      "ratio": 9.582817358306496
+    },
+    "overflow": false,
+    "focus": "solid",
+    "keyboardFocus": {
+      "visible": true,
+      "outline": "solid",
+      "width": 3,
+      "label": "bench"
+    },
+    "saveHover": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(80, 60, 105)",
+      "ratio": 9.582817358306496
+    },
+    "saveFocus": {
+      "isSave": true,
+      "visible": true,
+      "outline": "solid",
+      "width": 3
+    }
+  },
+  {
+    "theme": "light",
+    "width": 768,
+    "results": [
+      {
+        "label": "Bar",
+        "selected": false,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Bar",
+        "selected": true,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Bench",
+        "selected": false,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Bench",
+        "selected": true,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Chair",
+        "selected": false,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Chair",
+        "selected": true,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Dumbbells",
+        "selected": false,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Dumbbells",
+        "selected": true,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Resistance Band",
+        "selected": false,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Resistance Band",
+        "selected": true,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Step",
+        "selected": false,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Step",
+        "selected": true,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Wall",
+        "selected": false,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Wall",
+        "selected": true,
+        "width": 119.234375,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      }
+    ],
+    "controls": [
+      {
+        "label": "profile-goal",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "profile-level",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "profile-duration",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "profile-style",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "profile-continue",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Save workout defaults",
+        "disabled": false,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(104, 81, 133)",
+        "opacity": "1",
+        "ratio": 6.764866520219867
+      },
+      {
+        "label": "profile-voice",
+        "disabled": true,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "0.7",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "profile-track",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "More audio settings",
+        "disabled": false,
+        "fg": "rgb(0, 0, 0)",
+        "bg": "rgb(240, 240, 240)",
+        "opacity": "1",
+        "ratio": 18.427342383975944
+      },
+      {
+        "label": "profile-theme",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "profile-logout",
+        "disabled": false,
+        "fg": "rgb(0, 0, 0)",
+        "bg": "rgb(240, 240, 240)",
+        "opacity": "1",
+        "ratio": 18.427342383975944
+      }
+    ],
+    "save": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(104, 81, 133)",
+      "border": "0px none rgb(255, 255, 255)",
+      "outline": "solid",
+      "ratio": 6.764866520219867
+    },
+    "overflow": false,
+    "focus": "solid"
+  },
+  {
+    "theme": "light",
+    "width": 390,
+    "results": [
+      {
+        "label": "Bar",
+        "selected": false,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Bar",
+        "selected": true,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Bench",
+        "selected": false,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Bench",
+        "selected": true,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Chair",
+        "selected": false,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Chair",
+        "selected": true,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Dumbbells",
+        "selected": false,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Dumbbells",
+        "selected": true,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Resistance Band",
+        "selected": false,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Resistance Band",
+        "selected": true,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Step",
+        "selected": false,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Step",
+        "selected": true,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Wall",
+        "selected": false,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Wall",
+        "selected": true,
+        "width": 139.5,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      }
+    ],
+    "controls": [
+      {
+        "label": "profile-goal",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "profile-level",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "profile-duration",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "profile-style",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "profile-continue",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Save workout defaults",
+        "disabled": false,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(104, 81, 133)",
+        "opacity": "1",
+        "ratio": 6.764866520219867
+      },
+      {
+        "label": "profile-voice",
+        "disabled": true,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "0.7",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "profile-track",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "More audio settings",
+        "disabled": false,
+        "fg": "rgb(0, 0, 0)",
+        "bg": "rgb(240, 240, 240)",
+        "opacity": "1",
+        "ratio": 18.427342383975944
+      },
+      {
+        "label": "profile-theme",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "profile-logout",
+        "disabled": false,
+        "fg": "rgb(0, 0, 0)",
+        "bg": "rgb(240, 240, 240)",
+        "opacity": "1",
+        "ratio": 18.427342383975944
+      }
+    ],
+    "save": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(104, 81, 133)",
+      "border": "0px none rgb(255, 255, 255)",
+      "outline": "solid",
+      "ratio": 6.764866520219867
+    },
+    "overflow": false,
+    "focus": "solid"
+  },
+  {
+    "theme": "light",
+    "width": 320,
+    "results": [
+      {
+        "label": "Bar",
+        "selected": false,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Bar",
+        "selected": true,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Bench",
+        "selected": false,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Bench",
+        "selected": true,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Chair",
+        "selected": false,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Chair",
+        "selected": true,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Dumbbells",
+        "selected": false,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Dumbbells",
+        "selected": true,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Resistance Band",
+        "selected": false,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Resistance Band",
+        "selected": true,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Step",
+        "selected": false,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Step",
+        "selected": true,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      },
+      {
+        "label": "Wall",
+        "selected": false,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "ratio": 12.37738161712565,
+        "icon": 12.37738161712565,
+        "indicator": "none"
+      },
+      {
+        "label": "Wall",
+        "selected": true,
+        "width": 221,
+        "height": 104,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(73, 53, 86)",
+        "ratio": 10.898267138338607,
+        "icon": 10.898267138338607,
+        "indicator": "grid"
+      }
+    ],
+    "controls": [
+      {
+        "label": "profile-goal",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "profile-level",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "profile-duration",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "profile-style",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "profile-continue",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "Save workout defaults",
+        "disabled": false,
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(104, 81, 133)",
+        "opacity": "1",
+        "ratio": 6.764866520219867
+      },
+      {
+        "label": "profile-voice",
+        "disabled": true,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "0.7",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "profile-track",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "More audio settings",
+        "disabled": false,
+        "fg": "rgb(0, 0, 0)",
+        "bg": "rgb(240, 240, 240)",
+        "opacity": "1",
+        "ratio": 18.427342383975944
+      },
+      {
+        "label": "profile-theme",
+        "disabled": false,
+        "fg": "rgb(56, 45, 67)",
+        "bg": "rgb(252, 249, 253)",
+        "opacity": "1",
+        "ratio": 12.37738161712565
+      },
+      {
+        "label": "profile-logout",
+        "disabled": false,
+        "fg": "rgb(0, 0, 0)",
+        "bg": "rgb(240, 240, 240)",
+        "opacity": "1",
+        "ratio": 18.427342383975944
+      }
+    ],
+    "save": {
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(104, 81, 133)",
+      "border": "0px none rgb(255, 255, 255)",
+      "outline": "solid",
+      "ratio": 6.764866520219867
+    },
+    "overflow": false,
+    "focus": "solid"
+  }
+]

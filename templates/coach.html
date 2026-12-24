@@ -28,17 +28,16 @@
         <h1>Coach</h1>
         <nav aria-label="Coach navigation">
           <a href="#setup">Practice setup</a>
-          <a href="#sessions-title">My sessions</a>
-          <a href="#progress-title">My progress</a>
+          <a href="/#coach-stats">Workout Stats</a>
         </nav>
-        <p id="recent" hidden></p>
       </header>
       <section id="setup" aria-label="Practice setup">
+        <div id="drafts"></div>
         <div class="row">
           <label
             >Mode<select id="mode">
               <option>Learn</option>
-              <option>Exercise</option>
+              <option value="Exercise">Train</option>
             </select></label
           ><label
             >Movement<select id="move">
@@ -277,38 +276,6 @@
           >Learning notes<textarea maxlength="800" id="notes"></textarea></label
         ><button id="save">Save Practice</button
         ><button id="discard">Discard Practice</button>
-      </section>
-      <section id="session-records">
-        <h2 id="sessions-title">My sessions</h2>
-        <div id="drafts"></div>
-        <label
-          >View<select id="filter">
-            <option>All</option>
-            <option>Learn</option>
-            <option>Exercise</option>
-          </select></label
-        ><label
-          >Exercise filter<select id="exercise-filter">
-            <option value="">All movements</option>
-            <option value="4">Push-up</option>
-            <option value="11">Squat</option>
-            <option value="17">Plank</option>
-          </select></label
-        ><label>Session date<input type="date" id="date-filter" /></label>
-        <div id="history"></div>
-        <button id="clear">Clear Coach history</button>
-        <h2 id="progress-title">My progress</h2>
-        <label
-          >Period<select id="period">
-            <option value="1">Day</option>
-            <option value="7">Week</option>
-            <option value="30">Month</option>
-          </select></label
-        >
-        <label
-          >Calendar date (UTC)<input id="progress-date" type="date"
-        /></label>
-        <div id="progress"></div>
       </section>
       <p id="notice" role="status"></p>
     </main>

@@ -92,6 +92,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   };
   const click = (id) =>
     ev("document.getElementById(" + JSON.stringify(id) + ").click()");
+  const saved = `(async()=>{const headers={"X-LockIn-Coach":document.querySelector('meta[name="coach-context"]').content};
+    return (await(await fetch("/api/coach",{headers})).json()).records.filter(r=>r.kind==="session")})()`;
+  const savedCheck = condition => `(async()=>{const rows=await ${saved};return ${condition}})()`;
   await send("Network.enable");
   await until('document.querySelector("#lesson img,#lesson video")!==null');
   assert(await ev('!document.querySelector("#video").srcObject'));
@@ -121,7 +124,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       'document.querySelector("#characters").textContent.includes("Nova · Favorite")',
     );
     await send("Page.reload");
-    await until('document.querySelector("#persona").value==="Nova"');
+    await until('document.querySelector("#persona")?.value==="Nova"');
     await until('document.querySelector("#lesson img")!==null');
   }
   if (!process.env.COACH_CAMERA_ONLY) {
@@ -621,11 +624,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     );
     await click("save");
     await until(
-      'document.querySelector("#history")?.textContent.includes("2 observed cycles, manual adjustment 1, 1 ended sets")',
+      savedCheck("rows.some(r=>r.data.items.some(item=>item.count===2 && item.adjust===1 && item.sets===1))"),
     );
     await send("Page.reload");
     await until(
-      'document.querySelector("#history")?.textContent.includes("2 observed cycles, manual adjustment 1, 1 ended sets")',
+      savedCheck("rows.some(r=>r.data.items.some(item=>item.count===2 && item.adjust===1 && item.sets===1))"),
     );
     // Backgrounding still releases the camera and requires an explicit restart.
     await ev(`navigator.mediaDevices.getUserMedia = async () => {
@@ -794,14 +797,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   );
   assert(await ev('!document.querySelector("#video").srcObject'));
   await click("save");
-  await until(
-    'document.querySelector("#history").textContent.includes("1 ended sets")',
-  );
-  assert(
-    await ev(
-      'document.querySelector("#history").textContent.includes("No camera frames assessed")',
-    ),
-  );
+  await until(savedCheck("rows.some(r=>r.data.items.some(item=>item.sets===1 && item.adjust===2 && item.cameraFrames===0))"));
+  assert(await ev('!document.querySelector("#history,#progress,#session-records")'));
   await ev(
     'document.querySelector("#inspector").open=false;window.scrollTo(0,0)',
   );
@@ -841,22 +838,6 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         JSON.stringify(value) +
         ';n.dispatchEvent(new Event("change"));})()',
     );
-  assert(
-    await ev(
-      'document.querySelector("#history").textContent.includes("manual adjustment 2")',
-    ),
-  );
-  for (const period of ["1", "7", "30"]) {
-    await select("period", period);
-    await ev(
-      'document.querySelector("#progress button:not(:disabled)").click()',
-    );
-    assert(
-      await ev(
-        'document.querySelector("#progress").textContent.includes("2 manual adjustments")',
-      ),
-    );
-  }
   await select("mode", "Exercise");
   await select("move", "17");
   await ev('document.querySelector("#automatic-progression").checked=false;document.querySelector("#automatic-progression").dispatchEvent(new Event("change"))');
@@ -879,15 +860,22 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   assert(await ev('document.querySelector("#studio").dataset.phase==="resting"'),"Open-ended set completion does not close the whole workout at a target");
   await click("end");
   await click("save");
-  await until('document.querySelectorAll("#history details").length===2');
-  await ev(
-    'window.confirm=()=>true;document.querySelector("#history button").click()',
-  );
-  await until('document.querySelectorAll("#history details").length===1');
-  await click("clear");
-  await until(
-    'document.querySelector("#history").textContent.includes("No saved sessions")',
-  );
+  await until(savedCheck("rows.length===2"));
+  await ev(`document.querySelector('a[href="/#coach-stats"]').click()`);
+  await until('document.querySelector("#coach-panel .stat-card")');
+  await click("coach-train");
+  await until('document.querySelectorAll("#coach-panel details").length===2');
+  assert(await ev('document.querySelector("#coach-panel").textContent.includes("No camera frames assessed")'));
+  for (const period of ["1","7","30"]) {
+    await ev(`(()=>{const period=document.querySelector(".coach-filters select:last-of-type");period.value="${period}";period.dispatchEvent(new Event("change"))})()`);
+    assert(await ev('document.querySelector("#coach-panel").textContent.includes("manual adjustment 2")'));
+  }
+  await ev('window.confirm=()=>true;document.querySelector("#coach-panel details button").click()');
+  await until('document.querySelectorAll("#coach-panel details").length===1');
+  await ev('document.querySelector(".coach-clear").click()');
+  await until('document.querySelector("#coach-panel").textContent.includes("Your Train sessions will appear here")');
+  await send("Page.navigate", {url:page.url});
+  await until('document.querySelector("#presets button")');
   assert(
     await ev(
       'document.querySelector("#presets").textContent.includes("Test mix")',

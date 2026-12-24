@@ -2125,6 +2125,21 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+let coachStats;
+async function openCoachStats() {
+  const owner = accountIdentity;
+  try {
+    coachStats ??= await import("/static/coach/stats.mjs");
+    if (owner === accountIdentity && !el("page-tracker").hidden)
+      await coachStats.load(owner, requestJson);
+  } catch {
+    el("coach-stats-status").textContent = "Could not load Coach stats. Reopen the tracker to try again.";
+  }
+}
+window.addEventListener("pageshow", event => {
+  if (event.persisted && accountIdentity && !el("page-tracker").hidden) openCoachStats();
+});
+
 function showPage(pageName) {
   const page = document.querySelector(`#page-${pageName}`);
   if (!page) return;
@@ -2142,6 +2157,7 @@ function showPage(pageName) {
   if (pageName === "tracker") {
     loadHistory();
     loadStats(document.querySelector("#stats-period").value);
+    openCoachStats();
     loadPausedWorkouts();
   }
   if (pageName === "library") loadLibrary();
@@ -2288,6 +2304,7 @@ async function showApp(user) {
   el("profile-initials").textContent = (words.length > 1 ? words.slice(0,2).map(w => Array.from(w)[0]).join("") : Array.from(words[0] || "?").slice(0,2).join("")).toLocaleUpperCase();
   welcomeName.textContent = user.first_name ? `${user.first_name}.` : "yourself.";
   document.querySelector("#footer-user").firstElementChild.textContent = `Signed in as ${user.username}`;
+  const coachLink = location.hash === "#coach-stats";
   showPage("build");
   await Promise.all([
     loadOptions(),
@@ -2297,6 +2314,11 @@ async function showApp(user) {
   ]);
   await loadProfile();
   await loadActiveWorkout();
+  if (coachLink) {
+    showPage("tracker");
+    el("coach-stats").scrollIntoView();
+    history.replaceState(null, "", location.pathname + location.search);
+  }
 }
 
 async function checkSession() {
@@ -2365,6 +2387,7 @@ logoutButton.addEventListener("click", async () => {
     await saveProfile();
     await requestJson("/api/auth/logout", { method: "POST" });
     if (window.BroadcastChannel) { const channel = new BroadcastChannel("lockin-auth"); channel.postMessage("logout"); channel.close(); }
+    coachStats?.reset();
     accountPreferences = null; accountIdentity = null; profileAvailable = false;
     appContent.hidden = true;
     appNav.hidden = true;

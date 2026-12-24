@@ -103,3 +103,24 @@ class CoachStorageTests(unittest.TestCase):
         item = dict(self.data["items"][0], setCount=12, setObserved=20000)
         self.assertEqual(self.write(autoProgression=False, targets=targets, items=[item]).status_code, 200)
         self.assertEqual(self.write(autoProgression=1, targets=targets, items=[item]).status_code, 400)
+
+    def test_stats_access_and_outcomes(self):
+        self.assertEqual(self.app.test_client().get("/api/coach/context").status_code, 401)
+        owner, other = self.clients
+        ctx = owner.get("/api/coach/context")
+        self.assertTrue(ctx.cache_control.no_store)
+        self.assertEqual(other.get("/api/coach", headers={"X-LockIn-Coach":ctx.json["token"]}).status_code, 403)
+        options = dict(autoProgression=True, targets=dict(sets=1, repetitions=8, holdSeconds=30, restSeconds=15))
+        self.assertEqual(self.write(startedAt="invalid").status_code, 400)
+        options["startedAt"] = "2026-12-23T23:59:59.500Z"
+        self.assertEqual(self.write(completed=True, **options).status_code, 400)
+        self.assertEqual(self.write("session", completed=True, **{**options, "autoProgression":False}).status_code, 400)
+        self.assertEqual(self.write("session", completed=True, items=[dict(self.data["items"][0],sets=0)], **options).status_code, 400)
+        self.assertEqual(self.write(resumeAt="summary", completed=True, **options).status_code, 200)
+        for _ in range(2):
+            self.assertEqual(self.write("session",1,completed=True, **options).status_code, 200)
+        rows = owner.get("/api/coach").json["records"]
+        self.assertEqual(len(rows),1)
+        self.assertTrue(rows[0]["data"]["completed"])
+        self.assertEqual(rows[0]["data"]["startedAt"],options["startedAt"])
+        self.assertEqual(other.get("/api/coach").json["records"],[])
