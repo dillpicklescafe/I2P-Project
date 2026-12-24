@@ -7,6 +7,7 @@ from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 
 from pathlib import Path
+from workout_analytics import awards, dashboard
 
 
 DATABASE_NAME = os.environ.get("LOCKIN_DATABASE") or str(Path(__file__).with_name("fitness_tracker.db"))
@@ -47,9 +48,9 @@ def ensure_initialized(db_path):
         ready = connection.execute("""
             SELECT COUNT(*) FROM sqlite_master WHERE
             (type='index' AND name='workouts_user_date') OR
-            (type='table' AND name='paused_workouts')
+            (type='table' AND name IN ('paused_workouts', 'workout_achievements'))
         """).fetchone()[0]
-    if ready != 2:
+    if ready != 3:
         initialize_database(db_path)
 
 
@@ -172,6 +173,14 @@ def initialize_database(db_path=DATABASE_NAME):
 
             connection.execute("CREATE INDEX IF NOT EXISTS workouts_user_date ON workouts(user_id, date DESC)")
             connection.execute("CREATE INDEX IF NOT EXISTS exercise_session ON workout_exercises(session_id)")
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS workout_achievements (
+                    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    badge TEXT NOT NULL,
+                    unlocked_at TEXT NOT NULL,
+                    PRIMARY KEY(user_id, badge)
+                )
+            """)
 
 
 def save_active_workout(user_id, workout, db_path=DATABASE_NAME, expected_revision=None):
@@ -396,7 +405,7 @@ def get_user_by_id(user_id, db_path=DATABASE_NAME):
     return dict(row) if row is not None else None
 
 
-def save_workout(session, db_path=DATABASE_NAME, user_id=None, expected_revision=None):
+def save_workout(session, db_path=DATABASE_NAME, user_id=None, expected_revision=None, new_badges=None):
     """Save a completed workout and its exercises to SQLite."""
 
     if not session.get("completed"):
@@ -475,6 +484,9 @@ def save_workout(session, db_path=DATABASE_NAME, user_id=None, expected_revision
                     DELETE FROM active_workouts
                     WHERE user_id = ? AND session_id = ?
                 """, (user_id, session["session_id"]))
+                _, earned = awards(connection, user_id)
+                if new_badges is not None:
+                    new_badges.extend(earned)
 
     return session["session_id"]
 
@@ -561,8 +573,15 @@ def get_workout_by_id(session_id, db_path=DATABASE_NAME, user_id=None):
 
 
 
-def get_workout_stats(period="week", db_path=DATABASE_NAME, user_id=None):
+def get_workout_stats(period="week", db_path=DATABASE_NAME, user_id=None, analytics=False):
     """Return completed totals and activity buckets for both workout states."""
+    if analytics:
+        if user_id is None:
+            raise ValueError("An account is required.")
+        with closing(connect(db_path)) as connection, connection:
+            # The first read can backfill achievements for existing accounts.
+            connection.execute("BEGIN IMMEDIATE")
+            return dashboard(connection, user_id, period)
     if period not in ("week", "month"):
         raise ValueError("Period must be 'week' or 'month'.")
 
@@ -652,6 +671,7 @@ def get_workout_stats(period="week", db_path=DATABASE_NAME, user_id=None):
         "period": period,
         "start_date": start_date.isoformat(),
         "end_date": (end_date - timedelta(days=1)).isoformat(),
+        "unfinished_sessions": sum(bucket["unfinished_sessions"] for bucket in buckets),
         "total_sessions": totals["total_sessions"],
         "workout_days": totals["workout_days"],
         "total_duration": round(totals["total_duration"], 2),

@@ -5,6 +5,7 @@ import secrets
 from contextlib import closing
 from datetime import datetime
 from uuid import UUID
+from workout_analytics import awards
 from flask import jsonify, request, session, render_template, current_app
 
 
@@ -152,4 +153,6 @@ def register_coach(app, authenticated):
             db.execute("""INSERT INTO coach_records(owner,id,kind,revision,data) VALUES(?,?,?,?,?)
                 ON CONFLICT(owner,id) DO UPDATE SET kind=excluded.kind,revision=excluded.revision,data=excluded.data,updated=CURRENT_TIMESTAMP""",
                 (owner,key,kind,rev+1,encoded))
+            if kind == "session" and data["mode"] == "Exercise":
+                awards(db, owner)
             return jsonify(revision=rev+1)

@@ -386,6 +386,7 @@ def build_redo_workout(session_id, db_path=DATABASE_NAME, user_id=None):
             workout.pop(key, None)
         workout.pop("feedback", None)
         workout.pop("timed_set_keys", None)
+        workout.pop("set_seconds", None)
         for key in ("rest_events", "skipped_work", "added_rest"):
             workout.pop(key, None)
         workout.pop("clock", None)
@@ -567,6 +568,19 @@ def update_active_workout_progress(active_workout, data):
         updated_workout["sequence"] = build_sequence(active_workout["exercises"], structure_mode)
     updated_workout["structure_mode"] = structure_mode
     updated_workout["completed_set_keys"] = completed_set_keys
+    durations = {k: v for k, v in active_workout.get("set_seconds", {}).items() if k in completed_set_keys}
+    if "finished_interval" in data:
+        interval = data["finished_interval"]
+        if not isinstance(interval, dict):
+            raise ValueError("Invalid work interval.")
+        key = interval.get("key")
+        remaining = interval.get("remaining")
+        step = next((s for s in updated_workout["sequence"] if s["key"] == key), None)
+        if (not step or key not in completed_set_keys or key in active_workout["completed_set_keys"]
+                or type(remaining) is not int or not 0 <= remaining <= step["work_seconds"]):
+            raise ValueError("Invalid work interval.")
+        durations[key] = step["work_seconds"] - remaining
+    updated_workout["set_seconds"] = durations
     eligible = {f"{exercise['id']}:{number}" for exercise in active_workout["exercises"]
                 if exercise.get("reps") is None or active_workout.get("continue_mode") == "auto"
                 for number in range(1, exercise["sets"] + 1)}
@@ -1185,8 +1199,9 @@ def create_app(test_config=None):
                 period=period,
                 db_path=app.config["DATABASE"],
                 user_id=session["user_id"],
+                analytics=request.args.get("analytics") == "1",
             )
-            return jsonify(stats)
+            return jsonify(stats), 200, {"Cache-Control": "private, no-store"}
         except ValueError as error:
             return jsonify(error=str(error)), 400
         except sqlite3.Error:
@@ -1235,7 +1250,8 @@ def create_app(test_config=None):
                 started = datetime.fromisoformat(active_workout["started_at"])
                 record["elapsed_seconds"] = max(0, (datetime.now(timezone.utc) - started).total_seconds())
             complete_workout(record, allow_empty=bool(skipped) and not completed)
-            save_workout(record, app.config["DATABASE"], session["user_id"], data["revision"])
+            unlocked = []
+            save_workout(record, app.config["DATABASE"], session["user_id"], data["revision"], unlocked)
 
         except WorkoutConflict:
             raise
@@ -1244,7 +1260,7 @@ def create_app(test_config=None):
         except sqlite3.Error:
             return database_error()
 
-        return jsonify(session_id=session_id), 201
+        return jsonify(session_id=session_id, unlocked=unlocked), 201
 
 
     return app
