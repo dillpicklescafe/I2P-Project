@@ -737,8 +737,6 @@ playerAudio.onSpeech = (event, instruction) => {
     list.querySelectorAll(".speaking").forEach(item => item.classList.remove("speaking"));
     row.classList.remove("spoken");
     row.classList.add("speaking");
-    const top = row.getBoundingClientRect().top - list.getBoundingClientRect().top;
-    if (top < 0 || top + row.offsetHeight > list.clientHeight) list.scrollTop += top;
   } else {
     row.classList.remove("speaking");
     if (event === "end") row.classList.add("spoken");
@@ -1482,12 +1480,13 @@ function sameClockCheckpoint(saved, expected) {
     && sameClockCheckpoint(saved.resume, expected.resume);
 }
 
-async function saveProgress(currentKey, keepalive = false, restAction = null) {
+async function saveProgress(currentKey, keepalive = false, restAction = null, finishedInterval = null) {
   const payload = {
     session_id: currentWorkoutSessionId, revision: currentRevision,
     structure_mode: currentWorkoutStructureMode, completed_set_keys: [...completedWorkoutSteps],
     continue_mode: continuation, timed_set_keys: [...timedSets], clock: clockState, current_key: currentKey, notes: currentWorkoutNotes,
     ...(restAction ? {rest_action:restAction} : {}),
+    ...(finishedInterval ? {finished_interval: finishedInterval} : {}),
   };
   const request = {
     keepalive, method: "PUT", headers: { "Content-Type": "application/json" },
@@ -1562,7 +1561,8 @@ async function completeSet(fromTimer) {
       if (step.recovery_seconds) clockState = newClock("Rest", step.recovery_seconds, step.transition_seconds, step.key);
       else if (step.transition_seconds) clockState = newClock("Get Ready", step.transition_seconds, 0, step.key);
     }
-    await saveProgress(workoutSteps[currentWorkoutStepIndex].key);
+    const interval = completedWorkoutSteps.has(step.key) ? {key: step.key, remaining: previousClock.remaining} : null;
+    await saveProgress(workoutSteps[currentWorkoutStepIndex].key, false, null, interval);
     const message = allSetsSettled()
       ? (continuation === "auto" ? "All sets finished." : "Select Save Workout to add this workout to History.")
       : completedWorkoutSteps.has(step.key)
@@ -1663,10 +1663,20 @@ async function finishWorkout() {
     recapSessionId = continuation === "auto" ? saved.session_id : null;
     el("feel-label").hidden = !recapSessionId;
     const sets = detail.exercises.reduce((n,e) => n + e.sets_completed, 0);
-    const elapsed = detail.elapsed_seconds == null ? "" : " · " + formatDuration(detail.elapsed_seconds) + " — Total time";
     const skipped = Object.keys(detail.plan.skipped_work || {}).length;
-    const skippedLabel = skipped ? ` · ${skipped} skipped` : "";
-    workoutCompletionMessage.textContent = `Saved · ${prettyLabel(detail.goal)} · ${detail.exercises.length} exercises · ${sets} sets (${detail.plan.timed_set_keys?.length || 0} finished by timer)${skippedLabel} · ${formatDuration(detail.plan.estimated_seconds)} planned${elapsed}`;
+    const timing = [formatDuration(detail.plan.estimated_seconds) + " planned"];
+    if (detail.elapsed_seconds != null) timing.unshift(formatDuration(detail.elapsed_seconds) + " total");
+    const progress = [`${detail.plan.timed_set_keys?.length || 0} finished by timer`];
+    if (skipped) progress.push(`${skipped} skipped`);
+    workoutCompletionMessage.replaceChildren(
+      makeElement("span", "recap-goal", `Saved · ${prettyLabel(detail.goal)}`),
+      makeElement("strong", "recap-counts", `${detail.exercises.length} exercises · ${sets} sets`),
+      makeElement("span", "", progress.join(" · ")),
+      makeElement("span", "", timing.join(" · "))
+    );
+    if (saved.unlocked?.length) {
+      workoutCompletionMessage.append(makeElement("strong", "badge-notice", "Unlocked · " + saved.unlocked.join(", ")));
+    }
     playerAudio.say(["Workout saved."]);
     el("recap-history").focus();
     await Promise.all([loadHistory(), loadStats()]);
@@ -1915,6 +1925,7 @@ async function redoSavedWorkout(sessionId) {
 const statsPeriod = document.querySelector("#stats-period");
 const statsChart = document.querySelector("#stats-chart");
 const statsMessage = document.querySelector("#stats-message");
+const statsRows = document.querySelector("#stats-breakdown");
 let latestStatsRequest = 0;
 
 function statsDate(value) {
@@ -1926,15 +1937,28 @@ function renderStatsChart(activity, period) {
   const peak = Math.max(...activity.map(bucket => bucket.sessions + bucket.unfinished_sessions));
   const sessionsPerBlock = Math.max(1, Math.ceil(peak / 10));
   const rows = Math.max(5, Math.ceil(peak / sessionsPerBlock));
-  const weekly = period === "week";
-  const shortDate = new Intl.DateTimeFormat(undefined, weekly ? { weekday: "short" } : { month: "short" });
-  const fullDate = new Intl.DateTimeFormat(undefined, weekly
+  const daily = period === "week" || period === "month";
+  const shortDate = new Intl.DateTimeFormat(undefined, {
+    week: { weekday: "short" }, month: { day: "numeric" }, year: { month: "short" }, all: {year:"numeric"}
+  }[period]);
+  const fullDate = new Intl.DateTimeFormat(undefined, daily
     ? { weekday: "long", month: "long", day: "numeric" }
-    : { month: "long", year: "numeric" });
+    : period === "year" ? { month: "long", year: "numeric" } : {year:"numeric"});
 
+  const rowDate = daily ? new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }) : shortDate;
+  statsRows.replaceChildren(...activity.map(bucket => {
+    const row = document.createElement("tr");
+    const heading = document.createElement("th");
+    heading.scope = "row";
+    heading.textContent = rowDate.format(statsDate(bucket.date));
+    row.append(heading);
+    row.insertCell().textContent = bucket.sessions.toLocaleString();
+    row.insertCell().textContent = bucket.unfinished_sessions.toLocaleString();
+    return row;
+  }));
   statsChart.style.setProperty("--stats-columns", activity.length);
   statsChart.style.setProperty("--stats-blocks", rows);
-  statsChart.setAttribute("aria-label", weekly ? "Workouts by day" : "Workouts by month");
+  statsChart.setAttribute("aria-label", daily ? "Workouts by day" : period === "year" ? "Workouts by month" : "Workouts by year");
   statsChart.replaceChildren(...activity.map((bucket, index) => {
     const day = statsDate(bucket.date);
     const total = bucket.sessions + bucket.unfinished_sessions;
@@ -1974,18 +1998,18 @@ async function loadStats() {
   statsChart.setAttribute("aria-busy", "true");
 
   try {
-    const stats = await requestJson(`/api/stats?period=${period}`);
+    const stats = await requestJson(`/api/stats?period=${period}&analytics=1`);
     if (request !== latestStatsRequest || user !== accountIdentity) return;
     const dates = new Intl.DateTimeFormat(undefined, {
       month: "short", day: "numeric", year: "numeric",
     });
     document.querySelector("#stats-period-label").textContent =
       dates.formatRange(statsDate(stats.start_date), statsDate(stats.end_date));
-    const unfinished = stats.activity.reduce((total, bucket) => total + bucket.unfinished_sessions, 0);
+    const unfinished = stats.unfinished_sessions;
     document.querySelector("#stat-sessions").textContent = stats.total_sessions.toLocaleString();
     document.querySelector("#stat-unfinished").textContent = unfinished.toLocaleString();
     document.querySelector("#stat-days").textContent = stats.workout_days.toLocaleString();
-    document.querySelector("#stat-minutes").textContent = stats.total_duration.toLocaleString();
+    LockInAnalytics.render(stats);
     document.querySelector("#stat-sets").textContent = stats.total_sets.toLocaleString();
     renderStatsChart(stats.activity, period);
     statsMessage.textContent = stats.total_sessions || unfinished
@@ -1993,6 +2017,8 @@ async function loadStats() {
   } catch (error) {
     if (request !== latestStatsRequest || user !== accountIdentity) return;
     statsChart.replaceChildren();
+    statsRows.replaceChildren();
+    LockInAnalytics.clear();
     document.querySelector("#stats-period-label").textContent = "";
     statsChart.closest(".stats-section").querySelectorAll(".stat-card strong").forEach(label => { label.textContent = "—"; });
     statsMessage.textContent = "Could not load statistics: " + error.message;
@@ -2315,10 +2341,16 @@ el("profile-theme").onchange = event => { document.documentElement.dataset.theme
 el("profile-logout").onclick = () => logoutButton.click();
 
 async function showApp(user) {
+  document.getElementById("access-dialog").close();
+  window.LockInLanding?.stop();
   authSection.hidden = true;
   document.getElementById("public-experience").hidden = true;
   document.body.classList.add("signed-in");
-  destroyLandingScroll();
+  try {
+    document.documentElement.dataset.theme = localStorage.getItem("lockin-theme") === "light" ? "light" : "dark";
+  } catch { /* The account preference is applied by loadProfile. */ }
+  themeToggle.hidden = false;
+  updateThemeButton();
   clearLandingMotion();
   appContent.hidden = false;
   appNav.hidden = false;
@@ -2352,6 +2384,7 @@ async function checkSession() {
   } catch (error) {
     authMessage.textContent = error.message;
   }
+  if (!document.body.classList.contains("signed-in")) window.LockInLanding?.start();
 }
 
 authSwitchLink.addEventListener("click", (event) => {
@@ -2412,6 +2445,11 @@ logoutButton.addEventListener("click", async () => {
     await requestJson("/api/auth/logout", { method: "POST" });
     if (window.BroadcastChannel) { const channel = new BroadcastChannel("lockin-auth"); channel.postMessage("logout"); channel.close(); }
     coachStats?.reset();
+    latestStatsRequest++;
+    LockInAnalytics.clear();
+    statsChart.replaceChildren();
+    statsRows.replaceChildren();
+    statsPeriod.value = "week";
     window.LockInPhoto.setUser(null);
     accountPreferences = null; accountIdentity = null; profileAvailable = false;
     appContent.hidden = true;
@@ -2419,8 +2457,10 @@ logoutButton.addEventListener("click", async () => {
     authSection.hidden = false;
     document.getElementById("public-experience").hidden = false;
     document.body.classList.remove("signed-in");
-    initLandingScroll();
+    themeToggle.hidden = true;
+    document.documentElement.dataset.theme = "dark";
     initLandingMotion();
+    window.LockInLanding?.start();
     logoutButton.hidden = true;
     currentWorkoutSessionId = null;
     clearInterval(stepTimer);
@@ -2797,6 +2837,7 @@ function updateThemeButton() {
   themeToggle.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
 }
 themeToggle.addEventListener("click", () => {
+  if (!document.body.classList.contains("signed-in")) return;
   const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   document.documentElement.dataset.theme = theme;
   try { localStorage.setItem("lockin-theme", theme); } catch {}
@@ -2820,42 +2861,48 @@ function clearLandingMotion() {
     animation.kill();
   });
   landingAnimations = [];
-  if (window.gsap) gsap.set(".landing .reveal", {clearProps:"opacity,transform"});
+  if (window.gsap) gsap.set("#landing .reveal", {clearProps:"opacity,transform"});
 }
 function initLandingMotion() {
   if (landingAnimations.length || reducedMotion.matches || !window.gsap || !window.ScrollTrigger) return;
   gsap.registerPlugin(ScrollTrigger);
-  landingAnimations = [...document.querySelectorAll(".landing .reveal")].map(section =>
-    gsap.from(section, {opacity:0, y:24, duration:.65, scrollTrigger:{trigger:section, start:"top 90%", once:true}})
+  landingAnimations = [...document.querySelectorAll("#landing .reveal")].map(section =>
+    gsap.from(section, {
+      opacity: 0, y: 28, duration: .65, ease: "power2.out", clearProps: "opacity,transform",
+      delay: section.matches(".lens") ? (section.offsetLeft / innerWidth) * .36 : 0,
+      scrollTrigger: {trigger: section, start: "top 96%", once: true},
+    })
   );
 }
 initLandingMotion();
-let landingScrollTick = null;
-function initLandingScroll() {
-  if (window.lockinLenis || reducedMotion.matches || !window.Lenis || !window.gsap || !window.ScrollTrigger) return;
-  const lenis = new Lenis({anchors:true, prevent: node => Boolean(node.closest("dialog, .workout-sheet, .goal-grid, .library-exercise-grid"))});
-  window.lockinLenis = lenis;
-  lenis.on("scroll", ScrollTrigger.update);
-  landingScrollTick = time => lenis.raf(time * 1000);
-  gsap.ticker.add(landingScrollTick);
-}
-function destroyLandingScroll() {
-  if (!window.lockinLenis) return;
-  gsap.ticker.remove(landingScrollTick);
-  window.lockinLenis.destroy();
-  window.lockinLenis = null;
-  landingScrollTick = null;
-}
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) window.lockinLenis?.stop();
-  else if (!document.body.classList.contains("signed-in")) window.lockinLenis?.start();
+reducedMotion.addEventListener("change", () => {
+  if (reducedMotion.matches) {
+    clearLandingMotion();
+  } else if (!document.body.classList.contains("signed-in")) {
+    initLandingMotion();
+  }
 });
-initLandingScroll();
 
 document.getElementById("open-tracker").addEventListener("click", () => showPage("tracker"));
 document.getElementById("player-theme").addEventListener("click", () => themeToggle.click());
 
 
+const accessDialog = document.getElementById("access-dialog");
+function openAccess(mode) {
+  setAuthMode(mode);
+  if (!accessDialog.open) accessDialog.showModal();
+  (mode === "register" ? authFirstName : el("auth-username")).focus();
+}
 document.querySelectorAll("[data-auth-mode]").forEach(link => {
-  link.addEventListener("click", () => setAuthMode(link.dataset.authMode));
+  link.addEventListener("click", event => {
+    event.preventDefault();
+    openAccess(link.dataset.authMode);
+  });
 });
+accessDialog.querySelector(".dismiss-access").onclick = () => accessDialog.close();
+accessDialog.addEventListener("click", event => {
+  if (event.target === accessDialog && !accessDialog.matches(":hover")) accessDialog.close();
+});
+if (["#login", "#signup", "#auth-section"].includes(location.hash)) {
+  openAccess(location.hash === "#signup" ? "register" : "login");
+}
