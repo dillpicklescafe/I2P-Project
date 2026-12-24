@@ -1,23 +1,33 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0e081a">
-  <title>LockIn — Your workout, your pace</title>
-  <script>
-    try {
-      document.documentElement.dataset.theme = localStorage.getItem("lockin-theme") === "light" ? "light" : "dark";
-    } catch { document.documentElement.dataset.theme = "dark"; }
-  </script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3ClinearGradient id='g' x2='.7' y2='1'%3E%3Cstop stop-color='%23decfff'/%3E%3Cstop offset='.5' stop-color='%238b5cf6'/%3E%3Cstop offset='1' stop-color='%235628a5'/%3E%3C/linearGradient%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath fill='white' d='M11 8h4v13h7v3H11z'/%3E%3C/svg%3E">
+  <title>LockIn — Personalized training and workout analytics</title>
+  <meta name="description" content="Your best self starts when you lock in. Personalized training. Intelligent coaching. Measurable progress.">
   <link rel="preload" href="/static/vendor/manrope.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/analytics.css">
+  <link rel="stylesheet" href="/static/landing.css">
+  <script>try {
+    if (!location.hash && !sessionStorage.getItem("lockin-drop") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      document.documentElement.classList.add("opening");
+      // Even if a deferred script never loads, reveal the static content.
+      setTimeout(() => {
+        if (!document.documentElement.classList.contains("rolling")) document.documentElement.classList.remove("opening");
+      }, 1700);
+    }
+  } catch { /* Keep the static hero. */ }</script>
   <script src="/static/vendor/gsap.min.js" defer></script>
   <script src="/static/vendor/ScrollTrigger.min.js" defer></script>
   <script src="/static/vendor/motion.js" defer></script>
-  <script src="/static/vendor/lenis.min.js" defer></script>
   <script src="/static/workout-audio.js" defer></script>
   <script src="/static/profile-photo.js" defer></script>
+  <script src="/static/analytics.js" defer></script>
+  <script src="/static/liquid.js" defer></script>
+  <script src="/static/landing.js" defer></script>
   <script src="/static/app.js" defer></script>
 </head>
 <body>
@@ -26,7 +36,16 @@
       <span class="brand-mark" aria-hidden="true">L</span>
       <span>LockIn<span class="brand-period">.</span></span>
     </a>
-    <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Change color theme">Theme</button>
+    <nav class="site-nav" aria-label="Explore LockIn">
+      <a href="#home" aria-current="location">Home</a>
+      <a href="#features">Features</a>
+      <a href="#journey">How It Works</a>
+    </nav>
+    <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Change color theme" hidden>Theme</button>
+    <div class="site-access">
+      <a href="#login" data-auth-mode="login">Log In</a>
+      <a href="#signup" data-auth-mode="register">Register <span aria-hidden="true">↗</span></a>
+    </div>
     <nav id="app-nav" class="app-nav" aria-label="Main navigation" hidden>
       <button class="nav-link is-active" type="button" data-page-target="build" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6m3-8v10m10-10v10m3-8v6M7 12h10"/></svg><span>Build workout</span></button>
       <button class="nav-link" type="button" data-page-target="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6a3 3 0 0 1 3 3v11a3 3 0 0 0-3-3H4zM20 5h-4a3 3 0 0 0-3 3v11a3 3 0 0 1 3-3h4z"/></svg><span>Exercise Library</span></button>
@@ -40,23 +59,151 @@
   </header>
 
   <div id="public-experience">
-    <main class="landing" id="landing">
-      <section class="landing-hero reveal">
-        <div class="landing-copy"><p class="landing-kicker">A workout that fits your day</p>
-          <h1>Your workout.<br>At your pace.</h1>
-          <p>Choose your goal, time and equipment. LockIn builds your session and guides you through it.</p>
-          <a class="landing-cta" href="#auth-section" data-auth-mode="register">Create a workout <span aria-hidden="true">↗</span></a>
-          <a class="landing-login" href="#auth-section" data-auth-mode="login">Log in</a>
+    <div class="pointer-light" aria-hidden="true"><svg></svg><i></i></div>
+    <main id="landing">
+      <div class="sky" aria-hidden="true">
+        <div class="aurora"></div>
+        <div class="ribbons"></div>
+        <div class="stars"></div>
+        <div class="eclipse">
+          <div class="corona"><i></i><i></i></div>
+          <div class="orbit"><i></i></div>
+          <div class="orbit outer"><i></i></div>
         </div>
-        <div class="landing-visual"><img src="/static/illustrations/landing/landing-hero.webp" alt="Athlete doing a supported split squat under violet lighting" width="960" height="1200" fetchpriority="high"><span>Movement, on your terms.</span></div>
+        <div class="satellites">
+          <i class="mercury"></i><i class="bubble"></i><i class="plasma"></i>
+          <i class="bubble"></i><i class="mercury"></i><i class="plasma"></i>
+        </div>
+        <div class="stardust"></div>
+      </div>
+      <section id="home" aria-labelledby="motto">
+        <div class="launch" aria-hidden="true">
+          <canvas class="metal"></canvas>
+          <i class="metal-fallback"></i>
+          <div class="launch-ring"></div>
+          <div class="drop-message">EVERY DROP COUNTS.</div>
+          <div class="brand-flash">LockIn</div>
+        </div>
+        <button id="skip-intro" type="button" hidden>Skip intro <span aria-hidden="true">→</span></button>
+        <button id="replay-intro" type="button" hidden><span aria-hidden="true">▷</span> Replay intro</button>
+        <div class="hero-message">
+          <p class="signature"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2Q10 12 0 12Q10 12 10 22Q10 12 20 12Q10 12 10 2M20 0Q20 4 16 4Q20 4 20 8Q20 4 24 4Q20 4 20 0"/></svg>A premium fitness technology platform.</p>
+          <h1 id="motto"><span>Your best self starts </span><span>when you <em>lock in.</em></span></h1>
+          <p class="mission">Personalized training. Intelligent coaching. Measurable progress.</p>
+          <div class="launch-links">
+            <a class="launch-action prime" href="#signup" data-auth-mode="register">Get Started <span aria-hidden="true">↗</span></a>
+            <a class="launch-action" href="#features">Explore Features</a>
+          </div>
+        </div>
+        <a class="down" href="#features" aria-label="Scroll to features"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17m-7-7 7 7 7-7"/></svg></a>
       </section>
-      <section class="story story-plan reveal"><div><p class="landing-kicker">Made for your day</p><h2>Start with what you have.</h2></div><div><p>Choose a goal, your available time, difficulty and equipment. Your plan brings the pieces together.</p><div class="story-details"><span>Goal</span><span>Time</span><span>Difficulty</span><span>Equipment</span></div></div></section>
-      <section class="story story-player reveal"><div class="story-preview"><img src="/static/illustrations/landing/one-movement-at-a-time.webp" alt="Side view of an athlete practicing a wall push-up" width="1200" height="600" loading="lazy" decoding="async"><div><small>Example workout</small><strong>Wall Push-up</strong><span>Workout · 00:30</span></div></div><div><p class="landing-kicker">Follow along</p><h2>One movement at a time.</h2><p>See the exercise, follow the timer and take the rest you need. Choose automatic or manual transitions.</p></div></section>
-      <section class="story story-audio reveal"><div><p class="landing-kicker">Guidance, without the noise</p><h2>Listen. Move.<br>Stay present.</h2></div><div><p>Voice Coach shares instructions from your plan. Music stays in the background and softens while the coach speaks.</p><span>Voice Coach &nbsp; / &nbsp; Music &nbsp; / &nbsp; Sound effects</span><img class="story-audio-art" src="/static/illustrations/landing/landing-audio.webp" alt="Violet headphones around an audio dial" width="1200" height="600" loading="lazy" decoding="async"></div></section>
-      <section class="story story-history reveal"><div><p class="landing-kicker">Your own rhythm</p><h2>A plan that makes room for you.</h2><p>Swap a movement before you start, save an unfinished session, and return to your workout history whenever you like.</p></div><div class="story-steps"><p><strong>01</strong> Choose your preferences</p><p><strong>02</strong> Review your plan</p><p><strong>03</strong> Follow your session</p></div></section>
-      <section class="story story-final reveal"><h2>Ready when you are.</h2><a class="landing-cta" href="#auth-section" data-auth-mode="register">Create a workout ↗</a></section>
+
+      <section id="features" class="showcase" aria-labelledby="feature-heading">
+        <div class="reveal">
+          <p class="chapter">Features</p>
+          <h2 id="feature-heading">Everything you need to <em>lock in.</em></h2>
+          <p class="examples">Try the previews below. All workout data shown here is illustrative.</p>
+        </div>
+        <div class="previews">
+          <article class="lens reveal">
+            <h3>Intelligent workout coaching</h3>
+            <p>Follow each movement with step-by-step cues.</p>
+            <div class="training-demo">
+              <div class="rep-dial"><strong>8</strong> reps</div>
+              <div><strong>Squat</strong>
+                <p id="cue" aria-live="polite">Stand with your feet shoulder-width apart.</p>
+                <button type="button" id="next-cue">Next cue · 1 of 3 →</button>
+              </div>
+            </div>
+          </article>
+          <article class="lens reveal">
+            <h3>Performance analytics</h3>
+            <p>See how your active time changes across the week.</p>
+            <div class="trend">
+              <div>Workout Activity <output id="point-label">Fri · 28 min</output></div>
+              <div id="sample-graph" role="group" aria-label="Daily active time"></div>
+            </div>
+          </article>
+          <article class="lens reveal">
+            <h3>Muscle group distribution</h3>
+            <p>Find the muscle groups you trained most.</p>
+            <div class="muscles-demo">
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                <g transform="rotate(-90 60 60)" fill="none" stroke-width="11">
+                  <circle cx="60" cy="60" r="46" pathLength="100" data-region="Quadriceps" stroke-dasharray="41 59"/>
+                  <circle cx="60" cy="60" r="46" pathLength="100" data-region="Core" stroke-dasharray="32 68" stroke-dashoffset="-42"/>
+                  <circle cx="60" cy="60" r="46" pathLength="100" data-region="Back" stroke-dasharray="24 76" stroke-dashoffset="-75"/>
+                </g>
+                <text x="60" y="66" text-anchor="middle"></text>
+              </svg>
+              <div aria-label="Share of sets" role="group">
+                <button style="--share:42%;--tint:var(--ice)" data-part="Quadriceps">Quads <span>42%</span></button>
+                <button style="--share:33%;--tint:var(--lilac)" data-part="Core">Core <span>33%</span></button>
+                <button style="--share:25%;--tint:var(--rose)" data-part="Back">Back <span>25%</span></button>
+              </div>
+            </div>
+          </article>
+          <article class="lens reveal">
+            <h3>Immersive workout experience</h3>
+            <p>Set how much guidance you hear as you move.</p>
+            <div class="sound-demo">
+              <div class="waveform" aria-hidden="true"></div>
+              <div role="group" aria-label="Voice Coach preview" class="voice-choices">
+                <button aria-pressed="true" type="button">Guided</button>
+                <button aria-pressed="false" type="button">Minimal</button>
+                <button aria-pressed="false" type="button">Off</button>
+              </div>
+              <small>Voice Coach · Silent preview</small>
+            </div>
+          </article>
+          <article class="lens reveal">
+            <h3>Workout tracking</h3>
+            <p>Open a saved workout to compare reps with your targets.</p>
+            <div class="log-demo">
+              <details open name="sample-log"><summary>Strength <span>Fri · 28 min</span></summary>
+                <p>Squats <strong>12 / 12 reps</strong></p><p>Push-ups <strong>8 / 10 reps</strong></p>
+              </details>
+              <details name="sample-log"><summary>Core stability <span>Wed · 20 min</span></summary>
+                <p>Dead bugs <strong>10 / 10 reps</strong></p><p>Bird dogs <strong>6 / 8 reps</strong></p>
+              </details>
+            </div>
+          </article>
+          <article class="lens reveal">
+            <h3>Achievements</h3>
+            <p>Choose a badge to see how close you are to unlocking it.</p>
+            <div class="badges-demo">
+              <div role="group" aria-label="Example milestones">
+                <button aria-label="First Lock" aria-pressed="false" data-note="First Lock · 1 of 1 workout" data-progress="100"><svg viewBox="0 0 40 40"><path d="m22 3-15 20h11l-1 14 16-22H22Z"/></svg></button>
+                <button aria-label="Century Club" aria-pressed="true" data-note="Century Club · 82 of 100 reps" data-progress="82"><svg viewBox="0 0 40 40"><path d="M11 6h18v10a9 9 0 0 1-18 0ZM11 10H5q0 11 8 11m16-11h6q0 11-8 11M20 25v9m-7 0h14"/></svg></button>
+                <button aria-label="Locked In" aria-pressed="false" data-note="Locked In · 3 of 7 consecutive days" data-progress="43"><svg viewBox="0 0 40 40"><path d="m20 4 5 10 11 2-8 8 2 11-10-5-10 5 2-11-8-8 11-2Z"/></svg></button>
+              </div>
+              <output style="--share:82%">Century Club · 82 of 100 reps</output>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="showcase" id="journey" aria-labelledby="journey-heading">
+        <div class="reveal"><p class="chapter">How it works</p><h2 id="journey-heading">Your journey <em>starts here.</em></h2></div>
+        <ol>
+          <li class="lens reveal"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="7"/><circle cx="16" cy="16" r="2"/></svg><h3>Define your goals</h3><p>Choose your fitness goals and training preferences.</p></li>
+          <li class="lens reveal"><svg viewBox="0 0 32 32"><path d="M9 5v22l18-11Z"/></svg><h3>Start training</h3><p>Follow personalized workouts with intelligent guidance.</p></li>
+          <li class="lens reveal"><svg viewBox="0 0 32 32"><path d="m3 24 10-11 5 5L29 7m-9 0h9v9"/></svg><h3>Track your progress</h3><p>Explore meaningful analytics and personal records.</p></li>
+          <li class="lens reveal"><svg viewBox="0 0 32 32"><path d="m3 20 13-7 13 7M3 12l13-7 13 7M3 28l13-7 13 7"/></svg><h3>Evolve</h3><p>Adapt your training, build consistency, and unlock achievements.</p></li>
+        </ol>
+      </section>
+
+      <section class="finish reveal">
+        <h2>Ready to <em>start?</em></h2>
+        <p>Your best self starts when you lock in.</p>
+        <div class="launch-links">
+          <a class="launch-action prime" href="#signup" data-auth-mode="register">Register <span aria-hidden="true">↗</span></a>
+          <a class="launch-action" href="#login" data-auth-mode="login">Log In</a>
+        </div>
+      </section>
     </main>
-    <div class="auth-layout"><aside class="auth-art"><p class="landing-kicker">Your space to move</p><h2>Make time<br>for yourself.</h2><p>Build a plan around your day and follow it at your pace.</p></aside>
+    <dialog id="access-dialog" aria-labelledby="auth-title">
+      <button type="button" class="dismiss-access" aria-label="Close">×</button>
     <section id="auth-section" class="auth-panel panel" aria-labelledby="auth-title">
       <p id="signup-welcome" class="signup-welcome" hidden>Welcome to LockIn</p>
       <h1 id="auth-title">Log in</h1>
@@ -88,7 +235,7 @@
         <span id="auth-switch-copy">Don't have an account yet?</span>
         <a id="auth-switch-link" href="#signup">Sign up now <span aria-hidden="true">→</span></a>
       </p>
-    </section></div></div>
+    </section></dialog></div>
 
   <main class="page-shell"><div id="app-content" hidden>
     <section id="page-build" class="app-page">
@@ -105,83 +252,93 @@
       </div>
 
       <form id="planner-form" class="planner-form">
-        <div class="goal-field">
-          <span class="field-label">Fitness goal</span>
-          <input id="goal" name="goal" type="hidden">
-          <div class="goal-picker">
-            <button id="goal-trigger" class="goal-trigger" type="button" aria-expanded="false" aria-controls="goal-popover">
-              <span id="goal-selected">Choose a fitness goal</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"></path></svg>
-            </button>
-            <div id="goal-popover" class="goal-popover" hidden>
-              <div id="goal-options" class="goal-grid" role="group" aria-label="Fitness goals">
-                <span class="field-hint">Loading goals…</span>
+        <section class="planner-group">
+          <h3>Goal and difficulty</h3>
+          <div class="goal-field">
+            <span class="field-label">Fitness goal</span>
+            <input id="goal" name="goal" type="hidden">
+            <div class="goal-picker">
+              <button id="goal-trigger" class="goal-trigger" type="button" aria-expanded="false" aria-controls="goal-popover">
+                <span id="goal-selected">Choose a fitness goal</span>
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"></path></svg>
+              </button>
+              <div id="goal-popover" class="goal-popover" hidden>
+                <div id="goal-options" class="goal-grid" role="group" aria-label="Fitness goals">
+                  <span class="field-hint">Loading goals…</span>
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <fieldset class="difficulty-field">
-          <legend class="field-label">Difficulty</legend>
-          <div id="level-options" class="level-options">
-            <label class="level-option">
-              <input type="radio" name="level" value="beginner" checked>
-              <span>Beginner</span>
-            </label>
-            <label class="level-option">
-              <input type="radio" name="level" value="intermediate">
-              <span>Intermediate</span>
-            </label>
-            <label class="level-option">
-              <input type="radio" name="level" value="advanced">
-              <span>Advanced</span>
-            </label>
-          </div>
-        </fieldset>
+          <fieldset class="difficulty-field">
+            <legend class="field-label">Difficulty</legend>
+            <div id="level-options" class="level-options">
+              <label class="level-option">
+                <input type="radio" name="level" value="beginner" checked>
+                <span>Beginner</span>
+              </label>
+              <label class="level-option">
+                <input type="radio" name="level" value="intermediate">
+                <span>Intermediate</span>
+              </label>
+              <label class="level-option">
+                <input type="radio" name="level" value="advanced">
+                <span>Advanced</span>
+              </label>
+            </div>
+          </fieldset>
+        </section>
 
-        <label class="field time-field">
-          <span class="field-label">Available time</span>
-          <select id="duration" name="duration" required>
-            <option value="15">15 minutes</option>
-            <option value="30" selected>30 minutes</option>
-            <option value="45">45 minutes</option>
-            <option value="60">1 hour</option>
-            <option value="75">1 hour 15 minutes</option>
-            <option value="90">1 hour 30 minutes</option>
-            <option value="105">1 hour 45 minutes</option>
-            <option value="120">2 hours</option>
-            <option value="135">2 hours 15 minutes</option>
-            <option value="150">2 hours 30 minutes</option>
-            <option value="165">2 hours 45 minutes</option>
-            <option value="180">3 hours</option>
-          </select>
-        </label>
+        <section class="planner-group">
+          <h3>Time and equipment</h3>
+          <label class="field time-field">
+            <span class="field-label">Available time</span>
+            <select id="duration" name="duration" required>
+              <option value="15">15 minutes</option>
+              <option value="30" selected>30 minutes</option>
+              <option value="45">45 minutes</option>
+              <option value="60">1 hour</option>
+              <option value="75">1 hour 15 minutes</option>
+              <option value="90">1 hour 30 minutes</option>
+              <option value="105">1 hour 45 minutes</option>
+              <option value="120">2 hours</option>
+              <option value="135">2 hours 15 minutes</option>
+              <option value="150">2 hours 30 minutes</option>
+              <option value="165">2 hours 45 minutes</option>
+              <option value="180">3 hours</option>
+            </select>
+          </label>
 
-        <label class="field">
-          <span class="field-label">Workout style</span>
-          <select id="structure-mode" aria-describedby="style-tip">
-            <option value="stagger">Alternate Exercises</option>
-            <option value="block">Same Exercise</option>
-          </select>
-          <span id="style-tip" class="field-hint">Switch between different exercises.</span>
-        </label>
+          <fieldset class="equipment-field">
+            <legend class="field-label">Equipment you have</legend>
+            <div id="equipment-options" class="equipment-options">
+              <span class="field-hint">Loading equipment…</span>
+            </div>
+          </fieldset>
+        </section>
 
-        <label class="field">
-          <span class="field-label">Continue mode</span>
-          <select id="continue-mode" aria-describedby="mode-tip"><option value="manual">Manual</option><option value="auto" selected>Auto</option></select>
-          <span id="mode-tip" class="field-hint">Timed sets advance on their own. Confirm reps with Done.</span>
-        </label>
-        <button type="button" class="audio-link" data-audio>Audio settings</button>
-        <fieldset class="equipment-field">
-          <legend class="field-label">Equipment you have</legend>
-          <div id="equipment-options" class="equipment-options">
-            <span class="field-hint">Loading equipment…</span>
-          </div>
-        </fieldset>
+        <section class="planner-group">
+          <h3>Workout options</h3>
+          <label class="field">
+            <span class="field-label">Workout style</span>
+            <select id="structure-mode" aria-describedby="style-tip">
+              <option value="stagger">Alternate Exercises</option>
+              <option value="block">Same Exercise</option>
+            </select>
+            <span id="style-tip" class="field-hint">Switch between different exercises.</span>
+          </label>
+
+          <label class="field">
+            <span class="field-label">Continue mode</span>
+            <select id="continue-mode" aria-describedby="mode-tip"><option value="manual">Manual</option><option value="auto" selected>Auto</option></select>
+            <span id="mode-tip" class="field-hint">Timed sets advance on their own. Confirm reps with Done.</span>
+          </label>
+          <button type="button" class="audio-link" data-audio>Audio settings</button>
+        </section>
 
         <div class="form-footer">
           <button class="button button-primary" type="submit" id="recommend-button" disabled>
-            <span>Create</span><span aria-hidden="true">→</span>
+            <span>Create workout plan</span><span aria-hidden="true">→</span>
           </button>
         </div>
       </form>
@@ -272,12 +429,23 @@
 
     <section id="page-tracker" class="app-page" hidden>
 
-      <section class="stats-section" aria-labelledby="stats-title">
+      <section class="stats-section" id="analytics" aria-labelledby="stats-title">
         <div class="section-heading">
           <div>
-            <h2 id="stats-title">Workout statistics</h2>
+            <h2 id="stats-title">Performance analytics</h2>
             <p id="stats-period-label" class="field-hint"></p>
           </div>
+        </div>
+        <section class="prism" aria-labelledby="stats-activity-title">
+          <div class="metric-heading">
+            <h3 id="stats-activity-title">Workout Activity</h3>
+            <div class="metric-controls">
+              <select id="activity-metric" aria-label="Activity metric">
+                <option value="minutes">Active workout time</option>
+                <option value="workouts">Completed workouts</option>
+                <option value="reps">Total repetitions</option>
+                <option value="rate">Workout completion rate</option>
+              </select>
           <div class="stats-period-picker">
             <svg viewBox="0 0 24 24" class="icon-outline" aria-hidden="true">
               <rect x="3" y="5" width="18" height="16" rx="4"/>
@@ -285,51 +453,149 @@
             </svg>
             <select id="stats-period" aria-label="Statistics period">
               <option value="week">This week</option>
-              <option value="month">This year</option>
+              <option value="month">This month</option>
+              <option value="year">This year</option>
+              <option value="all">All time</option>
             </select>
           </div>
-        </div>
+            </div>
+          </div>
+          <p id="stats-message" class="status-message" role="status"></p>
+          <div id="performance-panels" hidden>
+            <div id="activity-unit" class="metric-caption"></div>
+            <div id="activity-plot"></div>
+            <output id="activity-tip"></output>
+          <section class="exercise-panel" aria-labelledby="progress-heading">
+            <div class="metric-heading">
+              <h3 id="progress-heading">Exercise progress</h3>
+              <div class="metric-controls">
+                <select id="progress-exercise" aria-label="Exercise"></select>
+                <select id="progress-unit" aria-label="Measurement"></select>
+              </div>
+            </div>
+            <div id="progress-summary" class="progress-summary"></div>
+            <div id="progress-plot"></div>
+            <output id="progress-tip"></output>
+            <details id="progress-log"><summary>Performance history</summary><ol></ol></details>
+          </section>
 
-        <p id="stats-message" class="status-message" role="status"></p>
-
-        <div class="stats-grid">
-          <article class="stat-card">
-            <span class="stat-label"><span class="stats-swatch is-finished" aria-hidden="true"></span> Finished workouts</span>
-            <strong id="stat-sessions">—</strong>
-          </article>
-
-          <article class="stat-card">
-            <span class="stat-label"><span class="stats-swatch is-unfinished" aria-hidden="true"></span> Unfinished workouts</span>
-            <strong id="stat-unfinished">—</strong>
-          </article>
-
-          <article class="stat-card">
-            <span class="stat-label">Active days</span>
-            <strong id="stat-days">—</strong>
-          </article>
-
-          <article class="stat-card">
-            <span class="stat-label">Estimated minutes</span>
-            <strong id="stat-minutes">—</strong>
-          </article>
-
-          <article class="stat-card">
-            <span class="stat-label">Completed sets</span>
-            <strong id="stat-sets">—</strong>
-          </article>
-        </div>
-
-        <section class="stats-activity" aria-labelledby="stats-activity-title">
-          <div class="stats-activity-heading">
-            <h3 id="stats-activity-title">Workout activity</h3>
+          <details class="activity-counts"><summary>Workout counts by date</summary>
             <ul class="stats-legend" aria-label="Workout status">
               <li><span class="stats-swatch is-finished"></span> Finished</li>
               <li><span class="stats-swatch is-unfinished"></span> Unfinished</li>
             </ul>
-          </div>
           <div class="stats-chart-scroll">
             <div id="stats-chart" class="stats-chart" role="list" aria-label="Workouts by day"></div>
           </div>
+          <details class="stats-details">
+            <summary>Counts by date</summary>
+            <table>
+              <thead><tr><th>Date</th><th>Finished</th><th>Unfinished</th></tr></thead>
+              <tbody id="stats-breakdown"></tbody>
+            </table>
+          </details>
+          </details>
+          </div>
+        </section>
+          <section id="muscle-panel" hidden class="prism" aria-labelledby="muscle-heading">
+            <div class="metric-heading"><h3 id="muscle-heading">Muscle Group Distribution</h3>
+              <span id="muscle-note"></span>
+            </div>
+            <div class="muscle-layout">
+              <div class="body-stage">
+                <svg id="muscle-map" viewBox="0 0 320 332" role="group" aria-label="Muscle groups, front and back">
+                  <defs>
+                    <path id="arm-pair" d="M41 76 Q34 73 30 82 L15 148 Q13 158 21 159 Q29 160 32 151 L47 90 Q49 80 41 76Z M111 76 Q118 73 122 82 L137 148 Q139 158 131 159 Q123 160 120 151 L105 90 Q103 80 111 76Z"/>
+                    <path id="shoulder-pair" d="M53 49 Q33 52 32 71 Q43 71 48 78 L55 57Z M99 49 Q119 52 120 71 Q109 71 104 78 L97 57Z"/>
+                    <path id="thigh-pair" d="M48 151 Q58 155 74 154 L71 212 Q70 224 58 222 Q50 221 49 210Z M104 151 Q94 155 78 154 L81 212 Q82 224 94 222 Q102 221 103 210Z"/>
+                    <path id="lower-pair" d="M50 228 Q58 225 71 228 L68 276 Q68 283 60 283 Q53 283 53 277Z M102 228 Q94 225 81 228 L84 276 Q84 283 92 283 Q99 283 99 277Z"/>
+                    <g id="neutral-parts">
+                      <rect x="59" y="3" width="34" height="39" rx="16"/>
+                      <path d="M53 286H68V295Q68 299 62 299H44Q39 293 53 286Z M99 286H84V295Q84 299 90 299H108Q113 293 99 286Z"/>
+                    </g>
+                  </defs>
+                  <use href="#neutral-parts"/><use href="#neutral-parts" x="168"/>
+                  <g data-region="Neck"><rect x="67" y="44" width="18" height="9" rx="4"/><rect x="235" y="44" width="18" height="9" rx="4"/></g>
+                  <g data-region="Shoulders"><use href="#shoulder-pair"/><use href="#shoulder-pair" x="168"/></g>
+                  <g data-region="Arms"><use href="#arm-pair"/><use href="#arm-pair" x="168"/></g>
+                  <g data-region="Chest"><path d="M58 52 Q76 61 94 52 L101 81 Q101 90 91 90H61Q51 90 51 81Z"/></g>
+                  <g data-region="Core"><path d="M53 94H99L97 123Q76 131 55 123Z"/></g>
+                  <g data-region="Hips"><path d="M54 127Q76 135 98 127L104 147Q76 154 48 147Z"/></g>
+                  <g data-region="Quadriceps"><use href="#thigh-pair"/></g>
+                  <g data-region="Legs"><use href="#lower-pair"/></g>
+                  <g transform="translate(168)">
+                    <g data-region="Back"><path d="M58 52Q76 61 94 52L101 81L97 122Q76 129 55 122L51 81Z"/></g>
+                    <g data-region="Glutes"><path d="M54 126Q76 133 98 126L104 147Q76 154 48 147Z"/></g>
+                    <g data-region="Hamstrings"><use href="#thigh-pair"/></g>
+                    <g data-region="Calves"><use href="#lower-pair"/></g>
+                  </g>
+                  <g data-region="Full body"><rect x="111" y="304" width="98" height="26" rx="13"/><text x="160" y="322">Full body</text></g>
+                  <text x="59" y="322">Front</text><text x="261" y="322">Back</text>
+                </svg>
+                <div class="muscle-readout">
+                  <svg id="muscle-ring" viewBox="0 0 100 100" aria-hidden="true"></svg>
+                  <output id="muscle-tip"></output>
+                </div>
+              </div>
+              <div id="muscle-bars" role="group" aria-label="Share of tagged sets"></div>
+            </div>
+            <p class="metric-caption" id="muscle-method"></p>
+          </section>
+
+        <section id="summary-panel" hidden aria-labelledby="summary-title">
+          <h3 id="summary-title">Workout Summary</h3>
+        <div class="metric-grid">
+          <article class="prism stat-card">
+            <span class="stat-label"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Finished workouts</span>
+            <strong id="stat-sessions">—</strong><small id="trend-total_sessions"></small>
+            <svg id="workout-spark" aria-hidden="true" viewBox="0 0 112 32"></svg>
+          </article>
+          <article class="prism stat-card">
+            <span class="stat-label"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M10 2h4M12 6V2M12 14l3-4"/></svg>Active time</span>
+            <strong id="stat-minutes">—</strong><small id="trend-seconds"></small>
+          </article>
+          <article class="prism stat-card">
+            <span class="stat-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9H12ZM16 3v5h5a8 8 0 0 0-5-5Z"/></svg>Completion</span>
+            <strong id="stat-rate">—</strong><small id="trend-completion"></small>
+          </article>
+          <article class="prism stat-card">
+            <span class="stat-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 10-13h-8Z"/></svg>Current streak</span>
+            <strong id="stat-streak">—</strong><small id="stat-longest"></small>
+          </article>
+        </div>
+        <dl class="metric-strip">
+          <div><dt>Unfinished</dt><dd id="stat-unfinished">—</dd></div>
+          <div><dt>Active days</dt><dd id="stat-days">—</dd></div>
+          <div><dt>Sets</dt><dd id="stat-sets">—</dd></div>
+          <div><dt>Reps</dt><dd id="stat-reps">—</dd></div>
+          <div><dt>Average time</dt><dd id="stat-average">—</dd></div>
+          <div><dt>Most frequent</dt><dd id="stat-favorite">—</dd></div>
+        </dl>
+        <details class="metric-notes">
+          <summary>How these numbers work</summary>
+          <p>Includes planner workouts and saved Coach Train sessions. Completion compares finished sessions with all sessions, including active and saved unfinished workouts. Streaks use consecutive calendar days across all time. A streak continues through today if you trained yesterday.</p>
+          <p>Reps use the prescribed count for manually confirmed sets and corrected Coach counts. Timer-only sets add no reps. Active time counts completed work intervals and recorded Coach time. Sessions with missing times are excluded from the average and total. <span id="time-coverage"></span></p>
+          <p>Trends compare the same elapsed portion of the previous calendar period. Dates follow the server’s calendar.</p>
+        </details>
+          <section class="prism execution-panel" aria-labelledby="execution-heading">
+            <div class="metric-heading"><h3 id="execution-heading">Targets &amp; results</h3>
+              <select id="session-picker" aria-label="Workout to inspect"></select>
+            </div>
+            <div id="execution-summary"></div>
+            <div id="execution-items"></div>
+          </section>
+        </section>
+        <section class="prism" id="badge-panel" aria-labelledby="badge-heading" hidden>
+          <div class="metric-heading">
+            <h3 id="badge-heading">Achievements</h3>
+            <select id="badge-filter" aria-label="Filter achievements">
+              <option value="all">All badges</option>
+              <option value="unlocked">Unlocked</option>
+              <option value="locked">Locked</option>
+            </select>
+          </div>
+          <p id="badge-summary"></p>
+          <div id="badge-list"></div>
         </section>
       </section>
       <section id="coach-stats" class="stats-section" aria-labelledby="coach-stats-title">
@@ -409,7 +675,7 @@
   </main>
 
   <footer class="footer">
-    <span>lockin<span class="brand-period">.</span></span>
+    <span>LockIn<span class="brand-period">.</span></span>
     <span id="footer-user"><span>Small steps. Strong habits.</span></span>
     <dialog id="photo-dialog" class="profile-photo-dialog" aria-labelledby="photo-dialog-title">
       <form id="photo-form">
