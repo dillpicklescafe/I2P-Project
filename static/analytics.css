@@ -1,0 +1,366 @@
+/* Glass panels share the dashboard material, with cool blue edges for data. */
+#page-tracker {
+  --aqua: #62e5ff;
+  --blue: #829dff;
+  --violet: #c395ff;
+  --graph-tint: #161437a6;
+  --metric-line: #d3deff29;
+  --metric-muted: #cbd0ef;
+  --region-light: 72%;
+  --region-base: #827fa1;
+  --track: linear-gradient(95deg, var(--aqua), var(--blue) 52%, var(--violet));
+}
+:root[data-theme="light"] #page-tracker {
+  --aqua: #126dbe;
+  --blue: #5147cf;
+  --violet: #8536c1;
+  --graph-tint: #faf9ff9e;
+  --metric-line: #43258126;
+  --metric-muted: #4c416b;
+  --region-base: #b7b5ce;
+  --region-light: 46%;
+}
+#page-tracker .stats-section {
+  --stats-finished: linear-gradient(155deg, var(--aqua), var(--blue));
+  --stats-unfinished: linear-gradient(140deg, var(--blue), var(--violet));
+}
+#analytics { container-type: inline-size; color: var(--text); }
+#analytics [hidden] { display: none; }
+#analytics :is(.prism, .stats-activity) {
+  position: relative;
+  min-width: 0;
+  padding: var(--stats-padding);
+  margin: 20px 0 0;
+  background: var(--pane-glint),
+    radial-gradient(ellipse at 0 0, #b0e8ff20, transparent 53%),
+    radial-gradient(ellipse at 100% 115%, #9552ff30, transparent 55%),
+    var(--glass-sheen), var(--graph-tint);
+  border: 1px solid var(--glass-rim);
+  border-radius: clamp(22px, 3vw, 32px);
+  box-shadow: var(--pane-edge), inset 0 -2px 5px #a9acff38, 0 9px 26px -18px #664dff99;
+  backdrop-filter: blur(24px) saturate(135%);
+}
+#analytics .metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+#analytics .stat-card {
+  padding: clamp(15px, 2cqi, 24px);
+  margin: 0;
+  gap: 12px;
+  min-height: 122px;
+  justify-content: flex-start;
+  grid-column: auto;
+}
+#analytics .stat-label { align-items: center; color: var(--text); font-size: .87rem; }
+#analytics .stat-label svg, #badge-list svg {
+  width: 21px;
+  height: 21px;
+  flex: none;
+  stroke: var(--blue);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+#analytics .stat-card strong { font-size: clamp(1.4rem, 3.3cqi, 2.35rem); letter-spacing: -.045em; }
+#analytics .stat-card small { margin-top: auto; color: var(--metric-muted); }
+#workout-spark { width: 38%; position: absolute; right: 9%; top: 46%; fill: none; stroke: var(--aqua); stroke-width: 3; }
+.metric-strip { display:flex; flex-wrap:wrap; gap: 16px 24px; margin: 24px 4px 12px; }
+.metric-strip div { flex: 1 0 auto; max-width: 100%; }
+.metric-strip dd { margin: 4px 0 0; font-weight: 750; overflow-wrap: anywhere; }
+#analytics :is(.metric-caption, .metric-strip dt, .metric-notes, .progress-summary span, #muscle-note, #badge-summary) {
+  color: var(--metric-muted);
+  font-size: .84rem;
+  line-height: 1.55;
+}
+#analytics :is(summary, button, select, [role="button"]) { cursor: pointer; }
+#analytics summary { padding: 12px 0; font-weight: 650; }
+.metric-heading, .metric-controls, .progress-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.metric-heading { justify-content: space-between; margin-bottom: 20px; }
+#analytics h3 { margin: 0; font-size: clamp(1.13rem, 2.4cqi, 1.45rem); color: var(--text); letter-spacing: -.035em; }
+#analytics .metric-heading select {
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 42px 8px 16px;
+  border: 1px solid var(--glass-rim);
+  border-radius: 24px;
+  font-size: .85rem;
+  line-height: 1.4;
+  font-weight: 600;
+  font-family: inherit;
+  background-color: var(--control-glass);
+  box-shadow: var(--control-edge);
+  color: var(--text);
+}
+#analytics option { background: var(--surface); color: var(--text); }
+#analytics :focus-visible { outline: 2px solid var(--aqua); outline-offset: 2px; }
+#analytics :is(button, select, strong, output) { font-variant-numeric: tabular-nums; }
+:is(#activity-plot, #progress-plot) { position: relative; margin-block: 10px; }
+:is(#activity-plot, #progress-plot) svg { display: block; width: 100%; overflow: visible; }
+.plot-tooltip {
+  position: absolute;
+  width: max-content;
+  max-width: min(100%, 240px);
+  padding: 10px 14px;
+  pointer-events: none;
+  border-radius: 14px;
+  border: 1px solid var(--glass-rim);
+  background: var(--surface);
+  box-shadow: var(--glass-shadow);
+  font-size: .8rem;
+  font-weight: 650;
+}
+:is(#activity-plot, #progress-plot) text { fill: var(--metric-muted); font-size: 12px; }
+.progress-summary { gap: 12px 28px; }
+.progress-summary strong { display: block; margin-top: 4px; font-size: 1.1rem; }
+.progress-summary .metric-caption { margin-left: auto; }
+.plot-grid, .plot-guide { stroke: var(--metric-line); }
+.plot-guide { stroke-dasharray: 3 4; stroke: var(--blue); }
+.performance-line { stroke-width: 3; fill: none; filter: drop-shadow(0 3px 5px #7467fa75); }
+.plot-core { fill: var(--surface); stroke: var(--blue); stroke-width: 2.5; }
+.plot-dot.selected .plot-core { fill: var(--aqua); stroke: var(--text); }
+.best-ring { fill: none; stroke: var(--violet); stroke-width: 2; }
+:is(#activity-tip, #progress-tip) { display:block; color: var(--text); text-align:center; font-size: .9rem; font-weight:650; }
+#progress-log ol { max-height: 230px; overflow: auto; padding-left: 24px; line-height: 2; }
+.muscle-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 4%; align-items: center; }
+.body-stage {
+  background: radial-gradient(ellipse closest-side, #7a7dff21, transparent);
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+}
+#muscle-map { width: min(100%, 370px); fill: var(--region-base); }
+#muscle-map text { font-size: 13px; text-anchor: middle; font-weight: 650; fill: var(--text); }
+#muscle-map [data-region="Full body"] text { fill: #fff; }
+:root[data-theme="dark"] #muscle-map [data-region="Full body"] text { fill: #140e32; }
+#muscle-map [data-region="Full body"]:not(.trained) text { fill: #211733; }
+#analytics [data-region] { --tone: hsl(var(--hue) 84% var(--region-light)); }
+#muscle-map [data-region].trained {
+  fill: color-mix(in srgb, var(--tone) var(--strength), var(--region-base));
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--tone) 34%, transparent));
+}
+#muscle-map [data-region].selected { stroke: var(--text); stroke-width: 2; }
+#muscle-map.whole-body [data-region] { stroke: var(--blue); stroke-width: 2; }
+#muscle-map text { stroke: none; }
+#muscle-map [data-region].selected.trained { filter: drop-shadow(0 0 7px var(--tone)); }
+.muscle-readout { display:flex; gap: 12px; align-items:center; }
+#muscle-ring { width: 78px; flex: none; }
+#muscle-ring circle { fill: none; stroke-width: 11; stroke: var(--tone, var(--metric-line)); }
+#muscle-ring .selected { stroke-width: 17; }
+#muscle-tip span { display:block; font-size:.8rem; color: var(--metric-muted); margin-top: 4px; }
+#muscle-bars { display: grid; }
+#analytics #muscle-bars button {
+  display:grid;
+  align-items:center;
+  grid-template-columns: 6.1rem minmax(0,1fr) 3.9rem;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: .86rem;
+  font-weight: 600;
+  text-align: left;
+  background: transparent;
+}
+#muscle-bars b { text-align: right; }
+#analytics #muscle-bars button.selected {
+  background: color-mix(in srgb, var(--tone) 13%, transparent);
+  border-color: color-mix(in srgb, var(--tone) 63%, transparent);
+}
+.metric-rail, .metric-rail > span {
+  display: block;
+  height: 9px;
+  border-radius: 99px;
+  background: var(--metric-line);
+}
+.metric-rail > span { background: var(--track); }
+#muscle-bars .metric-rail > span {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 65%, var(--blue)), var(--tone));
+  box-shadow: 0 1px 10px color-mix(in srgb, var(--tone) 34%, transparent);
+}
+#muscle-method { margin: 18px 0 0; }
+#execution-summary { display:flex; align-items:center; flex-wrap:wrap; gap:16px; margin-bottom: 18px; }
+#execution-summary p { margin:4px 0; font-size:.88rem; }
+.metric-gauge {
+  border-radius:50%;
+  width:100px;
+  height:100px;
+  display:grid;
+  place-items:center;
+  font-weight:800;
+  background: radial-gradient(closest-side, var(--surface) 77%, transparent 79%),
+    conic-gradient(var(--aqua), var(--violet) var(--amount), var(--metric-line) var(--amount));
+}
+#execution-summary div:has(> .target-history) { min-width: 0; flex: 1 1 260px; }
+.target-history { display:flex; gap:6px; overflow-x:auto; position:relative; padding: 6px; }
+#analytics .target-history button {
+  background: transparent;
+  color:var(--text);
+  border:1px solid transparent;
+  border-radius:14px;
+  font-family:inherit;
+  font-size:.77rem;
+  padding:6px;
+  min-width:68px;
+}
+#analytics .target-history button[aria-pressed=true] { border-color: var(--blue); background: var(--metric-line); }
+.bar-pair { height:70px; display:flex; align-items:end; justify-content:center; gap:4px; margin:6px; }
+.bar-pair span { width:12px; background:var(--stats-finished); border-radius:8px; }
+.bar-pair span:first-child { background:var(--stats-unfinished); }
+#execution-items details { border-top:1px solid var(--metric-line); }
+#execution-items summary span { float:right; font-size:.87rem; color:var(--metric-muted); }
+#execution-items summary { display:flow-root list-item; overflow-wrap:anywhere; }
+.target-line { display:flex; flex-wrap:wrap; justify-content:space-between; gap:7px; margin:8px 0 18px; font-size:.86rem; }
+.target-line .metric-rail { width:100%; }
+.target-line[data-status="Target exceeded"] strong { color: var(--aqua); }
+.target-line[data-status="Partially completed"] strong { color: var(--violet); }
+#page-tracker .stats-block {
+  border-radius: 11px;
+  box-shadow: inset 0 1px 1px #ffffff36, inset 0 -2px 3px #a4baff26;
+}
+#page-tracker .stats-block:has(.stats-blocks) {
+  outline: 1px solid var(--glass-rim);
+  box-shadow: 0 3px 13px #6658ee49;
+}
+#page-tracker .stats-blocks {
+  box-shadow: inset 1px 2px 3px #ffffff94, inset -1px -2px 3px #cac8ff96;
+}
+#analytics .stats-chart[aria-label="Workouts by year"] { grid-template-columns: repeat(var(--stats-columns), minmax(48px,1fr)); }
+@media (max-width: 999px) {
+  :root[data-theme] body.signed-in:has(#page-tracker) .topbar {
+    background: var(--glass-sheen), var(--liquid-elevated);
+    backdrop-filter: none;
+  }
+}
+#badge-list { display:grid; grid-template-columns: repeat(auto-fit, minmax(min(100%,196px),1fr)); gap: 12px; }
+#badge-list article {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:6px;
+  border-radius:20px;
+  padding:16px;
+  border:1px solid var(--metric-line);
+  background:var(--glass-sheen);
+}
+#badge-list .unlocked { background: linear-gradient(125deg,#77ccff24,#9e6aff1c); box-shadow: var(--control-edge); }
+#badge-list svg { box-sizing:content-box; padding:10px; background:var(--metric-line); border-radius: 16px; margin-bottom:5px; }
+#badge-list .unlocked svg { background:var(--track); stroke:var(--surface); }
+#badge-list span, #badge-list small { font-size:.82rem; color:var(--metric-muted); }
+#badge-list small { margin-top:auto; padding-top:6px; font-weight:650; }
+#badge-list progress { width:100%; height:6px; accent-color:var(--blue); }
+.badge-notice { color:var(--accent); margin-top:6px; }
+@container (max-width: 760px) {
+  #analytics .metric-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  #analytics .stat-card { min-height:105px; gap:7px; }
+  #workout-spark { display:none; }
+  .muscle-layout { grid-template-columns:minmax(0,1fr); gap:18px; }
+  .metric-strip { display:grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap:12px; }
+  .progress-summary .metric-caption { margin:0; }
+  #analytics #muscle-bars button { min-height:44px; }
+  .metric-controls { width:100%; }
+  .metric-controls select { flex: 1 1 155px; }
+  #analytics .stat-label { font-size:.78rem; flex-wrap:wrap; }
+}
+@container (max-width: 425px) {
+  #analytics .metric-strip { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #analytics .stat-card { padding:12px; }
+  #analytics .stat-card strong { font-size:1.25rem; }
+  #analytics .stat-label svg { display:none; }
+  #analytics #muscle-bars button { padding-inline:4px; grid-template-columns:5.5rem minmax(0,1fr) 3.6rem; font-size:.8rem; }
+  #analytics .progress-summary { gap:10px 16px; }
+  #analytics .progress-summary strong { font-size:.95rem; }
+  #session-picker { width:100%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #analytics .metric-rail > span, .bar-pair span { animation: fill-bar .55s ease-out; transform-origin: left; }
+  .bar-pair span { transform-origin: bottom; animation-name: rise-bar; }
+  :is(#activity-plot, #progress-plot) svg, .badge-notice, #workout-spark { animation: float-in .46s ease-out; }
+  #analytics [data-region] { transition: fill .2s, filter .2s, background .2s, stroke-width .2s; }
+}
+@keyframes fill-bar { from { transform:scaleX(0); } }
+@keyframes rise-bar { from { transform:scaleY(0); } }
+
+
+#analytics #summary-panel { margin-top: 32px; }
+#summary-title { margin-bottom: 16px; }
+#analytics .metric-grid .stat-card { padding: clamp(12px, 1.7cqi, 20px); gap: 7px; }
+#analytics .metric-grid .stat-card strong { font-size: clamp(1.25rem, 2.9cqi, 2rem); }
+#analytics .exercise-panel, .activity-counts {
+  border-top: 1px solid var(--metric-line);
+  margin-top: 20px;
+  padding-top: 18px;
+}
+#analytics .exercise-panel h3 { font-size: 1.05rem; }
+#analytics .activity-counts { padding-top: 4px; }
+#analytics .activity-counts > summary { font-size: .91rem; }
+#analytics .activity-counts .stats-legend { margin: 12px 0; }
+#analytics #activity-tip { color: var(--text); font-size: .96rem; }
+.activity-empty {
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  text-align: center;
+  color: var(--metric-muted);
+  min-height: 160px;
+  background: radial-gradient(ellipse at bottom, #859bff24, transparent 72%);
+}
+#activity-plot .performance-line { stroke-width: 3.5; stroke-linecap: round; }
+.dense-plot .plot-dot:not(.selected) .plot-core { r: 2px; stroke-width: 1.5; }
+#page-tracker .stats-period-picker svg { z-index: 1; color: var(--text); }
+#activity-plot .plot-dot.selected .plot-core { filter: drop-shadow(0 0 5px var(--aqua)); }
+#analytics .metric-controls { max-width: 100%; }
+#page-tracker :is(#analytics,#coach-stats) :is(select, .coach-filters input, [role=tab], .coach-filters button, .coach-clear) {
+  min-height: 40px;
+  max-width: 100%;
+  border: 1px solid var(--glass-rim);
+  border-radius: 999px;
+  padding-block: 8px;
+  padding-left: 15px;
+  color: var(--text);
+  background-color: var(--control-glass);
+  box-shadow: inset 0 1px 1px #ffffff30, 0 3px 10px #1915490c;
+  font: 600 .86rem/1.35 "LockIn Manrope", sans-serif;
+  backdrop-filter: blur(12px);
+  transition: border-color .2s, box-shadow .2s, background-color .2s;
+}
+#page-tracker :is(#analytics,#coach-stats) select { padding-right: 38px; cursor: pointer; }
+#page-tracker :is(#analytics,#coach-stats) .stats-period-picker select { padding-left: 43px; }
+#page-tracker :is(#analytics,#coach-stats) :is(select,button):is(:hover,:focus-visible) {
+  border-color: var(--blue);
+}
+#page-tracker #coach-stats [role=tablist] {
+  width: fit-content;
+  border-radius: 28px;
+  background: var(--control-glass);
+  border: 1px solid var(--glass-rim);
+  gap: 3px;
+  padding: 3px;
+}
+#page-tracker #coach-stats [role=tab] { background: transparent; border-color: transparent; box-shadow: none; }
+#page-tracker #coach-stats [role=tab][aria-selected=true],
+#analytics .target-history button[aria-pressed=true] {
+  background: linear-gradient(120deg,#536bde38,#a169ff40), var(--control-glass);
+  border-color: var(--blue);
+  box-shadow: inset 0 1px 1px #ffffff54;
+  font-weight: 800;
+}
+#page-tracker #coach-stats [aria-selected=true]::before,
+#analytics .target-history [aria-pressed=true] b::before { content: "✓ "; }
+#analytics .target-history button { border-radius: 22px; padding: 9px; min-width: 80px; }
+#analytics .target-history { scrollbar-width: thin; scrollbar-color: var(--blue) transparent; }
+#page-tracker select option { background: var(--surface); color: var(--text); }
+
+@container (max-width: 560px) {
+  #analytics .stats-period-picker, #analytics .metric-controls select { width: 100%; min-width: 0; }
+  #analytics .metric-controls { display: grid; grid-template-columns: minmax(0,1fr); gap: 7px; }
+  #analytics .metric-heading { margin-bottom: 14px; }
+}
