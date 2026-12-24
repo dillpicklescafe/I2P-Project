@@ -2,6 +2,14 @@
 
 LockIn is a Flask and SQLite workout planner. An account stores your name, unfinished workout and history. Choose a goal, a maximum difficulty, equipment, a time budget and a set order. Start the previewed plan, follow each scheduled set and save the completed workout. Sign in again to resume on another browser connected to the same server.
 
+## Profile photos
+
+Signed-in users can change or remove their photo from Profile. The server saves a
+384 × 384 WebP in `.lockin-profile-photos` next to the SQLite database by default.
+Set `LOCKIN_PROFILE_PHOTO_DIR` to use another private, writable directory outside
+the static tree. On a hosted instance, include the database and photo directory
+on persistent storage and back them up together.
+
 ## Coach V5 Beta
 
 Sign in and open **LockIn Coach** on the HTTPS site. Choose Push-up, Squat or Plank, start the camera, and select **Begin practice**. Coach shows observed movement cycles or hold time. Camera frames and landmarks stay in the browser. Saved sessions contain counts, durations, manual adjustments and optional notes.

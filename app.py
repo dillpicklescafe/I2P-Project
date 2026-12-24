@@ -657,6 +657,7 @@ def create_app(test_config=None):
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         MAX_CONTENT_LENGTH=1024 * 1024,
+        PROFILE_PHOTO_DIR=os.environ.get("LOCKIN_PROFILE_PHOTO_DIR"),
     )
     if test_config:
         app.config.update(test_config)
@@ -681,6 +682,8 @@ def create_app(test_config=None):
 
     from coach_storage import register_coach
     register_coach(app, authenticated_api)
+    from profile_photo import photo_url, register_profile_photo
+    register_profile_photo(app, authenticated_api)
 
     def json_body():
         data = request.get_json(silent=True)
@@ -749,6 +752,7 @@ def create_app(test_config=None):
             "username": user["username"],
             "first_name": user["first_name"],
             "last_name": user["last_name"],
+            "photo_url": photo_url(user["photo_filename"]),
         })
 
     @app.post("/api/auth/register")
@@ -803,6 +807,7 @@ def create_app(test_config=None):
             "username": username,
             "first_name": first_name,
             "last_name": last_name,
+            "photo_url": None,
         }), 201
 
     @app.post("/api/auth/login")
@@ -839,6 +844,7 @@ def create_app(test_config=None):
             "username": user["username"],
             "first_name": user["first_name"],
             "last_name": user["last_name"],
+            "photo_url": photo_url(user["photo_filename"]),
         })
 
     @app.post("/api/auth/logout")

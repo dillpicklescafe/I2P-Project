@@ -196,20 +196,20 @@ function prettyLabel(value) {
 }
 
 const goalImages = {
-  accessibility: "accessibility-original.svg",
-  balance: "balance-original.svg",
-  cardio: "cardio-original.svg",
-  cool_down: "cooldown-original.svg",
-  coordination: "coordination-original.svg",
-  core_stability: "core-stability-original.svg",
-  first_pushup: "first-push-up-original.svg",
-  hip_stability: "hip-stability-original.svg",
-  lower_body_strength: "lower-body-original.svg",
-  mobility: "mobility-original.svg",
-  overall_fitness: "overall-fitness-original.svg",
-  posture: "posture-original.svg",
-  upper_body_strength: "upper-body-original.svg",
-  warm_up: "warm-up-original.svg",
+  accessibility: ["accessibility", "A wheelchair athlete using a resistance band"],
+  balance: ["balance", "An athlete balancing on one leg"],
+  cardio: ["cardio", "A runner mid-stride"],
+  cool_down: ["cool-down", "An athlete sitting cross-legged on a mat"],
+  coordination: ["coordination", "An athlete stepping through an agility ladder"],
+  core_stability: ["core-stability", "An athlete holding a forearm plank"],
+  first_pushup: ["first-push-up", "An athlete practicing an incline push-up on a bench"],
+  hip_stability: ["hip-stability", "An athlete doing a hip bridge with a resistance loop"],
+  lower_body_strength: ["lower-body-strength", "An athlete doing a kettlebell squat"],
+  mobility: ["mobility", "An athlete reaching upward in a kneeling lunge"],
+  overall_fitness: ["overall-fitness", "An athlete with a mat, dumbbell and training step"],
+  posture: ["posture", "An athlete practicing a wall angel"],
+  upper_body_strength: ["upper-body-strength", "An athlete pressing dumbbells overhead"],
+  warm_up: ["warm-up", "An athlete warming up with a standing side bend"],
 };
 
 function renderGoalCard(goal) {
@@ -218,11 +218,15 @@ function renderGoalCard(goal) {
   card.dataset.goal = goal;
   card.setAttribute("aria-pressed", "false");
 
-  const imageFile = goalImages[goal];
-  const image = makeElement(imageFile ? "img" : "span", imageFile ? "goal-image" : "goal-image-placeholder");
-  if (imageFile) {
-    image.src = `/static/workout-focus/${imageFile}`;
-    image.alt = "";
+  const artwork = goalImages[goal];
+  const image = makeElement(artwork ? "img" : "span", artwork ? "goal-image" : "goal-image-placeholder");
+  if (artwork) {
+    const [name, description] = artwork;
+    image.src = `/static/illustrations/goals/goal-${name}.webp`;
+    image.alt = description;
+    image.width = 432;
+    image.height = 320;
+    card.setAttribute("aria-label", prettyLabel(goal));
     image.loading = "lazy";
     image.decoding = "async";
   } else {
@@ -2321,8 +2325,7 @@ async function showApp(user) {
   logoutButton.hidden = false;
   accountIdentity = user.id;
   document.querySelector("#profile-details").textContent = [user.first_name, user.last_name, "(" + user.username + ")"].filter(Boolean).join(" ");
-  const words = (user.username || "").trim().split(/\s+/u).filter(Boolean);
-  el("profile-initials").textContent = (words.length > 1 ? words.slice(0,2).map(w => Array.from(w)[0]).join("") : Array.from(words[0] || "?").slice(0,2).join("")).toLocaleUpperCase();
+  window.LockInPhoto.setUser(user);
   welcomeName.textContent = user.first_name ? `${user.first_name}.` : "yourself.";
   document.querySelector("#footer-user").firstElementChild.textContent = `Signed in as ${user.username}`;
   const coachLink = location.hash === "#coach-stats";
@@ -2409,6 +2412,7 @@ logoutButton.addEventListener("click", async () => {
     await requestJson("/api/auth/logout", { method: "POST" });
     if (window.BroadcastChannel) { const channel = new BroadcastChannel("lockin-auth"); channel.postMessage("logout"); channel.close(); }
     coachStats?.reset();
+    window.LockInPhoto.setUser(null);
     accountPreferences = null; accountIdentity = null; profileAvailable = false;
     appContent.hidden = true;
     appNav.hidden = true;

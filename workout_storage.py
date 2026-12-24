@@ -67,7 +67,8 @@ def initialize_database(db_path=DATABASE_NAME):
                     password_hash TEXT NOT NULL,
                     created_at TEXT NOT NULL,
                     first_name TEXT NOT NULL DEFAULT '',
-                    last_name TEXT NOT NULL DEFAULT ''
+                    last_name TEXT NOT NULL DEFAULT '',
+                    photo_filename TEXT
                 )
             """)
 
@@ -75,6 +76,8 @@ def initialize_database(db_path=DATABASE_NAME):
                 "PRAGMA table_info(users)"
             ).fetchall()
             user_column_names = [column[1] for column in user_columns]
+            if "photo_filename" not in user_column_names:
+                connection.execute("ALTER TABLE users ADD COLUMN photo_filename TEXT")
             if "first_name" not in user_column_names:
                 connection.execute("""
                     ALTER TABLE users
@@ -370,7 +373,7 @@ def get_user_by_username(username, db_path=DATABASE_NAME):
     with closing(connect(db_path)) as connection:
         connection.row_factory = sqlite3.Row
         row = connection.execute("""
-            SELECT id, username, password_hash, first_name, last_name
+            SELECT id, username, password_hash, first_name, last_name, photo_filename
             FROM users
             WHERE username = ?
         """, (username,)).fetchone()
@@ -385,7 +388,7 @@ def get_user_by_id(user_id, db_path=DATABASE_NAME):
     with closing(connect(db_path)) as connection:
         connection.row_factory = sqlite3.Row
         row = connection.execute("""
-            SELECT id, username, first_name, last_name
+            SELECT id, username, first_name, last_name, photo_filename
             FROM users
             WHERE id = ?
         """, (user_id,)).fetchone()
