@@ -17,6 +17,7 @@
       } catch { document.documentElement.dataset.theme = "dark"; }
     </script>
     <script defer src="/static/workout-audio.js"></script>
+    <script defer src="/static/profile-photo.js"></script>
     <script type="module" src="/static/coach/app.mjs"></script>
   </head>
   <body class="coach-page">
@@ -27,6 +28,7 @@
           <span>LockIn<span class="brand-period">.</span></span>
         </a>
         <h1>Coach</h1>
+        <span class="account-avatar account-avatar--small" data-account-avatar aria-hidden="true" hidden><span></span><img alt="" hidden></span>
         <nav aria-label="Coach navigation">
           <a href="#setup">Practice setup</a>
           <a href="/#coach-stats">Workout Stats</a>

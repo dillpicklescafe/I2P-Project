@@ -17,6 +17,7 @@
   <script src="/static/vendor/motion.js" defer></script>
   <script src="/static/vendor/lenis.min.js" defer></script>
   <script src="/static/workout-audio.js" defer></script>
+  <script src="/static/profile-photo.js" defer></script>
   <script src="/static/app.js" defer></script>
 </head>
 <body>
@@ -32,10 +33,8 @@
       <button class="nav-link" type="button" data-page-target="tracker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4m0 16h16M8 16v-4m4 4V7m4 9v-6"/></svg><span>Workout Tracker</span></button>
       <a class="nav-link" href="/coach"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-3v10l-6-3"/></svg><span>LockIn Coach</span></a>
       <button class="nav-link profile-link" type="button" data-page-target="profile" aria-label="Profile" title="Profile">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="8" r="3.5"></circle>
-          <path d="M5.5 20c.5-3.5 2.8-5.5 6.5-5.5s6 2 6.5 5.5"></path>
-        </svg><span>Profile</span>
+        <span class="account-avatar account-avatar--small" data-account-avatar aria-hidden="true" hidden><span></span><img alt="" hidden></span>
+        <span>Profile</span>
       </button>
     </nav>
   </header>
@@ -49,11 +48,11 @@
           <a class="landing-cta" href="#auth-section" data-auth-mode="register">Create a workout <span aria-hidden="true">↗</span></a>
           <a class="landing-login" href="#auth-section" data-auth-mode="login">Log in</a>
         </div>
-        <div class="landing-visual"><img src="/static/workout-focus/cardio-original.svg" alt="Abstract ribbons suggesting movement"><span>Movement, on your terms.</span></div>
+        <div class="landing-visual"><img src="/static/illustrations/landing/landing-hero.webp" alt="Athlete doing a supported split squat under violet lighting" width="960" height="1200" fetchpriority="high"><span>Movement, on your terms.</span></div>
       </section>
       <section class="story story-plan reveal"><div><p class="landing-kicker">Made for your day</p><h2>Start with what you have.</h2></div><div><p>Choose a goal, your available time, difficulty and equipment. Your plan brings the pieces together.</p><div class="story-details"><span>Goal</span><span>Time</span><span>Difficulty</span><span>Equipment</span></div></div></section>
-      <section class="story story-player reveal"><div class="story-preview"><img src="/static/exercises/001-wall-push-up.gif" alt="Wall push-up exercise demonstration" loading="lazy"><div><small>Example workout</small><strong>Wall Push-up</strong><span>Workout · 00:30</span></div></div><div><p class="landing-kicker">Follow along</p><h2>One movement at a time.</h2><p>See the exercise, follow the timer and take the rest you need. Choose automatic or manual transitions.</p></div></section>
-      <section class="story story-audio reveal"><div><p class="landing-kicker">Guidance, without the noise</p><h2>Listen. Move.<br>Stay present.</h2></div><div><p>Voice Coach shares instructions from your plan. Music stays in the background and softens while the coach speaks.</p><span>Voice Coach &nbsp; / &nbsp; Music &nbsp; / &nbsp; Sound effects</span></div></section>
+      <section class="story story-player reveal"><div class="story-preview"><img src="/static/illustrations/landing/one-movement-at-a-time.webp" alt="Side view of an athlete practicing a wall push-up" width="1200" height="600" loading="lazy" decoding="async"><div><small>Example workout</small><strong>Wall Push-up</strong><span>Workout · 00:30</span></div></div><div><p class="landing-kicker">Follow along</p><h2>One movement at a time.</h2><p>See the exercise, follow the timer and take the rest you need. Choose automatic or manual transitions.</p></div></section>
+      <section class="story story-audio reveal"><div><p class="landing-kicker">Guidance, without the noise</p><h2>Listen. Move.<br>Stay present.</h2></div><div><p>Voice Coach shares instructions from your plan. Music stays in the background and softens while the coach speaks.</p><span>Voice Coach &nbsp; / &nbsp; Music &nbsp; / &nbsp; Sound effects</span><img class="story-audio-art" src="/static/illustrations/landing/landing-audio.webp" alt="Violet headphones around an audio dial" width="1200" height="600" loading="lazy" decoding="async"></div></section>
       <section class="story story-history reveal"><div><p class="landing-kicker">Your own rhythm</p><h2>A plan that makes room for you.</h2><p>Swap a movement before you start, save an unfinished session, and return to your workout history whenever you like.</p></div><div class="story-steps"><p><strong>01</strong> Choose your preferences</p><p><strong>02</strong> Review your plan</p><p><strong>03</strong> Follow your session</p></div></section>
       <section class="story story-final reveal"><h2>Ready when you are.</h2><a class="landing-cta" href="#auth-section" data-auth-mode="register">Create a workout ↗</a></section>
     </main>
@@ -93,7 +92,8 @@
 
   <main class="page-shell"><div id="app-content" hidden>
     <section id="page-build" class="app-page">
-    <section class="intro">
+    <section class="intro account-greeting">
+      <span class="account-avatar" data-account-avatar aria-hidden="true" hidden><span></span><img alt="" hidden></span>
       <h1>Ready when you are, <span id="welcome-name">yourself.</span></h1>
     </section>
 
@@ -332,18 +332,26 @@
           </div>
         </section>
       </section>
-      <section id="coach-stats" class="stats-section panel" aria-labelledby="coach-stats-title">
+      <section id="coach-stats" class="stats-section" aria-labelledby="coach-stats-title">
         <div class="section-heading">
           <h2 id="coach-stats-title">LockIn Coach Stats</h2>
-          <select id="coach-range" aria-label="Coach date range">
-            <option value="7">7 Days</option><option value="30">30 Days</option>
-            <option value="3m">3 Months</option><option value="1y">1 Year</option>
-            <option value="all" selected>All Time</option>
-          </select>
+          <div class="stats-period-picker">
+            <svg viewBox="0 0 24 24" class="icon-outline" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="16" rx="4"/>
+              <path d="M7 3v4m10-4v4M3 10h18"/>
+            </svg>
+            <select id="coach-range" aria-label="Coach date range">
+              <option value="7">7 Days</option>
+              <option value="30">30 Days</option>
+              <option value="3m">3 Months</option>
+              <option value="1y">1 Year</option>
+              <option value="all" selected>All Time</option>
+            </select>
+          </div>
         </div>
         <div role="tablist" aria-label="Coach mode">
-          <button role="tab" id="coach-learn" aria-controls="coach-panel" aria-selected="true">Learn</button>
-          <button role="tab" id="coach-train" aria-controls="coach-panel" aria-selected="false" tabindex="-1">Train</button>
+          <button type="button" role="tab" id="coach-learn" aria-controls="coach-panel" aria-selected="true">Learn</button>
+          <button type="button" role="tab" id="coach-train" aria-controls="coach-panel" aria-selected="false" tabindex="-1">Train</button>
         </div>
         <p id="coach-stats-status" class="field-hint" role="status"></p>
         <div id="coach-panel" role="tabpanel" aria-labelledby="coach-learn"></div>
@@ -376,8 +384,16 @@
     <section id="page-profile" class="app-page profile-page" hidden aria-labelledby="profile-title">
       <h1 id="profile-title">Your Profile</h1>
       <div class="profile-layout">
-        <article class="profile-passport"><p class="landing-kicker">LockIn Passport</p><div id="profile-initials" class="profile-avatar" aria-hidden="true"></div><h2 id="profile-details"></h2><p id="profile-member"></p><p>Your personal workout space</p></article>
+        <article class="profile-passport"><p class="landing-kicker">LockIn Passport</p><span class="account-avatar profile-avatar" data-account-avatar aria-hidden="true" hidden><span></span><img alt="" hidden></span><h2 id="profile-details"></h2><p id="profile-member"></p><p>Your personal workout space</p></article>
         <div class="profile-sections">
+          <section class="profile-panel profile-photo-panel" aria-labelledby="profile-photo-title">
+            <h2 id="profile-photo-title">Profile photo</h2>
+            <div class="photo-actions">
+              <button type="button" id="change-photo">Change Photo</button>
+              <button type="button" id="remove-photo" hidden>Remove Photo</button>
+            </div>
+            <p id="photo-result" role="status"></p>
+          </section>
           <form id="profile-form" class="profile-panel"><h2>My Studio</h2><p>Defaults for future plans. You can change a plan without changing these settings.</p>
             <div class="profile-fields"><label>Goal <select id="profile-goal"></select></label><label>Difficulty <select id="profile-level"><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label><label>Available time <select id="profile-duration"></select></label><label>Workout style <select id="profile-style"><option value="stagger">Alternate Exercises</option><option value="block">Same Exercise</option></select></label><label>Continue mode <select id="profile-continue"><option value="auto">Auto</option><option value="manual">Manual</option></select></label></div>
             <fieldset><legend>My equipment</legend><div id="profile-equipment" class="equipment-options"></div></fieldset><button class="button-primary" type="submit">Save workout defaults</button>
@@ -395,6 +411,20 @@
   <footer class="footer">
     <span>lockin<span class="brand-period">.</span></span>
     <span id="footer-user"><span>Small steps. Strong habits.</span></span>
+    <dialog id="photo-dialog" class="profile-photo-dialog" aria-labelledby="photo-dialog-title">
+      <form id="photo-form">
+        <h2 id="photo-dialog-title">Change profile photo</h2>
+        <label for="photo-file">Choose an image</label>
+        <input id="photo-file" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" aria-describedby="photo-file-hint">
+        <p id="photo-file-hint">JPG, PNG, or WebP up to 5 MB.</p>
+        <img id="photo-preview" alt="Preview of your new profile photo" hidden>
+        <p id="photo-error" role="status"></p>
+        <div class="photo-actions">
+          <button type="submit" id="save-photo" disabled>Save Photo</button>
+          <button type="button" id="cancel-photo">Cancel</button>
+        </div>
+      </form>
+    </dialog>
     <button id="logout-button" class="logout-button" type="button" hidden>Log out</button>
   </footer>
 
@@ -451,7 +481,7 @@
       aria-hidden="true"
       tabindex="-1"
     >
-      <header class="focus-header"><strong>LockIn<span>.</span></strong><div>
+      <header class="focus-header"><strong class="workout-account">LockIn<span>.</span><span class="account-avatar account-avatar--small" data-account-avatar aria-hidden="true" hidden><span></span><img alt="" hidden></span></strong><div>
         <button type="button" data-audio>Audio</button><button id="player-theme" type="button">Theme</button><button id="player-settings" type="button">Settings</button><button id="fullscreen" type="button">Fullscreen</button>
         <button id="close-workout-sheet" type="button">Save &amp; Exit</button></div></header>
       <div
