@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 520" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="spectrum">
+      <stop stop-color="#2179ff" stop-opacity="0"/>
+      <stop offset=".2" stop-color="#479cff"/>
+      <stop offset=".45" stop-color="#6536ff"/>
+      <stop offset=".7" stop-color="#d459ff"/>
+      <stop offset=".92" stop-color="#3a53ff"/>
+      <stop offset="1" stop-color="#784aff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="fog" x="-20%" y="-80%" width="140%" height="260%"><feGaussianBlur stdDeviation="24"/></filter>
+    <filter id="rim"><feGaussianBlur stdDeviation="4"/></filter>
+    <path id="crest" d="M-10 375C140 392 209 108 397 200S625 483 876 305S1104 15 1320 177L1450 277"/>
+  </defs>
+  <g fill="none" stroke="url(#spectrum)">
+    <use href="#crest" stroke-width="72" opacity=".46" filter="url(#fog)"/>
+    <use href="#crest" stroke-width="14" opacity=".45" filter="url(#rim)"/>
+    <use href="#crest" stroke-width="2" opacity=".91"/>
+    <use href="#crest" transform="translate(0 17) scale(1 .98)" opacity=".72"/>
+    <use href="#crest" transform="translate(0 43) scale(1 .96)" opacity=".45"/>
+    <path d="M0 388C235 347 290 32 499 155S750 457 886 295S1170 116 1440 374" opacity=".65"/>
+  </g>
+</svg>
