@@ -255,11 +255,16 @@ function clearOverlay() {
   const c = el("overlay");
   c.getContext("2d").clearRect(0, 0, c.width, c.height);
 }
+function clearTrackingReadiness() {
+  ready = wasReady = false;
+  el("studio").dataset.trackingReady = "false";
+  el("studio").dataset.positionReady = "false";
+}
 function resetPreview() {
   trackingInterrupted = false;
   frameSize = null;
   lastCoachPhase = null;
-  ready = wasReady = false;
+  clearTrackingReadiness();
   last = null;
   stats = {};
   analyzer.reset();
@@ -297,14 +302,14 @@ function recoverTracking(reason) {
   }
   feedback.cancel();
   analyzer.reset();
-  ready = wasReady = false;
+  clearTrackingReadiness();
   acceptFramesAfter = performance.now();
   clearOverlay();
 }
 function suspendPractice(reason) {
   feedback.cancel();
   analyzer.reset();
-  ready = wasReady = false;
+  clearTrackingReadiness();
   acceptFramesAfter = performance.now();
   if (run && !["summary", "setup"].includes(phase)) {
     if (phase !== "tracking-lost") item().losses++;
@@ -336,6 +341,9 @@ function setPhase(next, reason = "Practice control") {
   if (!transition.accepted) return;
   camera.record("Session " + phase + " -> " + next + " " + reason);
   phase = next;
+  // A previous cue can otherwise keep telling the user to move during rest.
+  feedback.cancel();
+  el("feedback").textContent = "";
   recovering = false;
   acceptFramesAfter = performance.now();
   if (next !== "resting") restDeadline = null;
@@ -346,26 +354,24 @@ function setPhase(next, reason = "Practice control") {
       activityMonitor.start(performance.now());
   } else if (["waiting", "manual-paused", "resting", "summary", "setup"].includes(next)) {
     analyzer.reset();
-    ready = wasReady = false;
+    clearTrackingReadiness();
   }
   if (["waiting", "manual-paused", "resting", "summary", "setup"].includes(next)) {
     activityMonitor.reset();
     holdStatus.reset();
   }
   phaseMessage = {
-    waiting: "Practice is armed. Step into view and settle into the starting position.",
-    countdown: "Position confirmed. Get ready to begin.",
-    active: run?.manual
-      ? "Practice is active. Record progress with the set and adjustment controls."
-      : "Practice is active. Only complete movement cycles and valid holds are counted.",
-    "auto-paused": "Paused after 5 seconds without meaningful exercise movement. Move to resume.",
-    "tracking-lost": "Tracking is interrupted. The camera remains available; return to a clear view.",
-    "subject-confirmation": "More than one person is visible. Leave one person in frame, then confirm.",
-    "manual-paused": "Practice is manually paused. Resume when you are ready.",
-    resting: "Rest is in progress. Take the time you need.",
-    "inactivity-confirmation": "No meaningful exercise movement for 60 seconds. Continue or end the session.",
-    summary: "Workout complete. Review and save your session.",
-    setup: "Start the camera to track movement, or begin without it.",
+    waiting: "Get into position.",
+    countdown: run?.manual ? "Practice starts soon." : "Hold your starting position.",
+    active: run?.manual ? "Record your set when you finish." : "Keep going.",
+    "auto-paused": analyzer.config.cycles ? "Start moving again to resume." : "Return to your plank to resume.",
+    "tracking-lost": "Step back into view.",
+    "subject-confirmation": reason === "AMBIGUOUS_SUBJECT" ? "Only one person can be in view." : "Check that only you are in view.",
+    "manual-paused": "Practice paused.",
+    resting: restPurpose === "manual" ? "Take a break." : "Set complete. Take a break.",
+    "inactivity-confirmation": "Are you finished? Move to resume or end practice.",
+    summary: "Review your practice.",
+    setup: "Start the camera or practice without it.",
   }[next] ?? reason;
   render();
   say(phaseMessage);
@@ -424,7 +430,6 @@ function completeCurrentSet(manual = false) {
   if (!result.accepted) return false;
   tickClock();
   clock = null;
-  event("set");
   if (result.kind === "complete") {
     finish(false, true);
     return true;
@@ -433,6 +438,7 @@ function completeCurrentSet(manual = false) {
   restReminderSent = false;
   restDeadline = performance.now() + result.restSeconds * 1000;
   setPhase("resting", manual ? "MANUAL_SET_FINISHED" : "TARGET_REACHED");
+  event("set");
   saveDraft();
   render();
   return true;
@@ -450,7 +456,7 @@ function finishRest() {
   }
   feedback.cancel();
   setPhase("waiting", "REST_COMPLETE");
-  event("restDone");
+  if (!run.manual) event("restDone");
   if (run.manual) beginCountdown();
   saveDraft();
   return true;
@@ -517,8 +523,7 @@ function updateTimers() {
         lastCountdownTone = count;
         playCountdownTone(false);
       }
-      phaseMessage = "Starting in " + count + ". Keep your starting position.";
-      say(phaseMessage);
+      // The visible timer announces each second once.
     }
   }
   if (phase === "resting" && restDeadline !== null) {
@@ -539,7 +544,7 @@ function updateTimers() {
 
 function framingInstruction(state) {
   if (state === "Move into view")
-    return "Step back until your full exercise position is visible.";
+    return "Step into view so your whole body is visible.";
   if (state === "Adjust framing") {
     const landmarks = movement === 11
       ? "shoulders, hips, knees, and ankles"
@@ -552,7 +557,10 @@ function framingInstruction(state) {
     return "Leave one person in frame, then confirm to continue.";
   if (state === "Recheck camera framing")
     return "Return to one steady position and check the camera framing.";
-  return "Get into your starting position.";
+  if (state === "Measurement unavailable") return "Turn sideways so your joints are visible.";
+  if (state === "Calibrating tracking") return "Stay still for a moment.";
+  return movement === 11 ? "Stand tall with your feet in view."
+    : movement === 4 ? "Get into the top push-up position." : "Get into a plank position.";
 }
 
 const item = () => run.data.items[run.data.index];
@@ -644,7 +652,7 @@ function observe(poses, time, w, h, metrics) {
   const changed = lastCoachPhase !== last.state;
   lastCoachPhase = last.state;
   if (
-    !ready &&
+    observingSession && !ready &&
     [
       "Move into view",
       "Adjust framing",
@@ -662,8 +670,8 @@ function observe(poses, time, w, h, metrics) {
         "Recheck camera framing": "calibrate",
       }[last.state],
     );
-  if (changed && last.state === "Measurement unavailable") event("uncertain");
-  if (wasReady !== ready) {
+  if (observingSession && changed && last.state === "Measurement unavailable") event("uncertain");
+  if ((observingSession || phase === "setup") && wasReady !== ready) {
     const completedCalibration =
       ready && !eventCounts.has("ready") && phase !== "setup";
     const recovered = ready && trackingInterrupted;
@@ -741,13 +749,18 @@ function observe(poses, time, w, h, metrics) {
   if (["waiting", "tracking-lost"].includes(phase)) {
     if (!last.positionReady) say(framingInstruction(last.state));
   } else if (phase === "setup" && source === "live" && ready) {
-    say("Camera tracking is ready. Begin practice to arm the session; counting starts after your position and countdown.");
+    say("Tracking ready. Select Begin Practice when ready.");
   } else if (phase === "active") {
     const validHoldDisplay = holdStatus.update(last.holdValid, performance.now());
-    say(analyzer.config.cycles ? "Counting complete movement cycles." : validHoldDisplay ? "Valid hold detected." : "Adjust to a stable plank position.");
+    if (analyzer.config.cycles) {
+      const left = run.data.targets.repetitions - item().setCount;
+      say(run.data.autoProgression ? left + (left === 1 ? " rep left." : " reps left.") : "Counting reps.");
+    } else {
+      say(validHoldDisplay ? "Keep holding." : last.holdValid ? "Hold steady." : "Return to your plank.");
+    }
   } else if (["auto-paused", "subject-confirmation", "inactivity-confirmation"].includes(phase)) {
     say(phaseMessage);
-  } else if (phase === "manual-paused") {
+  } else if (phase === "manual-paused" && !restartNeeded) {
     say(phaseMessage);
   }
 
@@ -976,7 +989,7 @@ el("device").onchange = () => {
 };
 el("stop").onclick = () => {
   interrupt(
-    "Camera off. Continue whenever you are ready.",
+    run ? "Camera off. Resume without tracking or start the camera." : "Camera off. You can practice without tracking.",
     "Explicit Stop Camera",
   );
   restartNeeded = false;
@@ -1083,6 +1096,7 @@ el("mode").onchange = () => {
   if (el("mode").value === "Learn") event("learn");
 };
 el("automatic-progression").onchange = () => render();
+for (const id of ["target-sets", "target-repetitions", "target-hold"]) el(id).oninput = renderCounts;
 el("movement-lesson").ontoggle = () => {
   if (el("movement-lesson").open && library.length && !run) event("learn");
 };
@@ -1152,21 +1166,23 @@ function renderCounts() {
   el("live-value").dataset.length = value.length > 2 ? "long" : "short";
   el("live-unit").textContent = timed
     ? "Valid hold time in this set"
-    : "Observed cycles in this set";
-  const targets = normalizeTargets(run?.data.targets);
+    : "Reps detected";
+  const targets = run?.data.targets ?? normalizeTargets({
+    repetitions: el("target-repetitions").value, sets: el("target-sets").value,
+    holdSeconds: el("target-hold").value,
+  });
   const autoProgression = run?.data.autoProgression ?? el("automatic-progression").checked;
   el("target-progress").textContent = autoProgression
     ? timed
       ? "Target: " + targets.holdSeconds + " seconds"
       : "Target: " + targets.repetitions + " reps"
-    : "Open-ended practice · no automatic target";
+    : "Open-ended practice";
   el("live-total").textContent = timed
-    ? "Session valid hold: " + formatClock(current?.observed ?? 0)
-    : "Session total: " + (current?.count ?? 0) + " observed cycles";
-  el("live-set").textContent =
-    phase === "resting" && !run?.setOpen && current?.sets
-      ? current.sets + " finished"
-      : (current?.sets ?? 0) + 1;
+    ? "Total hold · " + formatClock(current?.observed ?? 0)
+    : "Total reps · " + (current?.count ?? 0);
+  const setNumber = (current?.sets ?? 0) + (run && !run.setOpen ? 0 : 1);
+  el("live-set").textContent = autoProgression ? setNumber + " of " + targets.sets : setNumber;
+  el("live-total").hidden = !current?.sets;
   el("live-time").textContent = formatClock(total);
   el("live-adjustment").hidden = !current?.adjust;
   if (current?.adjust)
@@ -1176,12 +1192,14 @@ function render() {
   previewButtons();
   const practicing = Boolean(run && phase !== "summary");
   el("studio").dataset.phase = phase;
-  el("state-label").textContent = STATUS[phase] ?? "PRACTICE";
+  el("state-label").textContent = phase === "active" && run?.manual ? "Manual practice" : STATUS[phase];
+  el("state-label").hidden = ["setup", "manual-paused", "inactivity-confirmation"].includes(phase);
+  el("rest-clock").textContent = formatClock(Math.max(0, Math.ceil((restDeadline - performance.now()) / 1000)) * 1000);
   el("status").setAttribute("data-state", phase);
   el("smart-countdown").hidden = phase !== "countdown";
   el("confirm-subject").hidden = phase !== "subject-confirmation";
   el("confirm-continue").hidden = phase !== "inactivity-confirmation";
-  el("confirm-continue").textContent = "Yes, continue practice";
+  el("confirm-continue").textContent = "Continue Practice";
   document.body.classList.toggle("coach-practicing", practicing);
   el("recent").hidden = practicing;
   el("camera").hidden =
@@ -1192,9 +1210,12 @@ function render() {
   el("camera").disabled = cameraStarting;
   el("camera").textContent = restartNeeded ? "Restart camera" : "Start camera";
   el("pause").hidden = phase !== "active";
-  el("begin").hidden = !["setup", "manual-paused", "inactivity-confirmation"].includes(phase);
-  el("set").hidden = el("end").hidden = !practicing;
-  el("between-sets").hidden = !["resting", "manual-paused", "inactivity-confirmation"].includes(phase);
+  el("begin").hidden = !["setup", "manual-paused"].includes(phase) || restartNeeded;
+  el("end").hidden = !practicing;
+  el("set").hidden = phase !== "active";
+  el("camera").classList.toggle("primary-action", restartNeeded);
+  el("set").textContent = run?.manual || !run?.data.autoProgression ? "Finish Set" : "Finish Set Early";
+  el("between-sets").hidden = phase !== "resting";
   el("studio").hidden = phase === "summary";
   el("device").disabled = cameraStarting;
   const running = Boolean(run);
@@ -1206,7 +1227,7 @@ function render() {
   el("discard").disabled = false;
   el("planner").hidden = running || el("mode").value !== "Exercise";
   el("begin").disabled = phase === "setup" && (source === "sample" && samplePaused);
-  el("begin").textContent = phase === "setup" ? "Begin practice" : "Resume practice";
+  el("begin").textContent = phase === "setup" ? (source === "off" ? "Practice Without Camera" : "Begin Practice") : "Resume Practice";
   for (const id of ["pause", "rest"]) el(id).disabled = phase !== "active";
   el("set").disabled = !run?.setOpen || phase !== "active";
   el("finish-in-settings").disabled = el("next").disabled =
@@ -1217,11 +1238,16 @@ function render() {
   el("adjust").value = run ? item().adjust : 0;
   el("skip-rest").hidden = phase !== "resting";
   el("extend-rest").hidden = phase !== "resting";
-  el("rest-message").textContent = phase === "resting"
-    ? (restPurpose === "manual" ? "Optional rest. Continue when you feel ready." : "Recovery between sets. You can skip or extend this rest.")
-    : phaseMessage;
+  if (phase === "resting") {
+    const nextIndex = run.data.index + Number(restPurpose === "exercise");
+    const nextName = movements[run.data.sequence[nextIndex]].name;
+    const nextSet = run.data.items[nextIndex].sets + 1;
+    el("rest-message").textContent = (restPurpose === "manual" ? "Return to " : "Up next · ")
+      + nextName + " · Set " + nextSet + (run.manual ? ". Countdown starts after rest." : ". Get into position after rest.");
+  }
   el("rest-clock").hidden = phase !== "resting";
-  el("next").hidden = phase !== "resting";
+  el("next").hidden = phase !== "resting" || restPurpose === "exercise" || run.data.index + 1 >= run.data.sequence.length;
+  el("finish-in-settings").textContent = run && run.data.index + 1 < run.data.sequence.length ? "Next Exercise" : "End Practice";
   el("summary").hidden = phase !== "summary";
   renderCounts();
 }
@@ -1310,7 +1336,7 @@ el("begin").onclick = () => {
   }
   run.setOpen = true;
   setPhase("waiting", "PRACTICE_ARMED");
-  event("armed");
+  if (!run.manual) event("armed");
   if (run.manual) beginCountdown();
   say(phaseMessage);
   saveDraft();
@@ -1335,7 +1361,7 @@ el("skip-rest").onclick = () => finishRest();
 el("extend-rest").onclick = () => {
   if (phase !== "resting") return;
   restDeadline = (restDeadline ?? performance.now()) + 15000;
-  say("Rest extended by 15 seconds.");
+  say("15 seconds added to your rest.");
 };
 el("confirm-continue").onclick = () => confirmContinue();
 el("confirm-subject").onclick = () => confirmContinue();
@@ -1369,7 +1395,8 @@ function finish(restoring = false, completed = false) {
   stop("Session ended");
   el("inspector").open = false;
   setPhase("summary");
-  completed = completed || restoring;
+  if (restoring) completed = run.data.autoProgression && run.data.items.every(entry => entry.sets >= run.data.targets.sets);
+  el("summary-title").textContent = run.demo ? "Sample practice" : completed ? "Workout complete!" : "Review your practice";
   phaseMessage = completed
     ? "Workout complete. Review and save your session."
     : "Practice ended before all targets were complete. Review the partial session or discard it.";
@@ -1381,9 +1408,25 @@ function finish(restoring = false, completed = false) {
     saveDraft();
   };
   el("summary-text").textContent =
-    (run.demo ? "Sample data demo. " : completed ? "Completed workout. " : "Partial practice. ") + summary(run.data);
+    (run.demo ? "Sample data only. This practice won’t be saved. " : completed ? "" : "Practice ended early. ") +
+    run.data.items.map((entry, index) => {
+      const exercise = movements[run.data.sequence[index]];
+      const result = exercise.cycles
+        ? entry.count + (entry.count === 1 ? " rep detected" : " reps detected")
+        : formatClock(entry.observed) + " held";
+      const adjustment = entry.adjust
+        ? ", manual adjustment " + (entry.adjust > 0 ? "+" : "") + entry.adjust
+        : "";
+      return exercise.name + ": " + result + adjustment + ", " +
+        entry.sets + (entry.sets === 1 ? " set" : " sets") + " finished. " +
+        formatClock(entry.ms) + " active.";
+    }).join(" ");
+  el("notes").closest("label").hidden = run.demo;
+  el("save").hidden = run.demo;
+  el("discard").classList.toggle("close-sample", run.demo);
   el("save").disabled = run.demo;
   el("summary-title").focus();
+  el("discard").textContent = run.demo ? "Close Sample" : "Discard Practice";
   if (!restoring) saveDraft();
 }
 el("end").onclick = () => finish();
@@ -1499,6 +1542,8 @@ function done() {
   run = null;
   clock = null;
   lifecycle.reset();
+  say("Start the camera or practice without it.");
+  el("feedback").textContent = "";
   phase = lifecycle.state;
   lifecycle.countdownUntil = null;
   restDeadline = null;
@@ -1530,7 +1575,7 @@ el("save").onclick = async () => {
   }
 };
 el("discard").onclick = async () => {
-  if (!confirm("Discard this practice?")) return;
+  if (!run.demo && !confirm("Discard this practice and its saved progress?")) return;
   el("save").disabled = true;
   el("discard").disabled = true;
   try {

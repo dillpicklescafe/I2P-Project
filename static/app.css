@@ -1330,3 +1330,88 @@ button,input,select,textarea { font-family: inherit; }
 :root[data-theme="dark"] :is(.library-filter-chip:focus-visible,.profile-panel .button-primary:focus-visible) { outline:3px solid #dccbef; outline-offset:3px; }
 :root[data-theme="light"] #profile-equipment input:focus-visible + .equipment-chip-content { outline:3px solid #493556; outline-offset:3px; }
 :root[data-theme="dark"] #profile-equipment input:focus-visible + .equipment-chip-content { outline:3px solid #dccbef; outline-offset:3px; }
+/* Active player only. The timer card keeps a dark plum surface in both themes. */
+#workout-sheet-panel .focus-header div { flex-wrap: wrap; }
+#workout-sheet-panel .focus-header button { font-size: 1rem; font-weight: 650; }
+#workout-sheet-panel .active-workout-view { padding-top: clamp(8px, 2vh, 18px); }
+#workout-sheet-panel .active-step-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(14px, 3vw, 40px); }
+#workout-sheet-panel #active-step-position { display:inline; margin: 0 14px 0 0; }
+#workout-sheet-panel #active-step-position,
+#workout-sheet-panel .active-set-counter { font-size: 1rem; letter-spacing: normal; text-transform: none; }
+#workout-sheet-panel .instruction-timeline { font-size: 1rem; max-height: clamp(70px, 14vh, 140px); }
+#workout-sheet-panel .instruction-timeline li.spoken { opacity: 1; }
+#workout-sheet-panel #clock-card {
+  background: #3c3049;
+  color: #fff;
+  grid-template-columns: clamp(52px, 7vw, 80px) minmax(0, 1fr);
+  gap: 8px 16px;
+  padding: clamp(12px, 1.5vw, 20px);
+}
+#clock-card .clock-face { background: conic-gradient(var(--accent) var(--remaining,100%), #756784 0); }
+#clock-card #clock-phase { font-size: clamp(1.5rem, 2vw, 2rem); color: #fff; letter-spacing: normal; text-transform: none; line-height: 1.15; }
+#clock-mode { display: inline-block; font-size: 1rem; font-weight: 700; color: #e6d7ff; margin-left: .4rem; }
+#workout-sheet-panel #clock-time { font-size: clamp(3.5rem, 5vw, 5rem); font-weight: 800; line-height: 1.04; }
+#clock-card #clock-caption { font-size: 1rem; color: #eee5fa; }
+#clock-card #clock-next { font-size: 1.05rem; line-height: 1.35; overflow-wrap: anywhere; }
+#clock-card .clock-controls { gap: 8px; }
+#clock-card .clock-controls button,
+#workout-sheet-panel :is(#discard-workout, #replay, .workout-completion-content button),
+#end-dialog button {
+  min-height: 52px;
+  padding: 10px 14px;
+  font: 700 1rem/1.2 "LockIn Manrope", sans-serif;
+  border-radius: 12px;
+  cursor: pointer;
+}
+#clock-card .clock-controls button {
+  width: auto;
+  flex: 1 1 auto;
+  margin: 0;
+  color: #fff;
+  background: #534362;
+  border: 1px solid #bfb0d0;
+}
+#clock-card .clock-controls button:hover { background: #675277; }
+#clock-card .clock-controls :is(#clock-toggle, #complete-step-button.main-action) {
+  flex-basis: 100%;
+  background: #f4ecff;
+  color: #30223e;
+  border: none;
+  font-size: clamp(1.125rem, 1.6vw, 1.375rem);
+  min-height: 56px;
+  font-weight: 800;
+}
+#clock-card .clock-controls :is(#clock-toggle, #complete-step-button.main-action):hover { background: #e0cef9; }
+#workout-sheet-panel #discard-workout, #end-dialog #end-now { margin: 0; color: white; background: #92283f; }
+#workout-sheet-panel #replay { margin: 0; }
+#workout-sheet-panel :is(#finish-workout-button, #recap-history), #end-dialog #keep {
+  background: #523765;
+  color: white;
+  font-size: 1.15rem;
+}
+#end-dialog button { margin: .3rem; background: var(--surface); color: var(--text); border: 1px solid currentColor; }
+:is(#workout-sheet-panel, #end-dialog, #player-panel, #audio-panel) :focus-visible {
+  outline: 3px solid white;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px #351c4f;
+}
+@media (max-width: 960px) {
+  #workout-sheet-panel .focus-header { flex-wrap: wrap; }
+  #workout-sheet-panel .focus-header div { gap: 2px; }
+  #workout-sheet-panel .active-step-layout { grid-template-columns: minmax(0, 1fr) minmax(340px, 1.1fr); }
+  #workout-sheet-panel #clock-card { gap: 8px; }
+  #clock-card .clock-controls button { padding-inline: 9px; }
+}
+@media (max-width: 700px) {
+  #workout-sheet-panel .active-step-layout { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  #workout-sheet-panel .active-step-animation { height: clamp(112px, 22dvh, 210px); }
+  #workout-sheet-panel .active-step-content { display: flex; flex-wrap: wrap; align-items: center; }
+  #active-step-content > :is(h2, ul, ol, #clock-card) { width: 100%; }
+  #workout-sheet-panel .instruction-timeline { order: 1; }
+  #workout-sheet-panel .focus-header div { width: 100%; justify-content: space-between; }
+  #workout-sheet-panel .focus-header button { padding-inline: 3px; font-size: .925rem; }
+  #workout-sheet-panel .focus-header div { justify-content: flex-start; gap: 4px; }
+  #clock-card #clock-caption { font-size: .92rem; }
+  #workout-sheet-panel #clock-card { grid-template-columns: 46px minmax(0, 1fr); }
+  #workout-sheet-panel #replay { padding-inline: 6px; margin-right: auto; }
+}

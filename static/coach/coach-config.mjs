@@ -15,15 +15,15 @@ export const COACH_CONFIG = Object.freeze({
 });
 
 export const STATUS = Object.freeze({
-  setup: "CAMERA PREPARATION",
-  waiting: "FIND YOUR POSITION",
-  countdown: "GET READY",
-  active: "LIVE",
-  "auto-paused": "AUTO PAUSED",
-  "tracking-lost": "TRACKING LOST",
-  "subject-confirmation": "CONFIRM SUBJECT",
-  "manual-paused": "MANUALLY PAUSED",
-  resting: "RESTING",
-  "inactivity-confirmation": "CONTINUE PRACTICE?",
-  summary: "SESSION SUMMARY",
+  setup: "Camera setup",
+  waiting: "Waiting for position",
+  countdown: "Get ready",
+  active: "Live",
+  "auto-paused": "Auto pause",
+  "tracking-lost": "Tracking paused",
+  "subject-confirmation": "Check camera view",
+  "manual-paused": "Paused",
+  resting: "Rest",
+  "inactivity-confirmation": "Practice paused",
+  summary: "Practice summary",
 });

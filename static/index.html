@@ -381,15 +381,15 @@
     <p id="audio-status" role="status"></p>
   </dialog>
   <dialog id="player-panel" aria-labelledby="player-heading">
-    <header><h2 id="player-heading">Player settings</h2><button id="close-player" autofocus>Done</button></header>
+    <header><h2 id="player-heading">Player settings</h2><button id="close-player" autofocus>Close</button></header>
       <label class="session-mode-field">Continue Mode <select id="session-mode" aria-describedby="session-mode-tip"><option value="manual">Manual</option><option value="auto">Auto</option></select></label>
       <small id="session-mode-tip"></small>
       <label>Keep screen awake <input id="wake" type="checkbox"></label>
-      <p>Space pauses or resumes. Enter uses the main action. M toggles music. R repeats instructions. Esc closes settings or fullscreen.</p>
+      <p>Space pauses or resumes the timer. Enter uses the main action. On a button, either key activates it. M toggles music. R repeats instructions. Esc closes settings or fullscreen.</p>
   </dialog>
   <dialog id="end-dialog" class="new-workout-confirm-dialog" aria-labelledby="end-title"><h2 id="end-title">End your workout?</h2>
-    <p>Save this unfinished session to resume later, or remove it. Your completed workout history stays saved.</p>
-    <button id="keep" autofocus>Continue Workout</button><button id="save-exit">Save &amp; Exit</button><button id="end-now" class="end-action">Exit Without Saving</button></dialog>
+    <p>Save to resume later from History. Discarding removes this workout and its progress.</p>
+    <button id="keep" autofocus>Back to Workout</button><button id="save-exit">Save &amp; Exit</button><button id="end-now" class="end-action">Discard Workout</button></dialog>
   <dialog
     id="new-workout-confirm-dialog"
     class="new-workout-confirm-dialog"
@@ -445,13 +445,10 @@
             <p id="finishing-instruction" class="finishing-instruction" hidden></p>
             <ol id="instruction-timeline" class="instruction-timeline" aria-label="Exercise instructions"></ol>
             <div id="clock-card">
-              <div class="clock-face" aria-hidden="true"></div><div><strong id="clock-phase"></strong><span id="clock-time" role="timer" aria-live="off"></span><small id="clock-caption">Time left · <span id="clock-percent"></span> complete</small></div>
-              <p id="clock-next"></p><div class="clock-controls"><button type="button" id="clock-toggle">Start</button><button type="button" id="clock-extra">Take more rest</button><button type="button" id="clock-skip" hidden>Skip optional rest</button><button type="button" id="work-skip" hidden>Skip set</button></div>
+              <div class="clock-face" aria-hidden="true"></div><div><strong id="clock-phase" role="status"></strong> <span id="clock-mode"></span><span id="clock-time" role="timer" aria-live="off"></span><small id="clock-caption"><span id="clock-caption-text">Time left</span> · <span id="clock-percent"></span> complete</small></div>
+              <p id="clock-next"></p><div class="clock-controls"><button type="button" id="clock-toggle">Start Workout</button><button type="button" id="complete-step-button">Finish Set</button><button type="button" id="clock-extra">Take more rest</button><button type="button" id="clock-skip" hidden>Skip Rest</button><button type="button" id="work-skip" hidden>Skip Set</button></div>
             </div>
-            <button id="complete-step-button" class="button button-primary" type="button">
-              Complete set
-            </button>
-            <button id="replay" type="button">Replay instructions</button>
+            <button id="replay" type="button">Replay Instructions</button>
             <button id="discard-workout" class="button end-action" type="button">End Workout</button>
           </div>
         </div>
@@ -464,7 +461,7 @@
             <p id="feedback-save-status" class="status-message" role="status" hidden></p>
             <button id="recap-history" hidden>View Workout History</button><button id="recap-home" hidden>Back to Home</button>
             <button id="finish-workout-button" class="button button-primary" type="button" hidden>
-              Finish workout
+              Save Workout
             </button>
           </div>
         </div>

@@ -108,7 +108,7 @@ function openWorkoutSheet() {
     if (!workoutSheet.hidden) workoutSheet.classList.add("is-open");
   });
   if (allSetsSettled() && continuation === "auto" && currentWorkoutSessionId) void finishWorkout();
-  else el("clock-toggle").focus();
+  else (allSetsSettled() ? finishWorkoutButton : el("clock-toggle").hidden ? completeStepButton : el("clock-toggle")).focus();
   updateWakeLock();
 }
 
@@ -700,7 +700,8 @@ function exerciseGuidance(step, replay = false) {
   const intro = step.exercise.name + ", set " + step.setNumber + ".";
   const movement = lines.slice(1);
   const cue = movement.find(line => /\b(slowly|steady|controlled|breathe|keep|avoid)\b/i.test(line));
-  if (clockState.phase === "Rest" && !replay) return ["Rest. Next: " + step.exercise.name + "."];
+  if (clockState.phase === "Rest" && !replay)
+    return [clockState.resume ? "Take a break. Then return to " + intro : "Rest. Up next, " + intro];
   if (replay) return [intro, ...lines];
   if (repeated || playerAudio.preferences.voice === "minimal") return [intro, cue];
   spokenExercises.add(step.exercise.id);
@@ -760,6 +761,27 @@ function newClock(phase, seconds, ready = 0, after = null) {
   return {phase, remaining:seconds, total:seconds, ready, ...(after ? {after} : {})};
 }
 
+// A pause within the first second can leave the full duration on the clock.
+const startedClocks = new WeakSet();
+function playerAction(step, previous) {
+  const {phase, remaining, total} = clockState;
+  const work = phase === "Workout";
+  const stage = work ? "Exercise" : phase === "Get Ready" ? "Get ready"
+    : clockState.resume ? "Extra rest" : previous?.recovery_kind === "optional" ? "Rest" : "Recovery";
+  if (deadline) return [stage, "Pause Workout"];
+  if (!remaining) {
+    if (work && continuation === "manual" && step.exercise.reps != null)
+      return ["Finish your reps", "Finish Set"];
+    return [clockSaving || workoutProgressSaving ? "Saving progress…" : "Timer ended", "Try Again"];
+  }
+  if (remaining < total || startedClocks.has(clockState) || phase === "Rest")
+    return [work ? "Workout paused" : stage + " paused", "Resume Workout"];
+  if (phase === "Get Ready") return ["Ready to start", "Start Countdown"];
+  if (!completedWorkoutSteps.size && !Object.keys(skippedWork).length)
+    return ["Ready to start", "Start Workout"];
+  return ["Ready to start", previous?.exercise.id === step.exercise.id ? "Start Next Set" : "Start Exercise"];
+}
+
 function paintClock() {
   if (!clockState) return;
   const {phase, total, remaining} = clockState;
@@ -769,28 +791,37 @@ function paintClock() {
   el("clock-card").dataset.phase = phase;
   el("clock-card").style.setProperty("--remaining", percent + "%");
   const previous = workoutSteps.find(item => item.key === clockState.after) || workoutSteps[currentWorkoutStepIndex - 1];
-  el("clock-phase").textContent = phase !== "Rest" ? phase
-    : clockState.resume ? "Added rest" : previous?.recovery_kind === "optional" ? "Rest" : "Recovery";
-  el("clock-percent").textContent = (100 - percent) + "%";
-  el("clock-time").textContent = [Math.floor(remaining / 60), remaining % 60].map(n => String(n).padStart(2,"0")).join(":");
-  const prefix = phase === "Rest" && clockState.resume ? "Resume:" : "Next:";
-  el("clock-next").textContent = next ? `${prefix} ${next.exercise.name}, set ${next.setNumber}` : "Final set";
-  let label = "Resume";
-  if (deadline) label = "Pause";
-  else if (phase === "Workout" && !remaining) label = continuation === "auto" ? "Retry saving progress" : "Confirm your set below";
-  else if (!remaining) label = "Retry transition";
-  else if (phase === "Get Ready" || (phase === "Workout" && completedWorkoutSteps.size)) label = "Start next";
-  if (!deadline && phase === "Workout" && !completedWorkoutSteps.size && remaining === total) label = "Start";
-  el("clock-toggle").textContent = label;
+  const [status, label] = playerAction(step, previous);
   const performed = completedWorkoutSteps.has(step?.key);
-  completeStepButton.textContent = performed ? "Mark set incomplete" : continuation === "auto" ? "Finish set early" : "Done";
+  const confirmReps = phase === "Workout" && !remaining && continuation === "manual" && step.exercise.reps != null;
+  const automatic = continuation === "auto";
+  const nextText = next ? next.exercise.name + " · Set " + next.setNumber : "";
+  const hint = confirmReps ? "Select Finish Set when you’re done."
+    : phase === "Rest" ? (clockState.resume ? "Return to " : "Up next · ") + nextText
+    : phase === "Get Ready" ? "Exercise starts after the countdown."
+    : next ? "Up next · " + nextText : "Final set";
+  const setText = (id, value) => {
+    if (el(id).textContent !== value) el(id).textContent = value;
+  };
+  setText("clock-phase", status);
+  setText("clock-mode", automatic ? "Auto" : "Manual");
+  setText("clock-percent", (100 - percent) + "%");
+  setText("clock-time", [Math.floor(remaining / 60), remaining % 60].map(n => String(n).padStart(2,"0")).join(":"));
+  setText("clock-next", hint);
+  setText("clock-toggle", label);
+  setText("clock-caption-text", phase === "Workout" && step?.exercise.reps != null ? "Estimated time left" : "Time left");
+  setText("complete-step-button", performed ? "Mark Set Incomplete" :
+    automatic && remaining ? "Finish Set Early" : "Finish Set");
+  completeStepButton.classList.toggle("main-action", confirmReps);
   completeStepButton.hidden = phase !== "Workout" || Object.hasOwn(skippedWork, step?.key)
     || (step?.exercise.reps == null && continuation === "auto" && remaining > 0 && !performed);
-  el("clock-toggle").hidden = allSetsSettled() || (phase === "Workout" && !remaining && continuation !== "auto");
+  el("clock-toggle").hidden = allSetsSettled() || confirmReps;
   completeStepButton.disabled = workoutProgressSaving || clockSaving || phase !== "Workout";
   el("clock-toggle").disabled = clockSaving || workoutProgressSaving || (phase === "Workout" && !remaining && completedWorkoutSteps.has(step?.key));
   el("session-mode").value = continuation;
-  el("session-mode-tip").textContent = continuation === "auto" ? "Start once. Your workout continues automatically." : "Start each next step when you are ready.";
+  setText("session-mode-tip", automatic
+    ? "After you start, timers advance each set. Your workout saves automatically."
+    : "Start each set when ready. Select Finish Set after your reps. Timed sets finish automatically.");
   el("session-mode").disabled = clockSaving || workoutProgressSaving;
   el("clock-extra").disabled = clockSaving || workoutProgressSaving;
   el("clock-skip").hidden = phase !== "Rest" || !!clockState.resume || previous?.recovery_kind !== "optional";
@@ -798,7 +829,7 @@ function paintClock() {
   el("work-skip").disabled = clockSaving || workoutProgressSaving;
   el("clock-skip").disabled = clockSaving || workoutProgressSaving;
   el("clock-extra").hidden = phase === "Get Ready" || (phase === "Workout" && settled(step?.key));
-  el("clock-extra").textContent = phase === "Rest" ? "Extend rest +15s" : "Add rest +15s";
+  setText("clock-extra", phase === "Rest" ? "Add 15 Seconds" : "Rest 15 Seconds");
 }
 
 async function checkpointClock() {
@@ -822,7 +853,9 @@ async function clockExpired() {
     }
     paintClock();
     try { await checkpointClock(); } catch (error) { activeStepMessage.textContent = error.message; }
-    return; // Repetitions require user confirmation.
+    if (!deadline && clockState?.phase === "Workout" && !clockState.remaining && continuation === "manual")
+      playerAudio.say(["Finish your reps, then select Finish Set."]);
+    return;
   }
   const generation = clockGeneration;
   const expired = clockState;
@@ -834,7 +867,7 @@ async function clockExpired() {
   renderWorkoutStepCarousel();
   try {
     await checkpointClock();
-    if (generation === clockGeneration && continuation === "manual" && !wasReady) playerAudio.say(["Start when you are ready."]);
+    if (generation === clockGeneration && continuation === "manual" && !wasReady) playerAudio.say([expired.resume ? "Rest over. Resume when ready." : "Rest over. Start when ready."]);
     if (generation === clockGeneration && (continuation === "auto" || wasReady) && !el("end-dialog").open && workoutSheet.classList.contains("is-open")) runClock();
   } catch (error) {
     if (generation === clockGeneration) {
@@ -855,7 +888,7 @@ function speakSetup(step) {
 function runClock() {
   if (deadline || !clockState) return;
   if (!clockState.remaining) {
-    if ((continuation === "auto" || clockState.phase !== "Workout") && !workoutProgressSaving && !clockSaving) void clockExpired();
+    if ((continuation === "auto" || clockState.phase !== "Workout" || workoutSteps[currentWorkoutStepIndex].exercise.reps == null) && !workoutProgressSaving && !clockSaving) void clockExpired();
     return paintClock();
   }
   const step = workoutSteps[currentWorkoutStepIndex];
@@ -863,6 +896,7 @@ function runClock() {
     preparedKey !== step.key && !spokenExercises.has(step.exercise.id) &&
     !workoutSteps.some(s => s.exercise.id === step.exercise.id && completedWorkoutSteps.has(s.key));
   if (clockState.phase === "Workout" && needsSetup && !playerAudio.speaking) speakSetup(step);
+  startedClocks.add(clockState);
   deadline = Date.now() + clockState.remaining * 1000;
   playerAudio.start();
   playerAudio.cue();
@@ -899,7 +933,7 @@ el("session-mode").onchange = async () => {
   continuation = el("session-mode").value;
   try {
     await checkpointClock();
-    activeStepMessage.textContent = "Mode saved. Resume when ready.";
+    activeStepMessage.textContent = "Mode saved.";
   } catch (error) {
     continuation = before;
     paintClock();
@@ -924,7 +958,7 @@ async function changeInterval(action) {
     currentWorkoutStepIndex = workoutSteps.findIndex(entry => entry.key === saved.current_key);
     el("workout-duration").textContent = `${formatDuration(saved.estimated_seconds)} planned`;
     if (action === "skip" || action === "skip_work") playerAudio.endSentence();
-    renderCurrentWorkoutStep(allSetsSettled() ? "All scheduled intervals finished." : "", true);
+    renderCurrentWorkoutStep(allSetsSettled() ? "All sets finished." : "", true);
     if (allSetsSettled() && continuation === "auto") await finishWorkout();
     else if (!allSetsSettled() && (action === "add"
       || action === "skip_work" && clockState.phase === "Rest"
@@ -1525,7 +1559,7 @@ async function completeSet(fromTimer) {
     }
     await saveProgress(workoutSteps[currentWorkoutStepIndex].key);
     const message = allSetsSettled()
-      ? (continuation === "auto" ? "All scheduled intervals finished." : "All workout sets are complete. Progress saved!")
+      ? (continuation === "auto" ? "All sets finished." : "Select Save Workout to add this workout to History.")
       : completedWorkoutSteps.has(step.key)
         ? "Set completed. Progress saved!"
         : "Set marked incomplete. Progress saved!";
@@ -1628,7 +1662,7 @@ async function finishWorkout() {
     const skipped = Object.keys(detail.plan.skipped_work || {}).length;
     const skippedLabel = skipped ? ` · ${skipped} skipped` : "";
     workoutCompletionMessage.textContent = `Saved · ${prettyLabel(detail.goal)} · ${detail.exercises.length} exercises · ${sets} sets (${detail.plan.timed_set_keys?.length || 0} finished by timer)${skippedLabel} · ${formatDuration(detail.plan.estimated_seconds)} planned${elapsed}`;
-    playerAudio.say(["Session saved."]);
+    playerAudio.say(["Workout saved."]);
     el("recap-history").focus();
     await Promise.all([loadHistory(), loadStats()]);
 
@@ -1636,7 +1670,7 @@ async function finishWorkout() {
     workoutCompletionMessage.textContent = "Could not finish workout: " + error.message;
   } finally {
     finishWorkoutButton.disabled = false;
-    finishWorkoutButton.textContent = "Finish workout";
+    finishWorkoutButton.textContent = "Save Workout";
   }
 }
 
@@ -2631,7 +2665,7 @@ el("structure-mode").onchange = () => {
 el("continue-mode").onchange = () => {
   el("mode-tip").textContent = el("continue-mode").value === "auto"
     ? "Start once. Get Ready begins automatically."
-    : "Start the next exercise whenever you’re ready.";
+    : "Start each set when ready. Select Finish Set after your reps.";
   if (!workoutSection.hidden && !currentWorkoutSessionId) renderPreviewSchedule();
 };
 
@@ -2691,10 +2725,13 @@ document.addEventListener("keydown", event => {
       event.target.closest("input,select,textarea,[contenteditable=true]")) return;
   let action;
   switch (event.key.toLowerCase()) {
-    case " ": action = el("clock-toggle"); break;
+    case " ":
+      if (event.target.closest("button,summary,a")) return;
+      action = el("clock-toggle");
+      break;
     case "enter":
       if (event.target.closest("button,summary,a")) return;
-      action = completeStepButton.hidden ? el("clock-toggle") : completeStepButton;
+      action = el("clock-toggle").hidden ? completeStepButton : el("clock-toggle");
       break;
     case "m": action = el("music-on"); break;
     case "r": action = el("replay"); break;
