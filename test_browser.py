@@ -178,6 +178,8 @@ HARNESS = """
       if (clockState.phase !== "Get Ready" || clockState.total !== 5 || clockState.remaining !== 5 ||
           find("#clock-time").textContent !== "00:05" || find("#clock-toggle").textContent !== "Pause Workout")
         throw Error("Start did not immediately begin the five-second countdown");
+      if (find("#active-step-animation").getClientRects().length || find("#how-to").getClientRects().length ||
+          find("#start-now").hidden) throw Error("Preparation layout incorrect");
       if (find("#workout-duration").textContent !== estimated ||
           find("#workout-step-carousel").firstElementChild.textContent !== preview[0])
         throw Error("Preview and active schedule disagree");
@@ -217,7 +219,16 @@ HARNESS = """
         const current = await (await fetch("/api/active-workout")).json();
         if (current.active_workout.clock.resume.remaining !== interrupted) throw Error("Added rest checkpoint lost work");
         await matrix("rest");
+        if (clockState.total !== 15) throw Error("Incorrect extra rest duration");
+        find("#clock-toggle").click();
+        await waitFor(() => !deadline && !clockSaving);
+        const pausedRest = clockState.remaining;
+        await new Promise(resolve => setTimeout(resolve, 1100));
+        if (clockState.remaining !== pausedRest || deadline) throw Error("Paused rest advanced");
+        const resumedAt = performance.now();
+        find("#clock-toggle").click();
         await waitFor(() => clockState.phase === "Workout" && deadline, 20000);
+        if (performance.now() - resumedAt < (pausedRest - 1) * 1000) throw Error("Rest ended early");
         if (completedWorkoutSteps.size || clockState.total !== workoutSteps[0].work_seconds) throw Error("Added rest changed the work set");
         find("#work-skip").click();
         await waitFor(() => currentWorkoutStepIndex !== 0 && !clockSaving);
@@ -706,6 +717,8 @@ HARNESS = """
       find("#clock-toggle").click();
       await until(() => playerAudio.musicPlaying);
       find("#complete-step-button").click();
+      await until(() => !find("#set-saved").hidden);
+      if (deadline) throw Error("Set feedback consumed the next interval");
       await until(() => currentRevision === revision + 1 && !workoutProgressSaving);
       if (clockState.phase === "Rest") {
         await capture("rest");
@@ -787,7 +800,7 @@ HARNESS = """
       const revision = currentRevision;
       if (!deadline) find("#clock-toggle").click();
       offset += (clockState.remaining + 1) * 1000;
-      await until(() => currentRevision > revision);
+      await until(() => currentRevision > revision && !workoutProgressSaving && !clockSaving);
     }
     await capture("mobile");
     if (clockState.phase === "Rest") {
@@ -806,7 +819,7 @@ HARNESS = """
       }
       const revision = currentRevision;
       find("#complete-step-button").click();
-      await until(() => currentRevision > revision);
+      await until(() => currentRevision > revision && !workoutProgressSaving);
 
     }
     if (find("#workout-completion-overlay").hidden) throw Error("Completion guide missing");
@@ -868,6 +881,12 @@ HARNESS = """
     await capture("profile");
     find('[data-page-target="library"]').click();
     await until(() => find("#library-exercise-grid").children.length > 0);
+    const libraryCards = [...find("#library-exercise-grid").children];
+    for (const card of libraryCards) {
+      const cover = card.querySelector(".exercise-cover img");
+      if (!cover || !cover.src.endsWith("/exercise-" + card.dataset.exerciseId + ".webp"))
+        throw Error("Wrong library cover for " + card.dataset.exerciseId);
+    }
     await capture("library");
     const originalTheme = document.documentElement.dataset.theme;
     for (const theme of ["light","dark"]) {
@@ -909,9 +928,25 @@ HARNESS = """
     if (find("#library-exercise-grid").children.length !== 1) throw Error("Goal and difficulty should keep the matching Low Bar exercise");
     find("#library-exercise-grid article").click();
     await until(() => find(".exercise-preview-dialog").open);
+    if (find(".exercise-preview-dialog .exercise-cover"))
+      throw Error("Instructions must use the original demonstration");
     if (!find(".exercise-preview-dialog").textContent.includes("Inverted Row") ||
         !find(".exercise-preview-dialog img, .exercise-preview-dialog video"))
       throw Error("Filtered exercise lost its preview or demo");
+    const details = find(".exercise-preview-dialog");
+    if (details.querySelectorAll("ol li").length !== example.instructions.length)
+      throw Error("Full preview lost exercise instructions");
+    for (const theme of ["light","dark"]) {
+      document.documentElement.dataset.theme = theme;
+      const surface = getComputedStyle(details).backgroundColor;
+      for (const item of details.querySelectorAll("h2, h3, li, dt, dd")) {
+        const chip = item.closest(".exercise-preview-stat");
+        const background = chip ? getComputedStyle(chip).backgroundColor : surface;
+        if (contrast(getComputedStyle(item).color, background) < 4.5)
+          throw Error("Exercise details contrast " + theme + " " + item.textContent);
+      }
+    }
+    document.documentElement.dataset.theme = originalTheme;
     find(".exercise-preview-dialog").close();
     find("#library-search").value = "no-matching-fixture-name";
     find("#library-search").dispatchEvent(new Event("input"));
