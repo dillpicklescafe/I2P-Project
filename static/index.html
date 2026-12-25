@@ -529,11 +529,18 @@
 
       <div class="workout-body">
         <p id="active-workout-message" class="status-message" role="status" aria-live="polite"></p>
-
+        <div id="workout-feedback" class="workout-feedback" role="status" aria-atomic="true" hidden>
+          <strong id="workout-feedback-title"></strong>
+          <p id="workout-feedback-message"></p>
+        </div>
         <div id="exercise-list" class="exercise-list"></div>
-        <p id="no-results" class="empty-state" hidden>
-          No exercises match all of those selections.
-        </p>
+        <div id="no-results" class="workout-feedback" hidden>
+          <div role="status" aria-atomic="true">
+            <strong id="no-results-title"></strong>
+            <p id="no-results-message"></p>
+          </div>
+          <button id="edit-workout-preferences" type="button" class="button button-secondary">Edit workout preferences</button>
+        </div>
       </div>
       <section class="journey-panel"><details><summary>Your Plan</summary><ol id="journey"></ol></details>
         <details id="preview-schedule" hidden><summary>Set list and timing</summary><ol id="preview-timeline"></ol></details>
@@ -881,6 +888,7 @@
     <button id="preview-voice">Preview voice</button>
     <label>Music <input type="checkbox" id="music-on"></label>
     <output id="track-name"></output>
+    <label>Track <select id="music-track"></select></label>
     <div class="transport"><button id="previous-track" aria-label="Previous track" title="Previous track"><svg class="icon-outline" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 6 9 12l10 6z"/></svg></button><button id="music-play">Pause music</button><button id="next-track" aria-label="Next track" title="Next track"><svg class="icon-outline" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 6l10 6-10 6z"/></svg></button></div>
     <label>Volume <input id="music-volume" type="range" min="0" max="100"></label>
     <div class="audio-options"><label><input type="checkbox" id="shuffle"> Shuffle</label><label><input type="checkbox" id="loop-track"> Repeat track</label></div>

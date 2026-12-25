@@ -1,6 +1,7 @@
 import random
 from copy import deepcopy
 from itertools import combinations, groupby
+from collections import Counter
 from functools import lru_cache
 from math import ceil
 from exercises import exercises
@@ -42,18 +43,41 @@ def normalize_equipment(items):
 
 
 def valid_metadata(e):
-    if not all(e.get(k) for k in ("name", "body_area", "goals", "movement_type", "instructions", "position", "type")):
+    if not isinstance(e, dict):
+        return False
+    strings = ("name", "movement_type", "position", "type")
+    lists = ("body_area", "goals", "instructions")
+    if any(not isinstance(e.get(k), str) or not e[k].strip() for k in strings):
+        return False
+    if any(not isinstance(e.get(k), list) or not e[k]
+           or any(not isinstance(value, str) or not value.strip() for value in e[k]) for k in lists):
         return False
     return (e.get("level") in VALID_LEVELS
-            and isinstance(e.get("equipment"), list) and set(e["equipment"]) <= set(SUPPORTED_EQUIPMENT)
+            and isinstance(e.get("equipment"), list)
+            and all(item in SUPPORTED_EQUIPMENT for item in e["equipment"])
+            and len(e["equipment"]) == len(set(e["equipment"]))
+            and e.get("phase", "main") in ("warm-up", "main", "cooldown")
             and all(type(e.get(k)) is int and e[k] > 0 for k in ("sets", "duration", "id"))
             and all(e.get(k) is None or type(e[k]) is int and e[k] > 0
                     for k in ("reps", "hold_seconds", "work_seconds"))
             and (e.get("rest_seconds") is None or type(e["rest_seconds"]) is int and e["rest_seconds"] >= 0))
 
 
+def audit_catalog(records):
+    identifiers = Counter(e["id"] for e in records if isinstance(e, dict) and type(e.get("id")) is int)
+    accepted, rejected = [], []
+    for exercise in records:
+        if not valid_metadata(exercise):
+            rejected.append((exercise.get("id") if isinstance(exercise, dict) else None, "invalid_metadata"))
+        elif identifiers[exercise["id"]] > 1:
+            rejected.append((exercise["id"], "duplicate_id"))
+        else:
+            accepted.append(exercise)
+    return tuple(accepted), tuple(rejected)
+
+
 # Catalog records are static during a server run. Validate once at startup.
-CANDIDATES = tuple(e for e in exercises if valid_metadata(e))
+CANDIDATES, CATALOG_REJECTIONS = audit_catalog(exercises)
 GOALS = sorted({goal for e in CANDIDATES for goal in e["goals"]})
 
 
@@ -70,6 +94,43 @@ def get_available_equipment():
     return SUPPORTED_EQUIPMENT.copy()
 
 
+def normalize_preferences(data):
+    """Validate the form/API contract without changing the direct planner's duration range."""
+    if not isinstance(data, dict):
+        raise ValueError("Provide workout preferences as an object.")
+    goal, level, duration = (data.get(key) for key in ("goal", "level", "duration"))
+    if goal not in GOALS:
+        raise ValueError("Choose a fitness goal from the available options.")
+    if level not in VALID_LEVELS:
+        raise ValueError("Choose beginner, intermediate, or advanced difficulty.")
+    if not isinstance(data.get("equipment"), list):
+        raise ValueError("Choose equipment from the available options.")
+    equipment = normalize_equipment(data["equipment"])
+    if type(duration) is not int or duration not in range(15, 181, 15):
+        raise ValueError("Choose a time from 15 minutes to 3 hours in 15-minute increments.")
+    if data.get("structure_mode", "stagger") not in ("stagger", "block"):
+        raise ValueError("Choose block or stagger workout structure.")
+    if data.get("continue_mode", "manual") not in ("auto", "manual"):
+        raise ValueError("Choose a transition preference.")
+    return goal, level, equipment, duration
+
+
+def eligibility_reason(exercise, goal, level, equipment, phase, *, replacing=None):
+    if set(exercise["equipment"]) - equipment:
+        return "equipment_required"
+    if VALID_LEVELS.index(exercise["level"]) > VALID_LEVELS.index(level):
+        return "difficulty_ceiling"
+    if not suitable_phase(exercise, phase):
+        return "phase_incompatible"
+    if phase == "main" and goal not in exercise["goals"]:
+        # Preserve the existing Accessibility Swap movement-overlap rule.
+        if not (goal == "accessibility" and replacing is not None
+                and replacing["level"] == exercise["level"]
+                and set(replacing["goals"]).intersection(exercise["goals"])):
+            return "goal_incompatible"
+    return None
+
+
 def filter_exercises(goal, level, available_equipment):
     """Return matching exercises without changing the database."""
     if not isinstance(goal, str) or goal not in get_available_goals():
@@ -77,14 +138,11 @@ def filter_exercises(goal, level, available_equipment):
     if level not in VALID_LEVELS:
         return []
     try:
-        equipment = set(normalize_equipment(available_equipment))
+        equipment = tuple(sorted(normalize_equipment(available_equipment)))
     except ValueError:
         return []
     matches = [
-        exercise.copy() for exercise in CANDIDATES
-        if goal in exercise["goals"]
-        and VALID_LEVELS.index(exercise["level"]) <= VALID_LEVELS.index(level)
-        and set(exercise["equipment"]) <= equipment
+        exercise.copy() for exercise in phase_pools(goal, level, equipment)["main"]
     ]
     return matches
 
@@ -153,20 +211,60 @@ def recovery_required(current, following):
     return hard_work and (repeated or bool(primary and primary == following.get("body_area", [])[:1]))
 
 
-def build_sequence(plan, mode="stagger"):
+def interleave_sets(members):
+    """Repair the round-robin tail only when it contains avoidable repeats."""
+    pairs = sorted(((n, e) for e in members for n in range(1, e["sets"] + 1)), key=lambda pair: pair[0])
+    if len(members) < 2:
+        return pairs
+    remaining = [e["sets"] for e in members]
+    total = sum(remaining)
+    minimum = max(0, 2 * max(remaining) - total - 1)
+    repeats = sum(a[1]["id"] == b[1]["id"] for a, b in zip(pairs, pairs[1:]))
+    if repeats == minimum:
+        return pairs
+
+    pairs = []
+    last_seen = [-total] * len(members)
+    last = None
+    for position in range(total):
+        options = []
+        for i, count in enumerate(remaining):
+            if not count:
+                continue
+            # After this choice, each other exercise has a gap before its
+            # first occurrence. The chosen one has one fewer available gap.
+            left = total - position - 1
+            bound = max(0, *(2 * (n - (j == i)) - left - (j != i) for j, n in enumerate(remaining)))
+            needs_recovery = last is not None and recovery_required(members[last], members[i])
+            switches_equipment = last is not None and members[last].get("equipment") != members[i].get("equipment")
+            options.append((int(last == i) + bound, i == last, last_seen[i], needs_recovery,
+                            switches_equipment, -count, i))
+        i = min(options)[-1]
+        remaining[i] -= 1
+        exercise = members[i]
+        pairs.append((exercise["sets"] - remaining[i], exercise))
+        last_seen[i], last = position, i
+    return pairs
+
+
+def build_sequence(plan, mode="stagger", *, optimize=True):
     """Keep phases in order and cycle across exercises in each phase."""
     if mode not in ("stagger", "block"):
         raise ValueError("Choose block or stagger workout structure.")
     steps = []
     for _, group in groupby(plan, key=lambda e: e.get("phase", "main")):
         members = list(group)
-        pairs = [(n, e) for e in members for n in range(1, e["sets"] + 1)]
-        if mode == "stagger":
-            pairs.sort(key=lambda pair: pair[0])
+        if mode == "stagger" and optimize:
+            pairs = interleave_sets(members)
+        else:
+            pairs = [(n, e) for e in members for n in range(1, e["sets"] + 1)]
+            if mode == "stagger":
+                pairs.sort(key=lambda pair: pair[0])
         for n, e in pairs:
             work, rest, slot = timing(e)
             steps.append(dict(key=f"{e['id']}:{n}", exercise_id=e["id"], set_number=n,
                               phase=e.get("phase", "main"), work_seconds=work,
+                              total_sets=e["sets"], position=len(steps),
                               recovery_seconds=rest, transition_seconds=5, seconds=slot))
     by_id = {e["id"]: e for e in plan}
     since_break = 0
@@ -208,8 +306,73 @@ def plan_cost(exercise):
 
 
 def equipment_counts(exercises, equipment):
-    return {item: sum(item in exercise["equipment"] for exercise in exercises)
+    return {item: len({exercise["id"] for exercise in exercises if item in exercise["equipment"]})
             for item in equipment}
+
+
+def minimum_coverage(equipment):
+    return dict.fromkeys(equipment, 2 if len(equipment) == 1 else 1)
+
+
+def rank_counts(counts):
+    targets = minimum_coverage(counts)
+    return (sum(count > 0 for count in counts.values()),
+            sum(min(count, targets[item]) for item, count in counts.items()),
+            *sorted(min(EQUIPMENT_TARGET, count) for count in counts.values()))
+
+
+@lru_cache(maxsize=8192)
+def phase_pools(goal, level, kit):
+    equipment = set(kit)
+    allowed = [e for e in CANDIDATES if set(e["equipment"]) <= equipment]
+    return {phase: tuple(e for e in allowed if eligibility_reason(e, goal, level, equipment, phase) is None)
+            for phase in ("warm-up", "main", "cooldown")}
+
+
+def minimum_exercise_time(exercise):
+    # A lower bound across both styles. Between any two sets of this
+    # exercise there is a transition and any prescribed explicit recovery.
+    sets = exercise["sets"]
+    between_sets = GET_READY_SECONDS + (exercise.get("rest_seconds") or 0)
+    return timing(exercise)[0] * sets + between_sets * (sets - 1)
+
+
+def equipment_availability(plan, goal, level, equipment, duration):
+    requested = normalize_equipment(equipment)
+    counts = equipment_counts(plan, requested)
+    targets = minimum_coverage(requested)
+    status, details = ("no_valid_plan" if not plan else "not_requested"), {}
+    if requested:
+        eligible = {e["id"]: e for entries in phase_pools(goal, level, tuple(sorted(requested))).values() for e in entries}
+        for item, target in targets.items():
+            matching = [e for e in eligible.values() if item in e["equipment"]]
+            # For a missing type, prove that even one exercise could not fit.
+            # Inability to reach a two-exercise target is weaker evidence.
+            time_target = target if counts[item] else 1
+            if counts[item] >= target:
+                reason, feedback = "full", ""
+            elif not matching:
+                reason = "unavailable"
+                feedback = f"No suitable {EQUIPMENT_LABELS[item]} exercises are available for this goal and level."
+            elif len(matching) < target and counts[item] == len(matching):
+                reason = "catalog_shortfall"
+                feedback = f"{EQUIPMENT_LABELS[item]}: {counts[item]} suitable exercise included."
+            elif sum(sorted(map(minimum_exercise_time, matching))[:time_target]) > duration * 60 - GET_READY_SECONDS:
+                reason = "duration_constrained"
+                feedback = f"The {EQUIPMENT_LABELS[item]} target exceeds the available workout time."
+            else:
+                reason = "search_inconclusive"
+                feedback = f"{EQUIPMENT_LABELS[item]}: {counts[item]} of {target} included in this plan."
+            details[item] = dict(count=counts[item], target=target, eligible=len(matching),
+                                 reason=reason, feedback=feedback)
+        if plan:
+            reasons = {item["reason"] for item in details.values()}
+            status = ("full" if reasons == {"full"} else "partial" if any(counts.values())
+                      else "search_inconclusive" if "search_inconclusive" in reasons
+                      else "duration_constrained" if "duration_constrained" in reasons else "unavailable")
+    return dict(requested_equipment=requested, equipment_used=[item for item in requested if counts[item]],
+                distinct_coverage=sum(count > 0 for count in counts.values()), counts=counts,
+                targets=targets, status=status, items=details)
 
 
 @lru_cache(maxsize=512)
@@ -252,7 +415,7 @@ def equipment_prefixes(candidate_ids, equipment, budget, level):
                 if ids in options:
                     continue
                 counts = equipment_counts(group, equipment)
-                coverage = tuple(sorted(min(EQUIPMENT_TARGET, n) for n in counts.values()))
+                coverage = rank_counts(counts)
                 challenge = equipment_difficulty(group, level)
                 options[ids] = (coverage, challenge, -total, group)
         if not options:
@@ -261,14 +424,77 @@ def equipment_prefixes(candidate_ids, equipment, budget, level):
         if ranked[0][0] > best_coverage:
             best_coverage = ranked[0][0]
             best = [row[3] for row in ranked[:16] if row[0] == best_coverage]
-        if best_coverage == ceiling:
+        if best_coverage[2:] == ceiling:
             break
         beam = [(row[3], -row[2]) for row in ranked[:16]]
     return best
 
 
 def coverage_rank(plan, equipment):
-    return tuple(sorted(min(EQUIPMENT_TARGET, n) for n in equipment_counts(plan, equipment).values()))
+    return rank_counts(equipment_counts(plan, equipment))
+
+
+class NoSwapAlternative(ValueError):
+    def __init__(self, coverage_blocked):
+        self.reason = "equipment_coverage_protected" if coverage_blocked else "no_candidate"
+        super().__init__("No suitable alternative preserves this workout's equipment coverage."
+                         if coverage_blocked else "No suitable alternative available.")
+
+
+class StaleSwapTarget(ValueError):
+    """The requested exercise no longer belongs to the draft."""
+
+
+def swap_plan(plan, exercise_id, goal, level, equipment, duration, history=None, previous=None):
+    """Replace exactly one card after testing both execution styles."""
+    if type(exercise_id) is not int:
+        raise ValueError("This preview has changed.")
+    index = next((i for i, exercise in enumerate(plan) if exercise["id"] == exercise_id), None)
+    if index is None:
+        raise StaleSwapTarget("This preview has changed.")
+    original = plan[index]
+    others = plan[:index] + plan[index + 1:]
+    chosen_equipment = set(equipment)
+    counts = equipment_counts(plan, equipment)
+    targets = minimum_coverage(equipment)
+    floor = {item: min(count, targets[item]) for item, count in counts.items()}
+    choices = []
+    coverage_blocked = False
+    for candidate in CANDIDATES:
+        if candidate["id"] == exercise_id or not compatible(candidate, others):
+            continue
+        if eligibility_reason(candidate, goal, level, chosen_equipment, original["phase"], replacing=original):
+            continue
+        candidate_level = VALID_LEVELS.index(candidate["level"])
+        if candidate_level > VALID_LEVELS.index(original["level"]):
+            continue
+        replacement = dict(candidate, phase=original["phase"])
+        revised = [*plan[:index], replacement, *plan[index + 1:]]
+        if not fits_schedule(revised, duration * 60 - GET_READY_SECONDS):
+            continue
+        revised_counts = equipment_counts(revised, equipment)
+        if any(revised_counts[item] < minimum for item, minimum in floor.items()):
+            coverage_blocked = True
+            continue
+        coverage = rank_counts(revised_counts)
+        losses = sum(max(0, count - revised_counts[item]) for item, count in counts.items())
+        rank = (*coverage[:2], -losses, candidate["level"] == original["level"],
+                candidate["equipment"] == original["equipment"],
+                candidate["movement_type"] == original["movement_type"],
+                goal in candidate["goals"],
+                bool(set(original["goals"]).intersection(candidate["goals"])),
+                candidate["type"] == original["type"],
+                *coverage[2:],
+                -(history or {}).get(candidate["id"], 0),
+                -sum(other["movement_type"] == candidate["movement_type"] for other in others),
+                -candidate["id"])
+        choices.append((rank, revised, candidate["id"]))
+    if not choices:
+        raise NoSwapAlternative(coverage_blocked)
+    best = max(item[0][:5] for item in choices)
+    top = [entry for entry in choices if entry[0][:5] == best]
+    fresh = [entry for entry in top if entry[2] != previous]
+    return max(fresh or top, key=lambda entry: entry[0])[1]
 
 
 def order_main(main, level):
@@ -283,6 +509,85 @@ def order_main(main, level):
 def fits_schedule(plan, budget):
     return all(sum(step["seconds"] for step in build_sequence(plan, mode)) <= budget
                for mode in ("block", "stagger"))
+
+
+def search_plan(plan, pools, equipment, budget, level):
+    """Repair an under-covered plan by testing complete phase assignments.
+
+    The existing prefix and short-plan searches handle the main slots first.
+    This pass includes valid equipment-using warm-ups and cooldowns, and keeps
+    the best valid intermediate plans to explore pairs of replacements.
+    """
+    targets = minimum_coverage(equipment)
+    available = equipment_counts([e for pool in pools.values() for e in pool], equipment)
+    targets = {item: min(target, available[item]) for item, target in targets.items()}
+    required_hard = min(2, sum(e["phase"] == "main" and e["level"] == "advanced" for e in plan))
+
+    def meets(candidate):
+        return all(value >= targets[item] for item, value in equipment_counts(candidate, equipment).items())
+
+    if plan and meets(plan):
+        return plan
+    checked = set()
+    limit = 384
+
+    def viable(candidate):
+        key = tuple((e["id"], e["phase"]) for e in candidate)
+        if key in checked or len(checked) >= limit:
+            return False
+        checked.add(key)
+        return (sum(e["phase"] == "main" and e["level"] == "advanced" for e in candidate) >= required_hard
+                and all(compatible(e, candidate[:i]) for i, e in enumerate(candidate))
+                and fits_schedule(candidate, budget))
+
+    def score(candidate):
+        return coverage_rank(candidate, equipment), equipment_difficulty(candidate[1:-1], level)
+
+    ranked_pools = {phase: sorted(pool, key=lambda e: (-len(set(e["equipment"]) & set(targets)),
+                                                     plan_cost(e), e["id"]))
+                    for phase, pool in pools.items()}
+    best = plan
+    if not best:
+        # Check several anchors independently so incompatible endcaps or a
+        # conservative catalog reserve cannot strand a feasible short plan.
+        ends = [sorted(pools[phase], key=plan_cost)[:8] for phase in ("warm-up", "cooldown")]
+        for anchor in ranked_pools["main"]:
+            for warm in ends[0]:
+                for cool in ends[1]:
+                    candidate = [dict(warm, phase="warm-up"), dict(anchor, phase="main"), dict(cool, phase="cooldown")]
+                    if viable(candidate) and (not best or score(candidate) > score(best)):
+                        best = candidate
+                    if best and meets(best) or len(checked) >= limit:
+                        return best
+    if not best:
+        return []
+    beam = [best]
+    for _ in range(2):
+        alternatives = []
+        for current in beam:
+            counts = equipment_counts(current, equipment)
+            missing = {item for item, target in targets.items() if counts[item] < target}
+            positions = [(i, e["phase"]) for i, e in enumerate(current)]
+            if len(current) - 2 < max(MAX_MAIN, sum(targets.values())):
+                positions.append((len(current) - 1, "main"))
+            for index, phase in positions:
+                add = (index, phase) == (len(current) - 1, "main")
+                tail = current[index if add else index + 1:]
+                for e in ranked_pools[phase]:
+                    if not missing.intersection(e["equipment"]):
+                        continue
+                    trial = [*current[:index], dict(e, phase=phase), *tail]
+                    trial[1:-1] = order_main(trial[1:-1], level)
+                    if viable(trial):
+                        if score(trial) > score(best):
+                            best = trial
+                        if meets(best):
+                            return best
+                        alternatives.append(trial)
+        beam = sorted(alternatives, key=score, reverse=True)[:8]
+        if not beam or len(checked) >= limit:
+            break
+    return best
 
 
 def repair_coverage(main, support, candidates, equipment, budget, level):
@@ -425,7 +730,7 @@ def recommend_workout(goal, level, available_equipment, duration, shuffle=True,
     if not mains:
         return []
     equipment = set(normalize_equipment(available_equipment))
-    pool = [e for e in CANDIDATES if set(e["equipment"]) <= equipment]
+    pools = phase_pools(goal, level, tuple(sorted(equipment)))
     history = history or {}
     rng = random.Random(random_seed)
     selected = []
@@ -468,8 +773,8 @@ def recommend_workout(goal, level, available_equipment, duration, shuffle=True,
         return dict(deepcopy(chosen), phase=phase)
 
     # Reserve a feasible main first, so supporting movements cannot crowd it out.
-    warm_pool = [e for e in pool if suitable_phase(e, "warm-up")]
-    cool_pool = [e for e in pool if suitable_phase(e, "cooldown")]
+    warm_pool = pools["warm-up"]
+    cool_pool = pools["cooldown"]
     if not warm_pool or not cool_pool:
         return []
     reserve = min(map(cost, warm_pool)) + min(map(cost, cool_pool))
@@ -492,7 +797,7 @@ def recommend_workout(goal, level, available_equipment, duration, shuffle=True,
     else:
         anchor = pick(mains, "main", level, remaining - reserve)
         if not anchor:
-            return []
+            return search_plan([], pools, equipment, budget, level)
         main = [anchor]
     selected.extend(main)
     remaining -= sum(map(cost, main))
@@ -502,13 +807,13 @@ def recommend_workout(goal, level, available_equipment, duration, shuffle=True,
     ]:
         eligible = [e for e in candidates if compatible(e, selected)]
         if not eligible:
-            return []
+            return search_plan([], pools, equipment, budget, level)
         # Aim for up to one eighth of the available time per supporting phase,
         # while allowing the shortest suitable option on a tight budget.
         phase_budget = max(duration * 60 // 8, min(map(cost, eligible)))
         choice = pick(eligible, phase, "beginner", min(phase_budget, remaining - reserve))
         if not choice:
-            return []
+            return search_plan([], pools, equipment, budget, level)
         selected.append(choice)
         support.append(choice)
         remaining -= cost(choice)
@@ -545,12 +850,14 @@ def recommend_workout(goal, level, available_equipment, duration, shuffle=True,
         if fits_schedule([support[0], *trimmed, support[1]], budget):
             main = trimmed
     plan = [support[0], *main, support[1]]
+    if equipment:
+        plan = search_plan(plan, pools, equipment, budget, level)
     if (not fits_schedule(plan, budget)
             or any(not compatible(e, plan[:i]) for i, e in enumerate(plan))
             or any(not set(e["equipment"]) <= equipment or
                    VALID_LEVELS.index(e["level"]) > VALID_LEVELS.index(level) or
                    not suitable_phase(e, e["phase"]) for e in plan)
-            or any(goal not in e["goals"] for e in main)):
+            or any(goal not in e["goals"] for e in plan[1:-1])):
         raise RuntimeError("Generated workout failed final constraint validation.")
     return plan
 

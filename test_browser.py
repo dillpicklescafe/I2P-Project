@@ -124,6 +124,15 @@ HARNESS = """
     if (!registration.ok) throw Error("Auto fixture signup " + registration.status);
     await checkSession();
     await waitFor(() => find('#level-options input[value="beginner"]'));
+    if (find("#music-track").options.length !== workoutTracks.length) {
+      throw Error("Expanded music track selector is incomplete");
+    }
+    find("#music-track").value = "3";
+    find("#music-track").dispatchEvent(new Event("change"));
+    if (playerAudio.trackIndex !== 3) throw Error("Music track selection did not change");
+    find("#shuffle").checked = true;
+    find("#shuffle").dispatchEvent(new Event("change"));
+    await until(() => playerAudio.preferences.shuffle);
     find("#home-build").click();
     find("#goal-trigger").click();
     find('[data-goal="overall_fitness"]').click();
@@ -559,6 +568,61 @@ HARNESS = """
         await img.decode();
         if (!img.naturalWidth) throw Error(img.src);
       }));
+      find("#goal-trigger").click();
+      find('[data-goal="accessibility"]').click();
+      find('#level-options input[value="beginner"]').checked = true;
+      find("#duration").value = "15";
+      for (const input of find("#equipment-options").querySelectorAll("input")) {
+        input.checked = input.value === "bar";
+      }
+      find("#recommend-button").click();
+      await until(() => !find("#workout-section").hidden && find(".swap-action"));
+      const accessibilityBefore = [...currentExercises].map(exercise => ({...exercise}));
+      for (const exercise of accessibilityBefore) {
+        const cardButton = [...find("#exercise-list").querySelectorAll(".swap-action")]
+          .find(button => button.closest(".exercise-card")?.textContent.includes(exercise.name));
+        if (!cardButton) continue;
+        const beforeIds = [...currentExercises].map(item => item.id);
+        const oldIndex = currentExercises.findIndex(item => item.id === exercise.id);
+        cardButton.click();
+        await until(() => {
+          const afterIds = [...currentExercises].map(item => item.id);
+          return afterIds.join(",") !== beforeIds.join(",") ||
+            find("#planner-message").textContent === "No suitable alternative available.";
+        });
+        const afterIds = [...currentExercises].map(item => item.id);
+        if (afterIds.length !== beforeIds.length ||
+            new Set(afterIds).size !== afterIds.length) {
+          throw Error("Accessibility swap changed card count or introduced duplicates");
+        }
+        if (afterIds.join(",") !== beforeIds.join(",")) {
+          if (afterIds[oldIndex] === exercise.id) throw Error("Accessibility swap did not replace the selected card");
+        }
+        for (let index = 0; index < beforeIds.length; index++) {
+          if (index !== oldIndex && afterIds[index] !== beforeIds[index]) {
+            throw Error("Accessibility swap changed another exercise card");
+          }
+        }
+      }
+      const repeatedCard = [...find("#exercise-list").querySelectorAll(".swap-action")]
+        .find(button => button.closest(".exercise-card")?.textContent.includes(
+          "Weight Shift Side-to-Side",
+        ) || button.closest(".exercise-card")?.textContent.includes(
+          "Tandem Stance",
+        ) || button.closest(".exercise-card")?.textContent.includes(
+          "Low-impact Squat and Reach",
+        ) || button.closest(".exercise-card")?.textContent.includes(
+          "Bodyweight Squat",
+        ));
+      if (repeatedCard) {
+        const before = [...currentExercises].map(exercise => exercise.id);
+        repeatedCard.click();
+        await until(() => [...currentExercises].map(exercise => exercise.id).join(",") !== before.join(","));
+        const repeatedIds = [...currentExercises].map(exercise => exercise.id);
+        if (new Set(repeatedIds).size !== repeatedIds.length) {
+          throw Error("Repeated accessibility swap introduced duplicates");
+        }
+      }
       find('[data-goal="cardio"]').click();
       find("#duration").value = "15";
       find("#recommend-button").click();
@@ -1023,6 +1087,10 @@ HARNESS = """
     await until(() => completedWorkoutSteps.size === 1 && deadline);
     while (clockState.phase !== "Workout") await finishPeriod();
     await until(() => deadline);
+    while (workoutSteps[currentWorkoutStepIndex].exercise.reps !== null) {
+      await finishPeriod();
+      await until(() => deadline);
+    }
     const timedKey = workoutSteps[currentWorkoutStepIndex].key;
     if (workoutSteps[currentWorkoutStepIndex].exercise.reps !== null) throw Error("Expected timed cardio set");
     await finishPeriod();
