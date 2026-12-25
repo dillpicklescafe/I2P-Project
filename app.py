@@ -4,11 +4,17 @@ import os
 import json
 import secrets
 import sqlite3
+from copy import deepcopy
 from contextlib import closing
 from datetime import datetime, timezone
 from functools import wraps
 from itertools import combinations
 from pathlib import Path
+
+from music_library import (
+    generate_playlist,
+    get_music_library,
+)
 
 from flask import (
     Flask,
@@ -77,7 +83,7 @@ def get_exercise_keywords(exercise):
     return keywords
 
 
-def build_recommendation(data, random_seed=None, history=None):
+def build_recommendation(data, random_seed=None, history=None, base_plan=None):
     """Validate form selections and return recommended exercises for the UI."""
     goal = data.get("goal")
     level = data.get("level")
@@ -100,7 +106,7 @@ def build_recommendation(data, random_seed=None, history=None):
             "Choose a time from 15 minutes to 3 hours in 15-minute increments."
         )
 
-    recommendations = recommend_workout(
+    recommendations = deepcopy(base_plan) if base_plan is not None else recommend_workout(
         goal,
         level,
         equipment,
@@ -116,20 +122,51 @@ def build_recommendation(data, random_seed=None, history=None):
             raise ValueError("This preview has changed.")
         old = recommendations[index]
         others = recommendations[:index] + recommendations[index + 1:]
-        choices = [e for e in exercises if e["id"] != exercise_id and e["level"] == old["level"]
-                   and suitable_phase(e, old["phase"]) and set(e["equipment"]) <= set(equipment)
-                   and (old["phase"] != "main" or goal in e["goals"])
-                   and compatible(e, others)
-                   and fits_schedule([*recommendations[:index], dict(e, phase=old["phase"]),
-                                      *recommendations[index + 1:]], duration * 60 - GET_READY_SECONDS)]
+        choices = []
+        for candidate in exercises:
+            if candidate["id"] == exercise_id or candidate["level"] != old["level"]:
+                continue
+            if not suitable_phase(candidate, old["phase"]):
+                continue
+            if not set(candidate["equipment"]).issubset(set(equipment)):
+                continue
+            if old["phase"] == "main":
+                goal_compatible = (
+                    goal in candidate["goals"]
+                    or "accessibility" in candidate["goals"]
+                    or bool(set(old["goals"]).intersection(candidate["goals"]))
+                )
+                if goal != "accessibility" and goal not in candidate["goals"]:
+                    continue
+                if not goal_compatible:
+                    continue
+            elif old["phase"] != "main" and "accessibility" == goal:
+                if candidate["level"] != "beginner":
+                    continue
+            if not compatible(candidate, others):
+                continue
+            replacement_plan = [
+                *recommendations[:index],
+                dict(candidate, phase=old["phase"]),
+                *recommendations[index + 1:],
+            ]
+            if fits_schedule(replacement_plan, duration * 60 - GET_READY_SECONDS):
+                choices.append(candidate)
         if not choices:
-            raise ValueError("No suitable replacement fits this phase, equipment and time budget.")
+            raise ValueError("No suitable alternative available.")
         def coverage_rank(exercise):
             counts = equipment_counts([*others, exercise], equipment)
             return tuple(-n for n in sorted(min(EQUIPMENT_TARGET, n) for n in counts.values()))
 
-        choice = min(choices, key=lambda e: (coverage_rank(e), (history or {}).get(e["id"], 0),
-                     sum(o["movement_type"] == e["movement_type"] for o in others), e["id"]))
+        choice = min(choices, key=lambda exercise: (
+            0 if old["movement_type"] == exercise["movement_type"] else 1,
+            0 if bool(set(old["goals"]).intersection(exercise["goals"])) else 1,
+            0 if old["type"] == exercise["type"] else 1,
+            coverage_rank(exercise),
+            (history or {}).get(exercise["id"], 0),
+            sum(other["movement_type"] == exercise["movement_type"] for other in others),
+            exercise["id"],
+        ))
         recommendations[index] = dict(choice, phase=old["phase"])
     result = []
 
@@ -313,7 +350,7 @@ def schedule_new_workout(workout):
     return prepare_workout(workout)
 
 
-def build_active_workout(data, db_path=DATABASE_NAME, user_id=None, history=None):
+def build_active_workout(data, db_path=DATABASE_NAME, user_id=None, history=None, base_plan=None):
     """Create and persist a server-owned active workout."""
     if not isinstance(user_id, int) or isinstance(user_id, bool) or user_id <= 0:
         raise ValueError("User ID must be a positive integer.")
@@ -329,7 +366,16 @@ def build_active_workout(data, db_path=DATABASE_NAME, user_id=None, history=None
         raise ValueError("Workout recommendation seed is invalid.")
     if history is None:
         history = recent_counts(user_id, db_path)
-    exercises_for_workout = build_recommendation(data, recommendation_seed, history)
+    if base_plan is not None:
+        preview_data = {**data, "swaps": []}
+        exercises_for_workout = build_recommendation(
+            preview_data,
+            recommendation_seed,
+            history,
+            base_plan=base_plan,
+        )
+    else:
+        exercises_for_workout = build_recommendation(data, recommendation_seed, history)
     if not exercises_for_workout:
         return None
 
@@ -707,6 +753,57 @@ def create_app(test_config=None):
             raise ValueError("Request body must be a JSON object.")
         return data
 
+    @app.get("/api/music/library")
+    @authenticated_api
+    def music_library():
+        tracks, manager = get_music_library()
+        library_status = manager.validate_library()
+        return jsonify(
+            tracks=tracks,
+            library=library_status,
+        )
+
+    @app.post("/api/music/playlist")
+    @authenticated_api
+    def music_playlist():
+        try:
+            data = json_body()
+            track_ids = data.get("track_ids")
+            shuffle = data.get("shuffle", True)
+            seed = data.get("seed")
+            cycles = data.get("cycles", 1)
+            if not isinstance(track_ids, list):
+                raise ValueError("Choose valid music tracks.")
+            if type(shuffle) is not bool:
+                raise ValueError("Choose a valid shuffle setting.")
+            if seed is not None and (
+                type(seed) is not int or isinstance(seed, bool) or not 0 <= seed < 2**64
+            ):
+                raise ValueError("Choose a valid music shuffle seed.")
+            if type(cycles) is not int or isinstance(cycles, bool) or not 1 <= cycles <= 4:
+                raise ValueError("Choose a valid playlist cycle count.")
+            tracks, manager = get_music_library()
+            available_indices = [
+                track["track_index"]
+                for track in tracks
+                if manager.validate_asset(track)
+            ]
+            filtered = [
+                track_index for track_index in track_ids
+                if type(track_index) is int
+                and track_index in available_indices
+            ]
+            if len(filtered) != len(track_ids):
+                raise ValueError("One or more music tracks are unavailable.")
+            playlist = generate_playlist(filtered, shuffle=shuffle, seed=seed, cycles=cycles)
+        except (ValueError, TypeError, KeyError) as error:
+            return jsonify(error=str(error)), 400
+        return jsonify(
+            playlist=playlist,
+            seed=seed,
+            shuffle=shuffle,
+        )
+
     def database_error():
         current_app.logger.exception("Workout database request failed")
         return jsonify(error="A database error occurred. Please try again."), 500
@@ -742,7 +839,8 @@ def create_app(test_config=None):
                     or audio["voice"] not in ("guided", "minimal", "off")
                     or any(type(audio[k]) is not bool for k in ("effects", "music", "shuffle", "loop"))
                     or type(audio["volume"]) not in (float, int) or not 0 <= audio["volume"] <= 1
-                    or type(audio["track"]) is not int or audio["track"] not in range(3)):
+                    or type(audio["track"]) is not int
+                    or audio["track"] not in range(len(get_music_library()[0]))):
                     raise ValueError("Choose valid audio preferences.")
                 db.execute("INSERT INTO app_settings(name,value) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value",
                            (key, json.dumps(data, separators=(",", ":"))))
@@ -936,10 +1034,31 @@ def create_app(test_config=None):
                 preview = session.get("preview", [])
                 if not preview or preview[0] != data.get("recommendation_seed"):
                     raise ValueError("Generate a new preview before swapping.")
-                recommendation_seed, pairs = preview
+                recommendation_seed, pairs = preview[:2]
                 counts = dict(pairs)
-            workout = build_recommendation(data, recommendation_seed, counts)
-            session["preview"] = [recommendation_seed, list(counts.items())]
+                if len(preview) >= 3:
+                    workout = deepcopy(preview[2])
+                else:
+                    base_workout = build_recommendation(data, recommendation_seed, counts)
+                    catalog_by_id = {exercise["id"]: exercise for exercise in exercises}
+                    workout = [
+                        dict(catalog_by_id[exercise["id"]], phase=exercise["phase"])
+                        for exercise in base_workout
+                    ]
+                workout = build_recommendation(
+                    data,
+                    recommendation_seed,
+                    counts,
+                    base_plan=workout,
+                )
+            else:
+                workout = build_recommendation(data, recommendation_seed, counts)
+            catalog_by_id = {exercise["id"]: exercise for exercise in exercises}
+            catalog_plan = [
+                dict(catalog_by_id[exercise["id"]], phase=exercise["phase"])
+                for exercise in workout
+            ]
+            session["preview"] = [recommendation_seed, list(counts.items()), catalog_plan]
             empty_message = recommendation_empty_message(data) if not workout else None
             mode = data.get("structure_mode", "stagger")
             if mode not in ("block", "stagger"):
@@ -1073,6 +1192,7 @@ def create_app(test_config=None):
                 app.config["DATABASE"],
                 user_id=session["user_id"],
                 history=dict(preview[1]) if preview and data.get("recommendation_seed") == preview[0] else None,
+                base_plan=deepcopy(preview[2]) if preview and len(preview) >= 3 else None,
             )
             if workout is None:
                 return jsonify(

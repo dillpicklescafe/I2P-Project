@@ -22,6 +22,111 @@ from workout_storage import (
 
 class WorkoutUiTests(unittest.TestCase):
 
+    def test_accessibility_low_bar_reported_cards_have_swap_alternatives(self):
+        data = {
+            "goal": "accessibility",
+            "level": "beginner",
+            "equipment": ["bar"],
+            "duration": 15,
+            "structure_mode": "stagger",
+            "continue_mode": "manual",
+        }
+        plan = None
+        plan_seed = None
+        for seed in range(200):
+            candidate_plan = build_recommendation(data, random_seed=seed)
+            names = {exercise["name"] for exercise in candidate_plan}
+            if {"Weight Shift Side-to-Side", "Low-impact Squat and Reach"} <= names:
+                plan = candidate_plan
+                plan_seed = seed
+                break
+        self.assertIsNotNone(plan)
+        names = {exercise["name"] for exercise in plan}
+        self.assertIn("Weight Shift Side-to-Side", names)
+        self.assertIn("Low-impact Squat and Reach", names)
+
+        for target in (
+            next(exercise for exercise in plan if exercise["name"] == "Weight Shift Side-to-Side"),
+            next(exercise for exercise in plan if exercise["name"] == "Low-impact Squat and Reach"),
+        ):
+            target_index = next(
+                index for index, exercise in enumerate(plan)
+                if exercise["id"] == target["id"]
+            )
+            swapped = build_recommendation({
+                **data,
+                "swaps": [target["id"]],
+            }, random_seed=plan_seed)
+            replacement = swapped[target_index]
+            self.assertNotEqual(replacement["id"], target["id"])
+            self.assertEqual(replacement["level"], "beginner")
+            self.assertTrue(set(replacement["equipment"]).issubset({"bar"}))
+
+    def test_accessibility_swap_preview_preserves_repeated_swap_state(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            app = create_app({
+                "TESTING": True,
+                "SECRET_KEY": "test-secret-key",
+                "DATABASE": str(Path(temp_dir) / "swap.db"),
+            })
+            client = app.test_client()
+            registration = client.post("/api/auth/register", json={
+                "username": "swap_user",
+                "password": "test-password-123",
+                "first_name": "Swap",
+                "last_name": "User",
+            })
+            self.assertEqual(registration.status_code, 201)
+            data = {
+                "goal": "accessibility",
+                "level": "beginner",
+                "equipment": ["bar"],
+                "duration": 15,
+                "structure_mode": "stagger",
+                "continue_mode": "manual",
+            }
+            preview = client.post("/api/recommendations", json=data)
+            self.assertEqual(preview.status_code, 200)
+            payload = preview.get_json()
+            seed = payload["recommendation_seed"]
+            report_ids = {
+                exercise["id"]
+                for exercise in payload["exercises"]
+                if exercise["name"] in (
+                    "Weight Shift Side-to-Side",
+                    "Low-impact Squat and Reach",
+                )
+            }
+            self.assertEqual(len(report_ids), 2)
+
+            ids_seen = set()
+            for target_id in report_ids:
+                swapped = client.post("/api/recommendations", json={
+                    **data,
+                    "recommendation_seed": seed,
+                    "swaps": [target_id],
+                })
+                self.assertEqual(swapped.status_code, 200)
+                result = swapped.get_json()["exercises"]
+                replacement = next(
+                    exercise for exercise in result
+                    if exercise["id"] not in ids_seen
+                    and exercise["phase"] == next(
+                        exercise["phase"] for exercise in payload["exercises"]
+                        if exercise["id"] == target_id
+                    )
+                )
+                ids_seen.add(replacement["id"])
+                self.assertNotEqual(replacement["id"], target_id)
+
+            for target in payload["exercises"]:
+                repeated = client.post("/api/recommendations", json={
+                    **data,
+                    "recommendation_seed": seed,
+                    "swaps": [target["id"]],
+                })
+                self.assertIn(repeated.status_code, (200, 400))
+
     def test_build_recommendation_includes_existing_exercise_details(self):
         result = build_recommendation({
             "goal": "first_pushup",

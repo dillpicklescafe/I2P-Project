@@ -104,8 +104,25 @@ el("music").onclick = () => {
     el("music").setAttribute("aria-pressed", "true");
   }
 };
-el("shuffle").onclick = () => {
+el("shuffle").onclick = async () => {
   if (el("favorite").dataset.state === "success" || el("favorite").dataset.state === "error") resetFavoriteState();
+  try {
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+    const response = await fetch("/api/music/playlist", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({
+        track_ids: workoutTracks.map((_, index) => index),
+        shuffle: true,
+        seed,
+        cycles: 1,
+      }),
+    });
+    if (response.ok) {
+      const data = await response.json();
+      music.setShufflePlaylist(data.playlist);
+    }
+  } catch {}
   music.changeTrack(1, true);
 };
 el("volume").oninput = () => {

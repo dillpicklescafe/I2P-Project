@@ -664,6 +664,26 @@ const audioPanel = el("audio-panel");
 let audioTrigger = null;
 let playerTrigger = null;
 
+async function loadPythonMusicPlaylist() {
+  try {
+    const prefs = playerAudio.preferences;
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+    const data = await requestJson("/api/music/playlist", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({
+        track_ids: workoutTracks.map((_, index) => index),
+        shuffle: prefs.shuffle,
+        seed,
+        cycles: 1,
+      }),
+    });
+    playerAudio.setShufflePlaylist(data.playlist);
+  } catch (error) {
+    playerAudio.setShufflePlaylist([]);
+  }
+}
+
 function refreshAudioControls() {
   const prefs = playerAudio.preferences;
   el("coach").value = prefs.voice;
@@ -676,16 +696,28 @@ function refreshAudioControls() {
   el("shuffle").checked = prefs.shuffle;
   el("loop-track").checked = prefs.loop;
   el("track-name").textContent = playerAudio.title;
+  if (el("music-track")) {
+    if (!el("music-track").options.length) {
+      el("music-track").replaceChildren(...workoutTracks.map(([name], index) =>
+        new Option(name, String(index))));
+    }
+    el("music-track").value = String(playerAudio.trackIndex);
+  }
   el("audio-status").textContent = playerAudio.status || (!playerAudio.voiceSupported ? "Voice Coach is unavailable in this browser." : "");
   el("music-play").textContent = playerAudio.musicPaused ? "Play music" : "Pause music";
 }
 playerAudio.onChange = () => { refreshAudioControls(); syncProfileAudio(); if (!profileHydrating) scheduleProfileSave(); };
 refreshAudioControls();
 el("coach").onchange = e => playerAudio.configure("voice", e.target.value);
-for (const [id, key] of [["chime","effects"],["music-on","music"],["shuffle","shuffle"],["loop-track","loop"]]) {
+for (const [id, key] of [["chime","effects"],["music-on","music"],["loop-track","loop"]]) {
   el(id).onchange = e => playerAudio.configure(key, e.target.checked);
 }
+el("shuffle").onchange = async e => {
+  playerAudio.configure("shuffle", e.target.checked);
+  await loadPythonMusicPlaylist();
+};
 el("music-volume").oninput = e => playerAudio.configure("volume", Number(e.target.value)/100);
+el("music-track").onchange = e => playerAudio.selectTrack(Number(e.target.value));
 el("music-play").onclick = () => playerAudio.toggleMusic();
 el("previous-track").onclick = () => playerAudio.changeTrack(-1);
 el("next-track").onclick = () => playerAudio.changeTrack(1, playerAudio.preferences.shuffle);
@@ -1411,7 +1443,7 @@ async function swapExercise(id) {
   startButton.disabled = true;
   const buttons = exerciseList.querySelectorAll(".swap-action");
   buttons.forEach(button => button.disabled = true);
-  const next = [...swaps, id];
+  const next = [id];
   try {
     const data = await requestJson("/api/recommendations", {method:"POST", headers:{"Content-Type":"application/json"},
       body:JSON.stringify({goal:currentGoal, level:currentLevel, duration:currentDuration, equipment:currentEquipment,
@@ -2532,6 +2564,7 @@ async function loadProfile() {
   el("profile-equipment").querySelectorAll("input").forEach(input => { input.checked = p.equipment.includes(input.value); });
   Object.entries(p.audio).filter(([key]) => key !== "track").forEach(([key,value]) => playerAudio.configure(key,value));
   playerAudio.selectTrack(p.audio.track); syncProfileAudio();
+  loadPythonMusicPlaylist();
   document.documentElement.dataset.theme = p.theme; el("profile-theme").value = p.theme;
   try { localStorage.setItem("lockin-theme", p.theme); } catch {}
   updateThemeButton();
@@ -2569,6 +2602,7 @@ for (const [id,key,convert] of [["profile-voice","voice",e=>e.target.value],["pr
   ["profile-volume","volume",e=>Number(e.target.value)/100],["profile-shuffle","shuffle",e=>e.target.checked]]) {
   el(id).addEventListener(id === "profile-volume" ? "input" : "change", event => playerAudio.configure(key,convert(event)));
 }
+el("profile-shuffle").addEventListener("change", () => loadPythonMusicPlaylist());
 el("profile-track").onchange = event => playerAudio.selectTrack(Number(event.target.value));
 el("profile-theme").onchange = event => { document.documentElement.dataset.theme = event.target.value; try { localStorage.setItem("lockin-theme", event.target.value); } catch {} updateThemeButton(); accountPreferences.theme = event.target.value; scheduleProfileSave(); };
 el("profile-logout").onclick = () => logoutButton.click();
