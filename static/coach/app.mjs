@@ -15,9 +15,6 @@ import {
 } from "./progression.mjs";
 import {
   Feedback,
-  characters,
-  recordedCoaches,
-  textCoaches,
 } from "./feedback.mjs";
 const el = (id) => document.getElementById(id);
 const button = (label, fn) => {
@@ -99,6 +96,7 @@ function stopMusic() {
   el("music").setAttribute("aria-pressed", "false");
 }
 el("music").onclick = () => {
+  if (el("favorite").dataset.state === "success" || el("favorite").dataset.state === "error") resetFavoriteState();
   if (musicOn) stopMusic();
   else {
     musicOn = true;
@@ -106,8 +104,12 @@ el("music").onclick = () => {
     el("music").setAttribute("aria-pressed", "true");
   }
 };
-el("shuffle").onclick = () => music.changeTrack(1, true);
+el("shuffle").onclick = () => {
+  if (el("favorite").dataset.state === "success" || el("favorite").dataset.state === "error") resetFavoriteState();
+  music.changeTrack(1, true);
+};
 el("volume").oninput = () => {
+  if (el("favorite").dataset.state === "success" || el("favorite").dataset.state === "error") resetFavoriteState();
   feedback.volume = Number(el("volume").value);
   if (feedback.media) feedback.media.volume = feedback.volume;
 };
@@ -137,39 +139,15 @@ el("listen-lesson").onclick = () => {
 };
 function previewButtons() {
   refreshCharacter();
-  const favorite = records.find((record) => record.kind === "preferences")?.data
-    .persona;
-  for (const card of el("characters").children) {
-    const preview = card.querySelector("[data-preview]");
-    if (preview) preview.disabled = ["active", "summary"].includes(phase);
-    const select = card.querySelector("[data-select]");
-    if (!select) continue;
-    select.disabled = ["active", "summary"].includes(phase);
-    select.setAttribute(
-      "aria-pressed",
-      String(card.dataset.persona === el("persona").value),
-    );
-    const title = card.querySelector("h3");
-    title.textContent =
-      card.dataset.persona +
-      (card.dataset.persona === favorite ? " · Favorite" : "");
-  }
   el("preview-voice").disabled =
-    phase === "active" || !feedback.assets[el("persona").value]?.ready;
-  el("random").disabled =
-    ["active", "summary"].includes(phase) ||
-    !recordedCoaches(feedback.assets).length;
+    phase === "active" ||
+    !globalThis.speechSynthesis ||
+    !globalThis.SpeechSynthesisUtterance ||
+    el("voice").value === "Off";
 }
 el("preview-voice").onclick = () => {
   feedback.cancel();
   feedback.event("ready", el("persona").value, "Guided", { preview: true });
-};
-el("random").onclick = () => {
-  const options = recordedCoaches(feedback.assets);
-  if (options.length) {
-    el("persona").value = options[Math.floor(Math.random() * options.length)];
-    el("persona").onchange();
-  }
 };
 let restartNeeded = false;
 let recovering = false;
@@ -1261,14 +1239,11 @@ function render() {
   el("planner").hidden = running || el("mode").value !== "Exercise";
   el("begin").disabled = phase === "setup" && (source === "sample" && samplePaused);
   el("begin").textContent = phase === "setup" ? (source === "off" ? "Practice Without Camera" : "Begin Practice") : "Resume Practice";
-  for (const id of ["pause", "rest"]) el(id).disabled = phase !== "active";
+  for (const id of ["pause"]) el(id).disabled = phase !== "active";
   el("set").disabled = !run?.setOpen || phase !== "active";
-  el("finish-in-settings").disabled = el("next").disabled =
-    !running || phase === "summary";
+  el("next").disabled = !running || phase === "summary";
   el("end").disabled = !running || phase === "summary";
   el("persona").disabled = ["active", "summary", "countdown"].includes(phase);
-  el("adjust").disabled = !running || phase === "summary";
-  el("adjust").value = run ? item().adjust : 0;
   el("skip-rest").hidden = phase !== "resting";
   el("extend-rest").hidden = phase !== "resting";
   if (phase === "resting") {
@@ -1280,18 +1255,12 @@ function render() {
   }
   el("rest-clock").hidden = phase !== "resting";
   el("next").hidden = phase !== "resting" || restPurpose === "exercise" || run.data.index + 1 >= run.data.sequence.length;
-  el("finish-in-settings").textContent = run && run.data.index + 1 < run.data.sequence.length ? "Next Exercise" : "End Practice";
   el("summary").hidden = phase !== "summary";
   renderCounts();
 }
 const settings = el("coach-settings");
 el("open-settings").onclick = () => settings.showModal();
 el("close-settings").onclick = () => settings.close();
-el("finish-in-settings").onclick = () => {
-  settings.close();
-  el("next").click();
-};
-el("rest").addEventListener("click", () => settings.close());
 el("sample").addEventListener("click", () => settings.close());
 el("stop").addEventListener("click", () => settings.close());
 settings.addEventListener("click", (event) => {
@@ -1380,14 +1349,6 @@ el("pause").onclick = () => {
   event("pause");
   saveDraft();
 };
-el("rest").onclick = () => {
-  restPurpose = "manual";
-  restReminderSent = false;
-  restDeadline = performance.now() + normalizeTargets(run?.data.targets).restSeconds * 1000;
-  setPhase("resting", "USER_REQUESTED_REST");
-  event("rest");
-  saveDraft();
-};
 el("set").onclick = () => {
   completeCurrentSet(true);
 };
@@ -1399,14 +1360,6 @@ el("extend-rest").onclick = () => {
 };
 el("confirm-continue").onclick = () => confirmContinue();
 el("confirm-subject").onclick = () => confirmContinue();
-el("adjust").onchange = () => {
-  if (!run) return;
-  const n = Number(el("adjust").value);
-  if (Number.isInteger(n) && Math.abs(n) <= 999) item().adjust = n;
-  render();
-  inspect();
-  saveDraft();
-};
 el("next").onclick = () => {
   if (run.data.index + 1 >= run.data.sequence.length) {
     finish();
@@ -1627,19 +1580,73 @@ el("save-preset").onclick = async () => {
   }
   el("save-preset").disabled = Boolean(run);
 };
-el("favorite").onclick = () =>
-  act({
-    op: "put",
-    kind: "preferences",
-    id: "preferences",
-    revision: records.find((r) => r.kind === "preferences")?.revision ?? 0,
-    data: {
+let favoriteResetTimer = null;
+function resetFavoriteState() {
+  if (favoriteResetTimer) {
+    clearTimeout(favoriteResetTimer);
+    favoriteResetTimer = null;
+  }
+  el("favorite").disabled = false;
+  el("favorite").dataset.state = "default";
+  el("favorite-label").textContent = "Save coach preferences";
+  el("favorite").querySelector(".coach-save-spinner").hidden = true;
+  el("favorite").querySelector(".coach-save-check").hidden = true;
+  const status = el("favorite-status");
+  status.textContent = "";
+  status.dataset.state = "";
+}
+el("favorite").onclick = async () => {
+  if (el("favorite").disabled) return;
+  if (favoriteResetTimer) clearTimeout(favoriteResetTimer);
+  el("favorite").disabled = true;
+  el("favorite").dataset.state = "saving";
+  el("favorite-label").textContent = "Saving...";
+  el("favorite").querySelector(".coach-save-spinner").hidden = false;
+  el("favorite").querySelector(".coach-save-check").hidden = true;
+  el("favorite-status").textContent = "";
+  el("favorite-status").dataset.state = "";
+  try {
+    const result = await api({
+      op: "put",
+      kind: "preferences",
+      id: "preferences",
+      revision: records.find((r) => r.kind === "preferences")?.revision ?? 0,
+      data: {
+        persona: el("persona").value,
+        voice: el("voice").value,
+        volume: Number(el("volume").value),
+      },
+    });
+    records = records.filter((record) => record.kind !== "preferences");
+    records.push({ kind: "preferences", revision: result.revision, data: {
       persona: el("persona").value,
       voice: el("voice").value,
       volume: Number(el("volume").value),
-    },
-  });
+    } });
+    await reload();
+    el("favorite").disabled = false;
+    el("favorite").dataset.state = "success";
+    el("favorite-label").textContent = "Preferences saved";
+    el("favorite").querySelector(".coach-save-spinner").hidden = true;
+    el("favorite").querySelector(".coach-save-check").hidden = false;
+    const status = el("favorite-status");
+    status.textContent = "Your coach settings are up to date.";
+    status.dataset.state = "success";
+    favoriteResetTimer = setTimeout(() => {
+      resetFavoriteState();
+    }, 3000);
+  } catch (error) {
+    el("favorite").disabled = false;
+    el("favorite").dataset.state = "error";
+    el("favorite-label").textContent = "Save coach preferences";
+    el("favorite").querySelector(".coach-save-spinner").hidden = true;
+    el("favorite").querySelector(".coach-save-check").hidden = true;
+    el("favorite-status").textContent = "Couldn't save preferences. Please try again.";
+    el("favorite-status").dataset.state = "error";
+  }
+};
 el("persona").onchange = () => {
+  if (el("favorite").dataset.state === "success" || el("favorite").dataset.state === "error") resetFavoriteState();
   previewButtons();
   feedback.cancel();
   if (run) {
@@ -1647,7 +1654,11 @@ el("persona").onchange = () => {
     saveDraft();
   }
 };
-el("voice").onchange = () => feedback.cancel();
+el("voice").onchange = () => {
+  if (el("favorite").dataset.state === "success" || el("favorite").dataset.state === "error") resetFavoriteState();
+  feedback.cancel();
+  previewButtons();
+};
 function editedTime(raw) {
   if (!raw) return "";
   const iso = raw.replace(" ","T");
@@ -1760,62 +1771,6 @@ async function reload() {
     notice(e.message);
   }
 }
-function buildGallery() {
-  const recorded = recordedCoaches(feedback.assets);
-  for (const [name, details] of Object.entries(characters)) {
-    const selectable = textCoaches.includes(name) || recorded.includes(name);
-    if (
-      selectable &&
-      !Array.from(el("persona").options).some((o) => o.value === name)
-    )
-      el("persona").add(new Option(name, name));
-    const card = document.createElement("article"),
-      title = document.createElement("h3"),
-      desc = document.createElement("p");
-    card.dataset.persona = name;
-    title.textContent = name;
-    desc.textContent =
-      details[0] +
-      " | " +
-      details[1] +
-      (recorded.includes(name)
-        ? " Recorded preview available."
-        : selectable
-          ? " Text coaching."
-          : " Recordings pending.");
-    card.append(title, desc);
-    const portrait = feedback.assets[name]?.portrait?.src;
-    if (portrait) {
-      const img = document.createElement("img");
-      img.loading = "lazy";
-      img.alt = "";
-      img.src = portrait;
-      img.width = 64;
-      img.height = 64;
-      img.onerror = () => img.remove();
-      card.prepend(img);
-    }
-    if (recorded.includes(name)) {
-      const preview = button("Preview " + name, () => {
-        feedback.cancel();
-        feedback.event("ready", name, "Guided", { preview: true });
-      });
-      preview.dataset.preview = "";
-      card.append(preview);
-    }
-    if (selectable) {
-      const select = button("Choose " + name, () => {
-        if (el("persona").disabled) return;
-        el("persona").value = name;
-        el("persona").onchange();
-        notice(name + " selected.");
-      });
-      select.dataset.select = "";
-      card.append(select);
-    }
-    el("characters").append(card);
-  }
-}
 async function init() {
   render();
   try {
@@ -1823,7 +1778,6 @@ async function init() {
   } catch {
     notice("Character clips unavailable. Text coaching is ready.");
   }
-  buildGallery();
   previewButtons();
   await reload();
   const prefs = records.find((r) => r.kind === "preferences");

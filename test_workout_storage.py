@@ -21,6 +21,9 @@ from workout_storage import (
     get_workout_history,
     get_workout_by_id,
     get_workout_stats,
+    get_paused_workouts,
+    delete_paused_workouts,
+    delete_workouts,
 )
 
 
@@ -192,6 +195,38 @@ class WorkoutStorageTests(unittest.TestCase):
                 self.assertEqual(activity[bucket]["unfinished_sessions"], 2)
                 self.assertEqual(stats["total_sessions"], 1)
                 self.assertEqual(stats["total_sets"], 2)
+
+    def test_delete_workouts_is_account_scoped_and_persistent(self):
+        first = create_user("delete-first", "password-hash", self.db_path)
+        second = create_user("delete-second", "password-hash", self.db_path)
+        first_session = dict(self.session)
+        first_session["session_id"] = "first-delete-session"
+        second_session = dict(self.session)
+        second_session["session_id"] = "second-delete-session"
+        save_workout(first_session, self.db_path, user_id=first)
+        save_workout(second_session, self.db_path, user_id=second)
+
+        deleted = delete_workouts(first, ["first-delete-session"], self.db_path)
+        self.assertEqual(deleted, 1)
+        self.assertIsNone(get_workout_by_id("first-delete-session", self.db_path, user_id=first))
+        self.assertIsNotNone(get_workout_by_id("second-delete-session", self.db_path, user_id=second))
+        self.assertEqual(delete_workouts(first, ["second-delete-session"], self.db_path), 0)
+
+    def test_delete_paused_workouts_is_account_scoped_and_persistent(self):
+        first = create_user("paused-first", "password-hash", self.db_path)
+        second = create_user("paused-second", "password-hash", self.db_path)
+        pause = {"session_id": "paused-first-session", "revision": 0}
+        other = {"session_id": "paused-second-session", "revision": 0}
+        save_active_workout(first, pause, self.db_path)
+        pause_active_workout(first, pause, 0, self.db_path)
+        save_active_workout(second, other, self.db_path)
+        pause_active_workout(second, other, 0, self.db_path)
+
+        deleted = delete_paused_workouts(first, ["paused-first-session"], self.db_path)
+        self.assertEqual(deleted, 1)
+        self.assertEqual(delete_paused_workouts(first, ["paused-second-session"], self.db_path), 0)
+        remaining = [workout["session_id"] for workout in get_paused_workouts(second, self.db_path)]
+        self.assertEqual(remaining, ["paused-second-session"])
 
     def test_incomplete_workout_rejected(self):
         incomplete = start_workout(goal="cardio")

@@ -13,6 +13,7 @@ from app import (
 from exercises import exercises
 from workout_storage import (
     get_user_by_id,
+    get_user_by_username,
     get_workout_by_id,
     get_workout_history,
     initialize_database,
@@ -44,6 +45,53 @@ class WorkoutUiTests(unittest.TestCase):
             get_exercise_keywords(speed_skater),
             ["balance", "legs", "cardio"],
         )
+
+    def test_deletion_endpoints_accept_json_with_account_isolation(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            db_path = str(Path(temp_dir) / "deletion.db")
+            app = create_app({
+                "TESTING": True,
+                "SECRET_KEY": "test-secret-key",
+                "DATABASE": db_path,
+            })
+            client = app.test_client()
+            self.assertEqual(client.post("/api/auth/register", json={
+                "username": "delete_owner",
+                "password": "test-password-123",
+                "first_name": "Delete",
+                "last_name": "Owner",
+            }).status_code, 201)
+            owner = get_user_by_username("delete_owner", db_path)["id"]
+
+            with closing(sqlite3.connect(db_path)) as connection, connection:
+                connection.execute(
+                    "INSERT INTO workouts (session_id, date, goal, completed, user_id) VALUES (?, ?, ?, ?, ?)",
+                    ("delete-history-1", "2026-12-25", "cardio", 1, owner),
+                )
+                connection.execute(
+                    "INSERT INTO paused_workouts (user_id, session_id, workout_json, updated_at) VALUES (?, ?, ?, ?)",
+                    (owner, "delete-paused-1", '{"session_id":"delete-paused-1","goal":"cardio","exercises":[],"completed_set_keys":[]}', "2026-12-25T00:00:00+00:00"),
+                )
+
+            response = client.delete(
+                "/api/history",
+                data='{"session_ids":["delete-history-1"]}',
+                content_type="application/json",
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.get_json()["deleted"], 1)
+
+            response = client.delete(
+                "/api/paused-workouts",
+                data='{"session_ids":["delete-paused-1"]}',
+                content_type="application/json",
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.get_json()["deleted"], 1)
+
+            invalid = client.delete("/api/history", data='{"session_ids":"delete-history-1"}',
+                                    content_type="application/json")
+            self.assertEqual(invalid.status_code, 400)
 
     def test_exercise_library_returns_filterable_catalog_for_authenticated_users(self):
         with tempfile.TemporaryDirectory() as temp_dir:

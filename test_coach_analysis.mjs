@@ -241,7 +241,7 @@ assert.equal(advanceAfterRest(planned).movement, 17);
 assert.equal(targetReached(17, planned.data.items[1], planned.data.targets), true);
 assert.equal(completeSet(planned).kind, "complete", "final set ends without an unnecessary rest");
 assert.equal(advanceAfterRest(planned).accepted, false);
-const { Feedback } = await import("./static/coach/feedback.mjs");
+const { Feedback, resolveCoachVoice } = await import("./static/coach/feedback.mjs");
 const display = {};
 const voice = new Feedback(display);
 assert.match(voice.event("rest", "Luna", "Guided"), /unavailable/);
@@ -250,15 +250,53 @@ assert.match(voice.event("rest", "Alex", "Off"), /suppressed/);
 
 const speechQueue = [];
 globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
-globalThis.speechSynthesis = { speak(utterance) { speechQueue.push(utterance); }, cancel() {} };
+globalThis.speechSynthesis = {
+  getVoices() {
+    return [
+      { name: "Microsoft David - English (United States)", voiceURI: "Microsoft-David", lang: "en-US", default: true },
+      { name: "Microsoft Zira - English (United States)", voiceURI: "Microsoft-Zira", lang: "en-US" },
+      { name: "Microsoft Guy - English (United States)", voiceURI: "Microsoft-Guy", lang: "en-US" },
+      { name: "Microsoft Mark - English (United States)", voiceURI: "Microsoft-Mark", lang: "en-US" },
+    ];
+  },
+  speak(utterance) { speechQueue.push(utterance); },
+  cancel() {},
+};
 const fallback = new Feedback(display);
 const fallbackDuck = [];
 fallback.duck = (value) => fallbackDuck.push(value);
 assert.match(fallback.event("start", "Luna", "Guided"), /Speech fallback/);
+assert.equal(speechQueue.at(-1).voice.voiceURI, "Microsoft-Zira");
+assert.equal(resolveCoachVoice("Alex").identifier, "Microsoft-David");
+assert.equal(resolveCoachVoice("Blaze").identifier, "Microsoft-Mark");
+assert.notEqual(resolveCoachVoice("Alex").identifier, resolveCoachVoice("Blaze").identifier);
+assert.match(fallback.event("ready", "Blaze", "Guided", { preview: true }), /Speech fallback/);
+assert.equal(speechQueue.at(-1).voice.voiceURI, "Microsoft-Mark");
 speechQueue.at(-1).onstart();
 assert.equal(fallbackDuck.at(-1), true);
 speechQueue.at(-1).onend();
 assert.equal(fallbackDuck.at(-1), false);
+delete globalThis.speechSynthesis;
+delete globalThis.SpeechSynthesisUtterance;
+
+globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+globalThis.speechSynthesis = {
+  getVoices() {
+    return [
+      { name: "Microsoft David - English (United States)", voiceURI: "Microsoft-David", lang: "en-US" },
+      { name: "Microsoft Zira - English (United States)", voiceURI: "Microsoft-Zira", lang: "en-US" },
+      { name: "Microsoft Guy - English (United States)", voiceURI: "Microsoft-Guy", lang: "en-US" },
+    ];
+  },
+  speak(utterance) { speechQueue.push(utterance); },
+  cancel() {},
+};
+const preview = new Feedback(display);
+assert.match(preview.event("ready", "Luna", "Guided", { preview: true }), /Speech fallback/);
+assert.equal(
+  speechQueue.at(-1)?.text,
+  "Welcome to LockIn Coach. Keep your movements steady and focus on good form.",
+);
 delete globalThis.speechSynthesis;
 delete globalThis.SpeechSynthesisUtterance;
 

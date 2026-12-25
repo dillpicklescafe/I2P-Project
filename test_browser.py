@@ -1103,10 +1103,44 @@ HARNESS = """
     }
     find('[data-page-target="tracker"]').click();
     await until(() => find("#paused-workout-list button"));
+    find("#paused-enter-selection").click();
+    find("#paused-select-all").click();
+    if (find("#paused-selected-count").textContent !== "1 selected") throw Error("Paused select-all failed");
+    find("#paused-select-all").click();
+    if (find("#paused-selected-count").textContent !== "0 selected") throw Error("Paused deselect-all failed");
+    find("#paused-cancel-selection").click();
+    find("#paused-workout-list .record-delete-button").click();
+    if (!find("#record-delete-dialog").open) throw Error("Individual paused deletion dialog missing");
+    find("#record-delete-cancel").click();
+    if (find("#record-delete-dialog").open) throw Error("Paused deletion cancellation failed");
     find("#paused-workout-list button").click();
     await until(() => currentWorkoutSessionId === redoId);
     if (completedWorkoutSteps.size !== 0) throw Error("Redo retained completed sets");
     if (document.querySelectorAll(".history-redo").length !== 1) throw Error("Duplicate history");
+    find("#history-list .record-delete-button").click();
+    if (!find("#record-delete-dialog").open) throw Error("Individual history deletion dialog missing");
+    find("#record-delete-cancel").click();
+    if (document.querySelectorAll("#history-list .history-card").length !== 1) throw Error("History canceled deletion changed the list");
+    find("#history-list .record-delete-button").click();
+    find("#record-delete-confirm").click();
+    await until(() => document.querySelectorAll("#history-list .history-card").length === 0);
+    if (find("#record-delete-dialog").open) throw Error("History deletion dialog did not close");
+    const deletedHistory = await (await fetch("/api/history/" + resumedId)).status;
+    if (deletedHistory !== 404) throw Error("Deleted history reappeared from the API");
+
+    find("#close-workout-sheet").click();
+    await until(() => find("#paused-workout-list button"));
+    find('[data-page-target="tracker"]').click();
+    await until(() => find("#paused-workout-list button"));
+    find("#paused-enter-selection").click();
+    find("#paused-select-all").click();
+    find("#paused-delete-selected").click();
+    if (!find("#record-delete-dialog").open) throw Error("Bulk paused deletion dialog missing");
+    find("#record-delete-confirm").click();
+    await until(() => find("#paused-workouts-section").hidden);
+    if (find("#record-delete-dialog").open) throw Error("Bulk paused deletion dialog did not close");
+    const pausedAfterDelete = await (await fetch("/api/paused-workouts")).json();
+    if (pausedAfterDelete.paused_workouts.length !== 0) throw Error("Bulk paused deletion did not persist");
     const videos = await (await fetch("/browser-videos")).json();
     for (const src of videos) {
       await new Promise((resolve, reject) => {

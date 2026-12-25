@@ -292,6 +292,29 @@ def get_paused_workouts(user_id, db_path=DATABASE_NAME):
         raise sqlite3.DatabaseError("Stored paused workout is invalid.") from error
 
 
+def delete_paused_workouts(user_id, session_ids, db_path=DATABASE_NAME):
+    """Permanently delete paused workouts owned by one account."""
+    if not isinstance(user_id, int) or isinstance(user_id, bool) or user_id <= 0:
+        raise ValueError("User ID must be a positive integer.")
+    if not isinstance(session_ids, list) or not session_ids:
+        raise ValueError("At least one workout must be selected.")
+    if len(session_ids) > 100:
+        raise ValueError("Too many workouts selected.")
+    if any(not isinstance(session_id, str) or not session_id or len(session_id) > 128
+           for session_id in session_ids):
+        raise ValueError("Workout session ID is invalid.")
+
+    ensure_initialized(db_path)
+    unique_ids = list(dict.fromkeys(session_ids))
+    placeholders = ",".join("?" for _ in unique_ids)
+    with closing(connect(db_path)) as connection, connection:
+        cursor = connection.execute(
+            f"DELETE FROM paused_workouts WHERE user_id=? AND session_id IN ({placeholders})",
+            (user_id, *unique_ids),
+        )
+        return cursor.rowcount
+
+
 def resume_paused_workout(user_id, session_id, db_path=DATABASE_NAME):
     """Move a paused workout back into the account's active slot."""
     if not isinstance(user_id, int) or isinstance(user_id, bool) or user_id <= 0:
@@ -523,6 +546,29 @@ def get_workout_history(db_path=DATABASE_NAME, user_id=None):
             rows = connection.execute(query, parameters).fetchall()
 
     return [dict(row) for row in rows]
+
+
+def delete_workouts(user_id, session_ids, db_path=DATABASE_NAME):
+    """Permanently delete completed workout history owned by one account."""
+    if not isinstance(user_id, int) or isinstance(user_id, bool) or user_id <= 0:
+        raise ValueError("User ID must be a positive integer.")
+    if not isinstance(session_ids, list) or not session_ids:
+        raise ValueError("At least one workout must be selected.")
+    if len(session_ids) > 100:
+        raise ValueError("Too many workouts selected.")
+    if any(not isinstance(session_id, str) or not session_id or len(session_id) > 128
+           for session_id in session_ids):
+        raise ValueError("Workout session ID is invalid.")
+
+    ensure_initialized(db_path)
+    unique_ids = list(dict.fromkeys(session_ids))
+    placeholders = ",".join("?" for _ in unique_ids)
+    with closing(connect(db_path)) as connection, connection:
+        cursor = connection.execute(
+            f"DELETE FROM workouts WHERE user_id=? AND session_id IN ({placeholders})",
+            (user_id, *unique_ids),
+        )
+        return cursor.rowcount
 
 
 def get_workout_by_id(session_id, db_path=DATABASE_NAME, user_id=None):

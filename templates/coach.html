@@ -243,41 +243,38 @@
                 <option>Minimal</option>
                 <option>Off</option>
               </select></label
-            ><label
-              >Voice volume<input
-                id="volume"
-                type="range"
-                min="0"
-                max="1"
-                value=".8"
-                step=".05" /></label
-            ><button id="preview-voice" disabled>Preview voice</button
-            ><button id="random" disabled>Random recorded coach</button
-            ><button id="music" aria-pressed="false">Music</button
-            ><button id="shuffle">Shuffle track</button
-            ><button id="favorite">Save coach preferences</button>
-
-            <details id="gallery">
-              <summary>Coach gallery</summary>
-              <div id="characters"></div>
-            </details>
-          </fieldset>
-          <details id="advanced-settings">
-            <summary>Practice options</summary>
-            <label
-              >Adjust rep total (+ or −)<input
-                type="number"
-                min="-999"
-                max="999"
-                step="1"
-                value="0"
-                id="adjust"
-            /></label>
-            <div class="row">
-              <button id="rest" disabled>Take a Break</button
-              ><button id="finish-in-settings" disabled>Next Exercise</button>
+            ><div class="coach-volume-control">
+              <span id="volume-label" class="coach-volume-label">Voice volume</span>
+              <div class="coach-volume-row">
+                <input
+                  id="volume"
+                  type="range"
+                  min="0"
+                  max="1"
+                  value=".8"
+                  step=".05"
+                  aria-labelledby="volume-label"
+                />
+                <button id="preview-voice" type="button" disabled>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Zm5 3.5a7 7 0 0 1 0 7M18.5 6a10 10 0 0 1 0 12"/></svg>
+                  <span>Preview voice</span>
+                </button>
+              </div>
             </div>
-          </details>
+            <div class="coach-audio-controls">
+              <button id="music" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l10-2v13M9 9l10-2M6 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm10-2a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/></svg><span>Music</span></button>
+              <button id="shuffle" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg><span>Shuffle track</span></button>
+            </div>
+            <div class="coach-save-controls">
+              <button id="favorite" type="button" class="coach-save-button">
+                <span class="coach-save-spinner" aria-hidden="true" hidden></span>
+                <svg class="coach-save-check" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="m5 12 4 4L19 6"/></svg>
+                <span id="favorite-label">Save coach preferences</span>
+              </button>
+              <p id="favorite-status" class="coach-save-status" role="status" aria-live="polite"></p>
+            </div>
+
+          </fieldset>
         </div>
       </dialog>
       <section id="summary" hidden>

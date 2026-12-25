@@ -98,6 +98,168 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await send("Network.enable");
   await until('document.querySelector("#lesson img,#lesson video")!==null');
   assert(await ev('!document.querySelector("#video").srcObject'));
+  const voiceReport = await ev(`(async()=>{
+    await Promise.resolve();
+    const {resolveCoachVoice}=await import("/static/coach/feedback.mjs");
+    const voices=speechSynthesis?.getVoices?.() ?? [];
+    const alex=resolveCoachVoice("Alex");
+    const luna=resolveCoachVoice("Luna");
+    const blaze=resolveCoachVoice("Blaze");
+    return {
+      voices:voices.map(v=>({name:v.name,voiceURI:v.voiceURI,lang:v.lang})),
+      alex:{identifier:alex.identifier,verified:alex.verified},
+      luna:{identifier:luna.identifier,verified:luna.verified},
+      blaze:{identifier:blaze.identifier,verified:blaze.verified}
+    };
+  })()`);
+  console.log("Coach voice report:", JSON.stringify(voiceReport));
+  assert.equal(voiceReport.alex.identifier, "Microsoft David - English (United States)");
+  if (voiceReport.luna.verified && voiceReport.blaze.verified) {
+    assert.notEqual(voiceReport.luna.identifier, voiceReport.blaze.identifier);
+  } else {
+    assert.equal(voiceReport.luna.verified, false);
+  }
+  const previewReport = await ev(`(async()=>{
+    const persona=document.querySelector("#persona");
+    const mode=document.querySelector("#voice");
+    const preview=document.querySelector("#preview-voice");
+    mode.value="Guided";
+    const OriginalUtterance=SpeechSynthesisUtterance;
+    const originalSpeak=speechSynthesis.speak.bind(speechSynthesis);
+    const originalCancel=speechSynthesis.cancel.bind(speechSynthesis);
+    window.__lockinPreviewUtterances=[];
+    SpeechSynthesisUtterance=class extends OriginalUtterance {
+      constructor(text){ super(text); window.__lockinPreviewUtterances.push(this); }
+    };
+    speechSynthesis.speak=(utterance)=>window.__lockinPreviewUtterances.push(utterance);
+    speechSynthesis.cancel=()=>{};
+    const result={};
+    for (const name of ["Alex","Luna","Blaze"]) {
+      persona.value=name;
+      persona.dispatchEvent(new Event("change"));
+      preview.click();
+      await new Promise(r=>setTimeout(r,80));
+      const utterance=window.__lockinPreviewUtterances.at(-1);
+      result[name]={text:utterance?.text??null,voiceURI:utterance?.voice?.voiceURI??null};
+    }
+    const {Feedback}=await import("/static/coach/feedback.mjs");
+    const feedbackDisplay={textContent:"",append(){},};
+    const learnFeedback=new Feedback(feedbackDisplay);
+    learnFeedback.event("lesson-4","Blaze","Guided",{preview:true});
+    await new Promise(r=>setTimeout(r,80));
+    const learnUtterance=window.__lockinPreviewUtterances.at(-1);
+    result.learn={text:learnUtterance?.text??null,voiceURI:learnUtterance?.voice?.voiceURI??null};
+    const trainFeedback=new Feedback(feedbackDisplay);
+    trainFeedback.event("movement","Blaze","Guided",{preview:true});
+    await new Promise(r=>setTimeout(r,80));
+    const trainUtterance=window.__lockinPreviewUtterances.at(-1);
+    result.train={text:trainUtterance?.text??null,voiceURI:trainUtterance?.voice?.voiceURI??null};
+    SpeechSynthesisUtterance=OriginalUtterance;
+    speechSynthesis.speak=originalSpeak;
+    speechSynthesis.cancel=originalCancel;
+    return result;
+  })()`);
+  console.log("Coach preview report:", JSON.stringify(previewReport));
+  const previewSentence =
+    "Welcome to LockIn Coach. Keep your movements steady and focus on good form.";
+  for (const name of ["Alex", "Luna", "Blaze"]) {
+    assert.equal(previewReport?.[name]?.text, previewSentence);
+  }
+  assert.equal(await ev('!document.querySelector("#random")'), true);
+  assert.equal(await ev('!document.querySelector("#gallery")'), true);
+  assert.equal(await ev('!document.querySelector("#advanced-settings")'), true);
+  assert.equal(await ev('!document.querySelector("#adjust")'), true);
+  await ev('document.querySelector("#open-settings").click()');
+  await until('document.querySelector("#coach-settings").open');
+  const volumeLayout = await ev(`(()=>{
+    const label=document.querySelector("#volume-label").getBoundingClientRect();
+    const row=document.querySelector(".coach-volume-row").getBoundingClientRect();
+    const slider=document.querySelector("#volume").getBoundingClientRect();
+    const previewElement=document.querySelector("#preview-voice");
+    const preview=previewElement.getBoundingClientRect();
+    const panel=document.querySelector("#coach-settings").getBoundingClientRect();
+    return {
+      labelBottom:Math.round(label.bottom),
+      rowTop:Math.round(row.top),
+      rowGap:Math.round(preview.left-slider.right),
+      sliderWidth:Math.round(slider.width),
+      previewHeight:Math.round(preview.height),
+      centered:Math.abs((slider.top+slider.height/2)-(preview.top+preview.height/2))<1,
+      noOverflow:panel.left>=0&&panel.right<=innerWidth&&row.right<=panel.right,
+      labelOwnLine:row.top>=label.bottom,
+      nowrap:getComputedStyle(previewElement.querySelector("span")).whiteSpace==="nowrap",
+    };
+  })()`);
+  assert(volumeLayout.labelOwnLine);
+  assert(volumeLayout.centered);
+  assert(volumeLayout.rowGap>=12 && volumeLayout.rowGap<=16);
+  assert(volumeLayout.previewHeight>=42 && volumeLayout.previewHeight<=46);
+  assert(volumeLayout.noOverflow);
+  assert(volumeLayout.nowrap);
+  const audioLayout = await ev(`(()=>{
+    const music=document.querySelector("#music").getBoundingClientRect();
+    const shuffle=document.querySelector("#shuffle").getBoundingClientRect();
+    const favorite=document.querySelector("#favorite").getBoundingClientRect();
+    const status=document.querySelector("#favorite-status").getBoundingClientRect();
+    return {
+      equalWidth:Math.abs(music.width-shuffle.width)<1,
+      equalHeight:Math.abs(music.height-shuffle.height)<1,
+      horizontalGap:Math.round(shuffle.left-music.right),
+      saveFullWidth:Math.abs(favorite.width-document.querySelector("#coach-settings .coach-save-controls").getBoundingClientRect().width)<1,
+      verticalGap:Math.round(favorite.top-status.top),
+    };
+  })()`);
+  assert(audioLayout.equalWidth);
+  assert(audioLayout.equalHeight);
+  assert.equal(audioLayout.horizontalGap, 12);
+  assert(audioLayout.saveFullWidth);
+  await ev(`(()=>{
+    document.querySelector("#persona").value="Luna";
+    document.querySelector("#persona").dispatchEvent(new Event("change"));
+    document.querySelector("#favorite").click();
+  })()`);
+  await until('document.querySelector("#favorite-label").textContent==="Preferences saved"');
+  assert.equal(await ev('document.querySelector("#favorite-status").textContent'), "Your coach settings are up to date.");
+  await ev(`(()=>{
+    document.querySelector("#persona").value="Blaze";
+    document.querySelector("#persona").dispatchEvent(new Event("change"));
+  })()`);
+  await until('document.querySelector("#favorite-label").textContent==="Save coach preferences"');
+  await ev(`(async()=>{
+    window.__originalCoachFetch=fetch;
+    window.fetch=(url,options)=>{
+      if(String(url)==="/api/coach" && options?.method==="POST"){
+        let body={};try{body=JSON.parse(options.body)}catch{}
+        if(body.kind==="preferences"){
+          return Promise.resolve(new Response(JSON.stringify({error:"Test save failure"}),{status:503,headers:{"Content-Type":"application/json"}}));
+        }
+      }
+      return window.__originalCoachFetch(url,options);
+    };
+  })()`);
+  await ev(`(()=>{
+    document.querySelector("#persona").value="Luna";
+    document.querySelector("#persona").dispatchEvent(new Event("change"));
+    document.querySelector("#favorite").click();
+  })()`);
+  await until('document.querySelector("#favorite-status").textContent.includes("Couldn")');
+  assert.equal(await ev('document.querySelector("#favorite").disabled'), false);
+  await ev('window.fetch=window.__originalCoachFetch');
+  await ev('document.querySelector("#favorite").click()');
+  await until('document.querySelector("#favorite-label").textContent==="Preferences saved"');
+  await send("Page.reload");
+  await until('document.querySelector("#persona")?.value==="Luna"');
+  if (voiceReport?.luna?.verified && voiceReport?.blaze?.verified) {
+    assert.notEqual(voiceReport.luna.identifier, voiceReport.blaze.identifier);
+    assert.equal(voiceReport.blaze.identifier, "Microsoft Mark - English (United States)");
+    assert.notEqual(voiceReport.alex.identifier, voiceReport.blaze.identifier);
+    assert.equal(previewReport?.Blaze?.voiceURI, voiceReport.blaze.identifier);
+    assert.equal(previewReport?.learn?.voiceURI, voiceReport.blaze.identifier);
+    assert.equal(previewReport?.train?.voiceURI, voiceReport.blaze.identifier);
+  }
+  await ev('document.querySelector("#persona").value="Luna";document.querySelector("#voice").value="Guided";document.querySelector("#persona").dispatchEvent(new Event("change"));document.querySelector("#favorite").click()');
+  await send("Page.reload");
+  await until('document.querySelector("#persona")?.value==="Luna"');
   if (process.env.COACH_TEST_CLIPS === "1") {
     assert(await ev('!document.querySelector("#listen-lesson").hidden'));
     await ev(`window.fixtureEnded=false;
@@ -115,17 +277,6 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     console.log(
       "Real browser decoded and finished the local WAV fallback after video failure.",
     );
-  }
-  if (process.env.COACH_TEST_CLIPS === "1") {
-    await click("random");
-    assert.equal(await ev('document.querySelector("#persona").value'), "Nova");
-    await click("favorite");
-    await until(
-      'document.querySelector("#characters").textContent.includes("Nova · Favorite")',
-    );
-    await send("Page.reload");
-    await until('document.querySelector("#persona")?.value==="Nova"');
-    await until('document.querySelector("#lesson img")!==null');
   }
   if (!process.env.COACH_CAMERA_ONLY) {
     const mediaProbe = await ev(`(async()=>{
@@ -149,7 +300,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const f=new Feedback(panel,{Alex:{ready:{audio:"/fixture-lesson.wav",video:url},movement:{audio:"/fixture-lesson.wav"}}});
     f.duck=value=>music.setExternalSpeech(value);
     const minimal=f.event("movement","Alex","Minimal");const off=f.event("ready","Alex","Off",{preview:true});
-    f.event("ready","Alex","Guided",{preview:true});const clip=f.media;const ended=new Promise((resolve,reject)=>{clip.addEventListener("ended",resolve,{once:true});clip.addEventListener("error",()=>reject(Error([clip.tagName,clip.error?.message,recorder.mimeType,chunks.map(x=>x.size)])),{once:true});});
+    f.event("ready","Alex","Guided");const clip=f.media;const ended=new Promise((resolve,reject)=>{clip.addEventListener("ended",resolve,{once:true});clip.addEventListener("error",()=>reject(Error([clip.tagName,clip.error?.message,recorder.mimeType,chunks.map(x=>x.size)])),{once:true});});
     await sleep(700);const during=song.volume;await ended;await sleep(1200);
     const after=song.volume;const result={before,during,after,video:clip.tagName,ended:!f.media,off,minimal};
     music.pause();URL.revokeObjectURL(url);panel.remove();return result;
@@ -568,15 +719,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         ),
       );
     }
-    await ev(
-      'document.querySelector("#adjust").value="1"; document.querySelector("#adjust").dispatchEvent(new Event("change"))',
-    );
     const displayed = await ev(
       'JSON.parse(document.querySelector("#movement-data").textContent)',
     );
     assert.equal(displayed.observedCount, 2);
-    assert.equal(displayed.manualAdjustment, 1);
-    assert.equal(displayed.adjustedCount, 3);
+    assert.equal(displayed.manualAdjustment, 0);
+    assert.equal(displayed.adjustedCount, 2);
     await ev('window.restarted=document.querySelector("#video").srcObject');
     await click("stop");
     assert(
@@ -592,7 +740,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const copied = await ev("JSON.parse(getSelection().toString())");
     assert.equal(copied.lastRelease.reason, "Explicit Stop Camera");
     assert.equal(copied.lastRelease.track, "live");
-    assert.equal(copied.movement.manualAdjustment, 1);
+    assert.equal(copied.movement.manualAdjustment, 0);
     assert(
       !/landmarks|deviceId|data:image|"points"|coach_context|coordinates/i.test(
         JSON.stringify(copied),
@@ -602,7 +750,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       "window.fixtureMotion=null; motionFrames.forEach(frame=>frame.close());clearInterval(fixtureTimer)",
     );
     await until(`(async()=>{const headers={"X-LockIn-Coach":document.querySelector('meta[name="coach-context"]').content};
-      return (await(await fetch("/api/coach",{headers})).json()).records.some(r=>r.kind==="draft" && r.data.setOpen && r.data.items[0].count===2 && r.data.items[0].adjust===1)})()`);
+      return (await (await fetch("/api/coach",{headers})).json()).records.some(r=>r.kind==="draft" && r.data.setOpen && r.data.items[0].count===2 && r.data.items[0].adjust===0)})()`);
     await send("Page.reload");
     await until('document.querySelector("#drafts button")!==null');
     await ev('document.querySelector("#drafts button").click()');
@@ -619,16 +767,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await click("end");
     assert(
       await ev(
-        'document.querySelector("#summary-text").textContent.includes("2 reps detected, manual adjustment +1, 1 set finished")',
+        'document.querySelector("#summary-text").textContent.includes("2 reps detected, 1 set finished")',
       ),
     );
     await click("save");
     await until(
-      savedCheck("rows.some(r=>r.data.items.some(item=>item.count===2 && item.adjust===1 && item.sets===1))"),
+      savedCheck("rows.some(r=>r.data.items.some(item=>item.count===2 && item.adjust===0 && item.sets===1))"),
     );
     await send("Page.reload");
     await until(
-      savedCheck("rows.some(r=>r.data.items.some(item=>item.count===2 && item.adjust===1 && item.sets===1))"),
+      savedCheck("rows.some(r=>r.data.items.some(item=>item.count===2 && item.adjust===0 && item.sets===1))"),
     );
     // Backgrounding still releases the camera and requires an explicit restart.
     await ev(`navigator.mediaDevices.getUserMedia = async () => {
@@ -765,9 +913,6 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   );
   await click("begin");
   await until('document.querySelector("#studio").dataset.phase==="active"');
-  await ev(
-    'const n=document.querySelector("#adjust");n.value="2";n.dispatchEvent(new Event("change"))',
-  );
   await click("pause");
   await until('document.querySelector("#studio").dataset.phase==="manual-paused"');
   await until(
@@ -797,7 +942,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   );
   assert(await ev('!document.querySelector("#video").srcObject'));
   await click("save");
-  await until(savedCheck("rows.some(r=>r.data.items.some(item=>item.sets===1 && item.adjust===2 && item.cameraFrames===0))"));
+  await until(savedCheck("rows.some(r=>r.data.items.some(item=>item.sets===1 && item.adjust===0 && item.cameraFrames===0))"));
   assert(await ev('!document.querySelector("#history,#progress,#session-records")'));
   await ev(
     'document.querySelector("#inspector").open=false;window.scrollTo(0,0)',
@@ -868,7 +1013,6 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   assert(await ev('document.querySelector("#coach-panel").textContent.includes("No camera frames assessed")'));
   for (const period of ["1","7","30"]) {
     await ev(`(()=>{const period=document.querySelector(".coach-filters select:last-of-type");period.value="${period}";period.dispatchEvent(new Event("change"))})()`);
-    assert(await ev('document.querySelector("#coach-panel").textContent.includes("manual adjustment 2")'));
   }
   await ev('window.confirm=()=>true;document.querySelector("#coach-panel details button").click()');
   await until('document.querySelectorAll("#coach-panel details").length===1');

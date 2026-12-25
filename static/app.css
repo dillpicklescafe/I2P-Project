@@ -830,6 +830,69 @@ video.exercise-media.is-portrait { object-fit: contain; }
   .new-workout-confirm-actions .button { width: 100%; }
 }
 
+.section-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.selection-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.selection-link, .selection-delete {
+  min-height: 36px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--surface-elevated);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.selection-delete { border-color: #92283f; color: #92283f; background: transparent; }
+.selection-delete:disabled { opacity: .45; cursor: default; }
+.selection-count { color: var(--text-secondary); font-size: 12px; white-space: nowrap; }
+.selection-enter { min-height: 36px; }
+.record-selection { display: flex; align-items: center; width: 100%; margin: 0 0 8px; }
+.record-selection input { width: 17px; height: 17px; accent-color: #523765; }
+.record-delete-button {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-secondary);
+  background: var(--surface-elevated);
+  cursor: pointer;
+}
+.record-delete-button svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.record-delete-button:hover { color: #92283f; border-color: #92283f; }
+#record-delete-dialog { width: min(440px, calc(100vw - 32px)); }
+#record-delete-dialog .new-workout-confirm-actions .button {
+  width: fit-content;
+  min-height: 48px;
+  height: 48px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-family: "LockIn Manrope", "Segoe UI", sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  vertical-align: middle;
+}
+#record-delete-dialog .new-workout-confirm-actions .button-secondary {
+  border: 1px solid var(--border);
+  color: var(--text);
+  background: var(--surface-elevated);
+}
+#record-delete-dialog .new-workout-confirm-actions .button-secondary:hover:not(:disabled) {
+  color: #fff;
+  background: #3f2548;
+}
+@media (max-width: 700px) {
+  .history-section > .section-heading { flex-wrap: wrap; }
+  .selection-controls { width: 100%; justify-content: flex-start; }
+  .selection-enter { margin-left: auto; }
+  .history-actions { align-items: center; }
+  .record-delete-button { margin-left: auto; }
+}
 .history-actions {
   display: flex;
   flex-wrap: wrap;

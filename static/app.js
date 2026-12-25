@@ -88,6 +88,12 @@ let pendingNewWorkoutAction = null;
 let pendingWorkoutToPause = null;
 let skipWorkoutConflictCheck = false;
 let workoutCloseInProgress = false;
+let historySelectionMode = false;
+let pausedSelectionMode = false;
+let latestHistory = [];
+let latestPausedWorkouts = [];
+const historySelected = new Set();
+const pausedSelected = new Set();
 let workoutProgressSaving = false;
 let libraryExercises = [];
 let libraryLoaded = false;
@@ -1737,14 +1743,124 @@ function renderEmptyWorkout(goal, level, duration, message) {
   workoutSection.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+function makeRecordDeleteButton(label, action) {
+  const button = makeElement("button", "record-delete-button");
+  button.type = "button";
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  button.innerHTML = '<svg class="icon-outline" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4.5A1.5 1.5 0 0 1 9.5 3h5A1.5 1.5 0 0 1 16 4.5V6M5.5 6l1 13h11l1-13M10 10v5M14 10v5"/></svg>';
+  button.addEventListener("click", action);
+  return button;
+}
+
+let pendingRecordDeletion = null;
+const recordDeleteDialog = el("record-delete-dialog");
+const recordDeleteDescription = el("record-delete-description");
+const recordDeleteConfirm = el("record-delete-confirm");
+const recordDeleteCancel = el("record-delete-cancel");
+
+async function deleteWorkouts([kind, ...ids]) {
+  if (!ids.length) return;
+  const count = ids.length;
+  pendingRecordDeletion = { kind, ids };
+  recordDeleteDescription.textContent = count === 1
+    ? "Permanently delete this workout?"
+    : `Permanently delete ${count} selected workouts?`;
+  recordDeleteConfirm.textContent = count === 1 ? "Delete workout" : `Delete ${count} workouts`;
+  recordDeleteDialog.showModal();
+}
+
+recordDeleteCancel.addEventListener("click", () => recordDeleteDialog.close());
+recordDeleteDialog.addEventListener("cancel", (event) => {
+  if (recordDeleteConfirm.disabled) {
+    event.preventDefault();
+  } else {
+    pendingRecordDeletion = null;
+  }
+});
+recordDeleteDialog.addEventListener("click", (event) => {
+  if (event.target === recordDeleteDialog && !recordDeleteConfirm.disabled) {
+    recordDeleteDialog.close();
+  }
+});
+recordDeleteDialog.addEventListener("close", () => {
+  pendingRecordDeletion = null;
+  recordDeleteConfirm.disabled = false;
+});
+
+recordDeleteConfirm.addEventListener("click", async () => {
+  if (!pendingRecordDeletion) return;
+  const pending = pendingRecordDeletion;
+  recordDeleteConfirm.disabled = true;
+  recordDeleteCancel.disabled = true;
+  try {
+    const endpoint = pending.kind === "paused" ? "/api/paused-workouts" : "/api/history";
+    await requestJson(endpoint, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_ids: pending.ids }),
+    });
+    pendingRecordDeletion = null;
+    recordDeleteDialog.close();
+    if (pending.kind === "paused") {
+      pausedSelected.clear();
+      await Promise.all([loadPausedWorkouts(), loadStats()]);
+    } else {
+      historySelected.clear();
+      await Promise.all([loadHistory(), loadStats()]);
+    }
+  } catch (error) {
+    recordDeleteDescription.textContent = error.message;
+  } finally {
+    recordDeleteConfirm.disabled = false;
+    recordDeleteCancel.disabled = false;
+  }
+});
+
+function updateHistorySelection() {
+  const count = historySelected.size;
+  el("history-selected-count").textContent = `${count} selected`;
+  el("history-delete-selected").disabled = count === 0;
+  el("history-select-all").textContent =
+    historySelected.size > 0 && [...historyList.querySelectorAll(".record-selection input")].every((input) => input.checked)
+      ? "Deselect all"
+      : "Select all";
+}
+
+function updatePausedSelection() {
+  const count = pausedSelected.size;
+  el("paused-selected-count").textContent = `${count} selected`;
+  el("paused-delete-selected").disabled = count === 0;
+  el("paused-select-all").textContent =
+    pausedSelected.size > 0 && [...pausedWorkoutList.querySelectorAll(".record-selection input")].every((input) => input.checked)
+      ? "Deselect all"
+      : "Select all";
+}
+
 function renderHistory(history) {
   if (history.length === 0) {
     historyList.replaceChildren(makeElement("p", "history-empty", "Your saved workouts will show up here."));
+    historySelected.clear();
+    updateHistorySelection();
     return;
   }
 
   historyList.replaceChildren(...history.map((workout) => {
     const card = makeElement("article", "history-card");
+    if (historySelectionMode) {
+      const selection = makeElement("label", "record-selection");
+      const checkbox = makeElement("input", "");
+      checkbox.type = "checkbox";
+      checkbox.checked = historySelected.has(workout.session_id);
+      checkbox.setAttribute("aria-label", "Select workout");
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked) historySelected.add(workout.session_id);
+        else historySelected.delete(workout.session_id);
+        updateHistorySelection();
+      });
+      selection.append(checkbox);
+      card.append(selection);
+    }
     const main = makeElement("div", "history-main");
     const summary = makeElement("div");
     const date = new Date(workout.date);
@@ -1821,7 +1937,11 @@ function renderHistory(history) {
     });
 
     const historyActions = makeElement("div", "history-actions");
-    historyActions.append(button, redoButton);
+    const deleteButton = makeRecordDeleteButton(
+      "Delete workout",
+      () => deleteWorkouts(["record", workout.session_id])
+    );
+    historyActions.append(button, redoButton, deleteButton);
     card.append(historyActions);
 
     return card;
@@ -1830,7 +1950,8 @@ function renderHistory(history) {
 
 async function loadHistory() {
   try {
-    renderHistory(await requestJson("/api/history"));
+    latestHistory = await requestJson("/api/history");
+    renderHistory(latestHistory);
   } catch (error) {
     historyList.replaceChildren();
     historyMessage.textContent = error.message;
@@ -1838,6 +1959,7 @@ async function loadHistory() {
 }
 
 function renderPausedWorkouts(workouts) {
+  latestPausedWorkouts = workouts;
   latestPausedId = workouts[0]?.session_id ?? null;
   LockInHome.refresh(currentWorkoutSessionId, latestPausedId);
   pausedWorkoutMessage.textContent = "";
@@ -1847,6 +1969,20 @@ function renderPausedWorkouts(workouts) {
 
   pausedWorkoutList.replaceChildren(...workouts.map((workout) => {
     const card = makeElement("article", "history-card");
+    if (pausedSelectionMode) {
+      const selection = makeElement("label", "record-selection");
+      const checkbox = makeElement("input", "");
+      checkbox.type = "checkbox";
+      checkbox.checked = pausedSelected.has(workout.session_id);
+      checkbox.setAttribute("aria-label", "Select unfinished workout");
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked) pausedSelected.add(workout.session_id);
+        else pausedSelected.delete(workout.session_id);
+        updatePausedSelection();
+      });
+      selection.append(checkbox);
+      card.append(selection);
+    }
     const main = makeElement("div", "history-main");
     const summary = makeElement("div");
     const totalSets = workout.exercises.reduce(
@@ -1888,7 +2024,11 @@ function renderPausedWorkouts(workouts) {
     });
 
     const actions = makeElement("div", "history-actions paused-workout-actions");
-    actions.append(resumeButton);
+    const deleteButton = makeRecordDeleteButton(
+      "Delete unfinished workout",
+      () => deleteWorkouts(["paused", workout.session_id])
+    );
+    actions.append(resumeButton, deleteButton);
     card.append(actions);
     return card;
   }));
@@ -1909,6 +2049,62 @@ async function loadPausedWorkouts() {
     pausedWorkoutMessage.textContent = error.message;
   }
 }
+
+function enterSelection(kind) {
+  if (kind === "history") {
+    historySelectionMode = true;
+    historySelected.clear();
+    el("history-enter-selection").hidden = true;
+    el("history-selection-controls").hidden = false;
+    renderHistory(latestHistory);
+  } else {
+    pausedSelectionMode = true;
+    pausedSelected.clear();
+    el("paused-enter-selection").hidden = true;
+    el("paused-selection-controls").hidden = false;
+    renderPausedWorkouts(latestPausedWorkouts);
+  }
+}
+
+function exitSelection(kind) {
+  if (kind === "history") {
+    historySelectionMode = false;
+    historySelected.clear();
+    el("history-enter-selection").hidden = false;
+    el("history-selection-controls").hidden = true;
+    renderHistory(latestHistory);
+  } else {
+    pausedSelectionMode = false;
+    pausedSelected.clear();
+    el("paused-enter-selection").hidden = false;
+    el("paused-selection-controls").hidden = true;
+    renderPausedWorkouts(latestPausedWorkouts);
+  }
+}
+
+el("history-enter-selection").addEventListener("click", () => enterSelection("history"));
+el("paused-enter-selection").addEventListener("click", () => enterSelection("paused"));
+el("history-cancel-selection").addEventListener("click", () => exitSelection("history"));
+el("paused-cancel-selection").addEventListener("click", () => exitSelection("paused"));
+
+el("history-select-all").addEventListener("click", () => {
+  if (historySelected.size === latestHistory.length) historySelected.clear();
+  else latestHistory.forEach((workout) => historySelected.add(workout.session_id));
+  renderHistory(latestHistory);
+  updateHistorySelection();
+});
+el("paused-select-all").addEventListener("click", () => {
+  if (pausedSelected.size === latestPausedWorkouts.length) pausedSelected.clear();
+  else latestPausedWorkouts.forEach((workout) => pausedSelected.add(workout.session_id));
+  renderPausedWorkouts(latestPausedWorkouts);
+  updatePausedSelection();
+});
+el("history-delete-selected").addEventListener("click", () => {
+  deleteWorkouts(["record", ...historySelected]);
+});
+el("paused-delete-selected").addEventListener("click", () => {
+  deleteWorkouts(["paused", ...pausedSelected]);
+});
 
 async function resumeSavedWorkout(sessionId) {
   const result = await requestJson(

@@ -796,6 +796,13 @@
           <p class="eyebrow">PICK UP WHERE YOU LEFT OFF</p>
           <h2 id="paused-workouts-title">Saved unfinished workouts</h2>
         </div>
+        <div id="paused-selection-controls" class="selection-controls" hidden>
+          <button id="paused-select-all" type="button" class="selection-link">Select all</button>
+          <span id="paused-selected-count" class="selection-count">0 selected</span>
+          <button id="paused-delete-selected" type="button" class="selection-delete" disabled>Delete selected</button>
+          <button id="paused-cancel-selection" type="button" class="selection-link">Cancel</button>
+        </div>
+        <button id="paused-enter-selection" type="button" class="selection-link selection-enter">Select</button>
       </div>
       <div id="paused-workout-list" class="history-list"></div>
       <p id="paused-workout-message" class="status-message" role="status" aria-live="polite"></p>
@@ -806,7 +813,13 @@
           <p class="eyebrow">YOUR PROGRESS</p>
           <h2 id="history-title">Workout history</h2>
         </div>
-
+        <div id="history-selection-controls" class="selection-controls" hidden>
+          <button id="history-select-all" type="button" class="selection-link">Select all</button>
+          <span id="history-selected-count" class="selection-count">0 selected</span>
+          <button id="history-delete-selected" type="button" class="selection-delete" disabled>Delete selected</button>
+          <button id="history-cancel-selection" type="button" class="selection-link">Cancel</button>
+        </div>
+        <button id="history-enter-selection" type="button" class="selection-link selection-enter">Select</button>
       </div>
       <div id="history-list" class="history-list">
         <p class="field-hint">Loading your saved workouts…</p>
@@ -884,6 +897,14 @@
   <dialog id="end-dialog" class="new-workout-confirm-dialog" aria-labelledby="end-title"><h2 id="end-title">End your workout?</h2>
     <p>Save to resume later from History. Discarding removes this workout and its progress.</p>
     <button id="keep" autofocus>Back to Workout</button><button id="save-exit">Save &amp; Exit</button><button id="end-now" class="end-action">Discard Workout</button></dialog>
+  <dialog id="record-delete-dialog" class="new-workout-confirm-dialog" aria-labelledby="record-delete-title">
+    <h2 id="record-delete-title">Delete workout?</h2>
+    <p id="record-delete-description"></p>
+    <div class="new-workout-confirm-actions">
+      <button id="record-delete-cancel" type="button" class="button button-secondary" autofocus>Cancel</button>
+      <button id="record-delete-confirm" type="button" class="button button-primary">Delete</button>
+    </div>
+  </dialog>
   <dialog
     id="new-workout-confirm-dialog"
     class="new-workout-confirm-dialog"

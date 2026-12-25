@@ -45,6 +45,8 @@ from workout_storage import (
     get_workout_by_id,
     get_workout_history,
     get_workout_stats,
+    delete_paused_workouts,
+    delete_workouts,
     initialize_database,
     pause_active_workout,
     resume_paused_workout,
@@ -995,6 +997,22 @@ def create_app(test_config=None):
         except sqlite3.Error:
             return database_error()
 
+    @app.delete("/api/paused-workouts")
+    @authenticated_api
+    def delete_paused_user_workouts():
+        try:
+            data = json_body()
+            deleted = delete_paused_workouts(
+                session["user_id"],
+                data.get("session_ids"),
+                app.config["DATABASE"],
+            )
+            return jsonify(deleted=deleted)
+        except (ValueError, TypeError) as error:
+            return jsonify(error=str(error)), 400
+        except sqlite3.Error:
+            return database_error()
+
     @app.post("/api/active-workout/pause")
     @authenticated_api
     def pause_user_workout():
@@ -1119,6 +1137,22 @@ def create_app(test_config=None):
                 user_id=session["user_id"],
             )
             return jsonify(history)
+        except sqlite3.Error:
+            return database_error()
+
+    @app.delete("/api/history")
+    @authenticated_api
+    def delete_user_workouts():
+        try:
+            data = json_body()
+            deleted = delete_workouts(
+                session["user_id"],
+                data.get("session_ids"),
+                app.config["DATABASE"],
+            )
+            return jsonify(deleted=deleted)
+        except (ValueError, TypeError) as error:
+            return jsonify(error=str(error)), 400
         except sqlite3.Error:
             return database_error()
 

@@ -31,6 +31,78 @@ export const characters = {
   ],
 };
 export const textCoaches = ["Alex", "Blaze", "Luna"];
+export const coachVoiceNames = {
+  Alex: "Browser default voice",
+  Luna: "Distinct English female voice",
+  Blaze: "Distinct English male voice",
+};
+
+function synthesisVoices() {
+  if (!globalThis.speechSynthesis?.getVoices) return [];
+  try {
+    return globalThis.speechSynthesis.getVoices().filter((voice) =>
+      String(voice.lang || "").toLowerCase().startsWith("en"),
+    );
+  } catch {
+    return [];
+  }
+}
+
+function femaleVoiceName(name) {
+  return /\b(zira|jenny|aria|samantha|victoria|susan|linda|hedda|sabina|google uk english female|female|woman)\b/i.test(name);
+}
+
+function maleVoiceName(name) {
+  return /\b(david|mark|guy|george|ryan|daniel|christopher|google uk english male|male|man)\b/i.test(name);
+}
+
+export function resolveCoachVoice(persona) {
+  const voices = synthesisVoices();
+  const alexDefault = voices.find((item) => item.default) ?? null;
+  if (persona === "Alex") {
+    return {
+      voice: alexDefault,
+      identifier: alexDefault?.voiceURI || alexDefault?.name || "Browser default",
+      verified: true,
+    };
+  }
+  if (persona === "Luna") {
+    const voice = voices.find((item) =>
+      femaleVoiceName(item.name),
+    );
+    if (voice) {
+      return {
+        voice,
+        identifier: voice.voiceURI || voice.name,
+        verified: true,
+      };
+    }
+  }
+  if (persona === "Blaze") {
+    const alexIdentifier = alexDefault?.voiceURI || alexDefault?.name;
+    const candidates = voices.filter((item) =>
+      maleVoiceName(item.name) &&
+      (item.voiceURI || item.name) !== alexIdentifier &&
+      item !== alexDefault
+    );
+    const preferred = candidates.sort((left, right) => {
+      const rank = (item) =>
+        /\bmark\b/i.test(item.name) ? 0 :
+        /\b(guy|george|ryan|daniel|christopher)\b/i.test(item.name) ? 1 :
+        /\bdavid\b/i.test(item.name) ? 2 : 3;
+      return rank(left) - rank(right);
+    })[0];
+    const voice = preferred;
+    if (voice) {
+      return {
+        voice,
+        identifier: voice.voiceURI || voice.name,
+        verified: true,
+      };
+    }
+  }
+  return { voice: null, identifier: null, verified: false };
+}
 export function recordedCoaches(assets) {
   return Object.keys(characters).filter((name) => {
     const clip = assets[name]?.ready;
@@ -82,6 +154,16 @@ export class Feedback {
     this.volume = 0.8;
     this.duck = () => {};
     this.speech = null;
+    this.voiceGeneration = 0;
+    if (globalThis.speechSynthesis?.addEventListener) {
+      globalThis.speechSynthesis.addEventListener("voiceschanged", () => {
+        this.voiceGeneration++;
+      });
+    } else if (globalThis.speechSynthesis) {
+      globalThis.speechSynthesis.onvoiceschanged = () => {
+        this.voiceGeneration++;
+      };
+    }
   }
   cancel() {
     this.duck(false);
@@ -104,6 +186,18 @@ export class Feedback {
       return false;
     try {
       const utterance = new globalThis.SpeechSynthesisUtterance(line);
+      const persona = this.pendingPersona;
+      if (persona && persona !== "Alex") {
+        const resolved = resolveCoachVoice(persona);
+        if (!resolved.verified) {
+          this.priority = 0;
+          return false;
+        }
+        utterance.voice = resolved.voice;
+        this.voiceIdentifier = resolved.identifier;
+      } else if (persona === "Alex") {
+        this.voiceIdentifier = "Browser default";
+      }
       utterance.rate = 1;
       this.speech = utterance;
       this.priority = priority;
@@ -130,16 +224,21 @@ export class Feedback {
     }
   }
   event(id, persona, mode, { preview = false, audioOnly = false } = {}) {
+    this.pendingPersona = persona;
     const entry = this.assets[persona]?.[id];
     const key = persona + "/" + id;
     const variants = entry?.variants?.length ? entry.variants : [entry];
     const index = (this.nextVariant.get(key) ?? 0) % variants.length;
-    const asset = variants[index];
-    const line =
+    let asset = variants[index];
+    let line =
       asset?.caption ||
       (id === "ready" && characters[persona]?.[1]) ||
       (id === "rest" && characters[persona]?.[2]) ||
       catalog[id];
+    if (preview && id === "ready") {
+      line = "Welcome to LockIn Coach. Keep your movements steady and focus on good form.";
+      asset = null;
+    }
     if (!line) return "Unknown event";
     const now = performance.now(),
       priority = ["lost", "ambiguous", "end", "complete", "pause", "rest", "autoPause", "inactivity", "set"].includes(id)
