@@ -5,7 +5,7 @@
   const air=document.createElement("div");
   air.className="glass-air";
   air.setAttribute("aria-hidden","true");
-  air.innerHTML="<i></i><i></i><b></b>";
+  air.innerHTML="<i></i><i></i><i></i><i></i><b></b>";
   const trace=document.createElement("div");
   trace.className="glass-trace";
   trace.hidden=true;
@@ -13,12 +13,23 @@
   const dots=Array.from({length:6},()=>trace.appendChild(document.createElement("i")));
   body.append(air,trace);
   const fine=matchMedia("(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)");
-  const targets=".library-exercise-card,.equipment-chip-content,.goal-card,.home-links > *,.level-option span,.nav-link,#movement-marks button,#home-build,#recommend-button,.profile-panel button";
+  const controls=[
+    ".library-exercise-card",".exercise-card",".equipment-chip-content",".goal-card",
+    ".level-option span",".nav-link",".coach-home",".button","button:enabled"
+  ].join(",");
+  const panels=[
+    ".home-banner","#movement-card","#planner-movement",".planner-group",".dashboard-aside",
+    ".library-controls",".history-card",".profile-panel",".profile-passport",".prism",
+    "#badge-list article",".coach-page main > section",".coach-targets",
+    ".exercise-preview-popover",".exercise-preview-dialog","#audio-panel","#player-panel",
+    "#photo-dialog","#coach-settings"
+  ].join(",");
+  const targets=controls+","+panels;
   let current, frame, pointer, listening=false;
   const history=[];
   function release() {
     current?.removeAttribute("data-lit");
-    if(current) for(const name of ["gx","gy","rx","ry","mx","my"]) current.style.removeProperty("--"+name);
+    if(current) for(const name of ["gx","gy"]) current.style.removeProperty("--"+name);
     current=null;
   }
   function reset() {
@@ -27,7 +38,6 @@
     history.length=0;
     release();
     trace.hidden=true;
-    air.style.translate="";
   }
   function draw(now) {
     frame=null;
@@ -39,15 +49,14 @@
       const node=target.closest(targets);
       if(node!==current) release();
       if(node) {
-        current=node;
+        if(node!==current) {
+          current=node;
+          node.dataset.lit=node.matches(controls)?"control":"panel";
+        }
         const rect=node.getBoundingClientRect();
-        const dx=(x-rect.left)/rect.width-.5,dy=(y-rect.top)/rect.height-.5;
-        node.dataset.lit="";
-        for(const [key,value] of Object.entries({gx:x-rect.left+"px",gy:y-rect.top+"px",
-            rx:-dy*5+"deg",ry:dx*5+"deg",mx:dx*4+"px",my:dy*4+"px"}))
-          node.style.setProperty("--"+key,value);
+        node.style.setProperty("--gx",x-rect.left+"px");
+        node.style.setProperty("--gy",y-rect.top+"px");
       }
-      air.style.translate=(x/innerWidth-.5)*10+"px "+(y/innerHeight-.5)*8+"px";
     }
     trace.hidden=false;
     dots.forEach((dot,i)=>{
@@ -63,11 +72,12 @@
     }
   }
   function move(e) {
-    if(e.pointerType!=="mouse" || e.buttons || e.target.closest("input,textarea,select,video,[contenteditable],dialog,.movement-scale input,.preview,#studio")) return reset();
+    if(e.pointerType!=="mouse" || e.buttons || e.target.closest("input,textarea,select,video,[contenteditable],:disabled,.preview,#lumi,[role=option],.chart-plot")) return reset();
     pointer=e;
     if(!frame) frame=requestAnimationFrame(draw);
   }
   function sync() {
+    air.classList.toggle("is-paused",document.hidden);
     const active=fine.matches && !document.hidden && body.matches(".signed-in,.coach-page") &&
       !body.matches(".workout-sheet-open,.coach-practicing");
     if(active===listening) return;

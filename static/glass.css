@@ -1,8 +1,9 @@
 /* Midnight Glass and Crystal Glass share the same surface hierarchy. */
 :root[data-theme] body:is(.signed-in,.coach-page) {
-  --clear:#0c14283b; --frost:#10193055; --raised:#10162adb;
+  --clear:#0c14283b; --frost:#10193055; --raised:#10162aee;
+  --muted:var(--text-secondary);
   --control-glass:#11193152; --glass-rim:#d4e3ff3d; --lip:#fff5;
-  --shine:#dce9ff17; --flash:#d1e9ff26; --selected:#194984ce;
+  --shine:#dce9ff17; --flash:#d1e9ff1c; --selected:#19457ef5;
   --action:linear-gradient(120deg,#305f9cde,#163c74ed);
   --secondary:#132d505e; --hover-light:#99d9ff40; --danger:#ffc1cc;
   --edge-blue:#80beff80; --focus:#a3deff;
@@ -20,49 +21,65 @@
   --glass-shadow:0 16px 50px -14px var(--shade);
   isolation:isolate;
 }
-:is(.signed-in,.coach-page) :is(.planner-group,#planner-movement,.history-card,.exercise-card,.library-exercise-card,
- .coach-targets,.stat-card,#clock-card,.goal-card,.equipment-chip-content,.level-option span,.home-links > *,
- .theme-toggle,.library-filter-chip,.button-secondary,.nav-link,#movement-marks button) {
-  --reflection:radial-gradient(140px circle at var(--gx,-180px) var(--gy,-180px),var(--flash),transparent);
+/* Keep the highlight on the nearest surface, including when a panel contains controls. */
+:is(.signed-in,.coach-page) :where(button,.button,.nav-link,.coach-home,.level-option span,.equipment-chip-content,
+  .panel,.home-banner,.planner-group,#movement-card,#planner-movement,.dashboard-aside,.history-card,
+  .exercise-card,.library-exercise-card,.profile-panel,.profile-passport,.prism,#badge-list article,
+  .coach-page main > section,.coach-targets,dialog,.exercise-preview-popover,#clock-card,.home-links > *) {
+  --reflection:none;
+}
+:is(.signed-in,.coach-page) [data-lit] {
+  --reflection:radial-gradient(150px circle at var(--gx) var(--gy),var(--flash),transparent);
 }
 .glass-trace:not([hidden]) { display:block; inset:0; overflow:hidden; z-index:60 }
 .glass-trace i { position:absolute; width:5px; height:5px; top:-2.5px; left:-2.5px; border-radius:50%; background:var(--trail); box-shadow:0 0 7px var(--trail) }
 @media(prefers-reduced-motion:no-preference) {
-  .glass-air { inset:-8px; transition:translate .65s ease-out }
-  .glass-air::before,.glass-air::after { animation:glass-drift 18s ease-in-out infinite alternate }
-  .glass-air i,.glass-air b { animation:glass-float 14s ease-in-out infinite alternate }
-  .glass-air i+i { animation-delay:-9s }
+  .glass-air::before,.glass-air::after { animation:glass-drift 30s ease-in-out infinite alternate }
+  .glass-air i,.glass-air b { animation:glass-float var(--cycle,42s) ease-in-out infinite alternate }
   :is(.workout-sheet-open,.coach-practicing) .glass-air { visibility:hidden }
-  :is(.workout-sheet-open,.coach-practicing) .glass-air :is(i,b),
-  :is(.workout-sheet-open,.coach-practicing) .glass-air::before,
-  :is(.workout-sheet-open,.coach-practicing) .glass-air::after { animation-play-state:paused }
-  :is(.signed-in,.coach-page) :is(.planner.panel,.profile-panel,.profile-passport,.topbar,#movement-card,.planner-group,.prism,.library-controls,.dashboard-aside,.coach-page main > section) {
-    transition:background-color .4s,border-color .4s,box-shadow .4s;
+  :is(.workout-sheet-open,.coach-practicing) .glass-air,
+  .glass-air.is-paused { --ambient-state:paused }
+  .glass-air :is(i,b),.glass-air::before,.glass-air::after { animation-play-state:var(--ambient-state,running) }
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  :is(.signed-in,.coach-page) :is(.planner.panel,.profile-panel,.profile-passport,#movement-card,.planner-group,
+    .prism,.library-controls,.dashboard-aside,.coach-page main > section,.history-card,.coach-targets,#badge-list article) {
+    transition:border-color .24s,box-shadow .24s;
   }
-  .signed-in :is(.library-exercise-card,.equipment-chip-content,.goal-card,.home-links > *,.level-option span,.nav-link,#movement-marks button,#home-build,#recommend-button,.profile-panel button) {
-    transition:translate .22s,transform .23s,scale .18s,box-shadow .25s,border-color .25s,background-color .36s;
+  :is(.signed-in,.coach-page) :is(button:not(#lumi),.nav-link,.coach-home,.level-option span,
+    .equipment-chip-content,.library-exercise-card,.exercise-card) {
+    transition:translate .22s,transform .22s,scale .2s,box-shadow .24s,border-color .24s;
   }
-  .signed-in :is(.library-exercise-card,.equipment-chip-content,.goal-card,.home-links > *)[data-lit] {
-    transform:perspective(740px) rotateX(var(--rx)) rotateY(var(--ry)); translate:0 -3px;
-    box-shadow:var(--control-edge),0 12px 26px -8px var(--shade)!important;
-    border-color:var(--lip)!important;
+  :is(.signed-in,.coach-page) [data-lit="panel"] {
+    border-color:var(--lip) !important;
+    box-shadow:var(--control-edge),0 12px 30px -10px var(--shade) !important;
   }
-  .signed-in :is(#home-build,#recommend-button:enabled)[data-lit] { translate:var(--mx) var(--my) }
-  .signed-in :is(.nav-link,.profile-panel button,.level-option span,#movement-marks button)[data-lit] { translate:0 -2px }
+  :is(.signed-in,.coach-page) [data-lit="control"] {
+    translate:0 -2px;
+    scale:1.01;
+    box-shadow:var(--control-edge),0 10px 22px -8px var(--shade) !important;
+    border-color:var(--lip) !important;
+  }
   .signed-in .nav-link[data-lit]:not(.is-active) { background:var(--reflection),var(--shine) }
-  .signed-in :is(.library-exercise-card,.equipment-chip,.goal-card,.home-links > *,.level-option,#movement-marks button,#home-build,#recommend-button,.profile-panel button):active { scale:.975 }
+  :is(.signed-in,.coach-page):not(.workout-sheet-open,.coach-practicing)
+    :is(button:enabled:not(#lumi),.nav-link,.equipment-chip,.level-option,.exercise-card):active {
+    scale:.985; translate:0 0;
+  }
 }
 @keyframes glass-drift { from { transform:translate(-6%,3%) scale(1.04) } to { transform:translate(7%,-6%) scale(1.12) } }
-@keyframes glass-float { to { transform:translate(18px,-36px) rotate(22deg) } }
+@keyframes glass-float {
+  50% { transform:translate(var(--drift-x,16px),var(--drift-y,-28px)) }
+  to { transform:translate(calc(2 * var(--drift-x,16px)),var(--drift-end,-10px)) }
+}
 :root[data-theme=light] body:is(.signed-in,.coach-page) {
-  --clear:#fffaff2e; --frost:#fefaff59; --raised:#faf6ffe0;
+  --clear:#fffaff2e; --frost:#fefaff59; --raised:#faf6fff2;
   --control-glass:#ffffff46; --glass-rim:#ffffff9e; --lip:#ffffffe0;
-  --shine:#fff8; --flash:#fff9; --selected:#24578dde;
+  --shine:#fff8; --flash:#ffffff63; --selected:#234977f5;
   --secondary:#ecf8ff66; --hover-light:#ffffff98; --danger:#982343;
   --action:linear-gradient(120deg,#eaf8ffe6,#a4ccf6b3);
   --edge-blue:#5489c887; --ice:#135892; --feedback-mint:#076659; --amber:#934023;
   --shade:#48397844; --trail:#6047ce; --focus:#4b358e;
-  --text:#202039; --ink:var(--text); --text-secondary:#3e385d; --accent:#533b91;
+  --text:#172033; --ink:var(--text); --text-secondary:#353e5b; --accent:#533b91;
   background:linear-gradient(118deg,#ffc5ae,#dbc6e9 38%,#acb7ec 73%,#b6e2ff) fixed;
 }
 :root[data-theme] body:is(.signed-in,.coach-page)::before { opacity:.48; transition:opacity .45s }
@@ -93,9 +110,14 @@
   background:radial-gradient(ellipse 32% 15% at 27% 18%,#fff9,transparent),
     radial-gradient(circle at 62% 42%,transparent 42%,#b3caff50 64%,#d99aff44 69%,transparent 72%);
   box-shadow:inset 2px 3px 5px #fff9,inset -3px -5px 8px #cf9dff66,0 8px 25px #47408d24;
-  left:3%; top:74%; opacity:.7;
+  left:3%; top:74%; opacity:.6; filter:blur(.6px);
 }
-.glass-air i+i { left:auto; right:-2%; top:12%; scale:.8 }
+[data-theme=light] .glass-air i {
+  box-shadow:inset 2px 3px 6px #fff,inset -4px -6px 10px #bc9aff85,0 8px 24px #815cbe22;
+}
+.glass-air i:nth-child(2) { left:auto; right:-2%; top:12%; scale:.8; --cycle:36s; --drift-x:-18px; --drift-y:16px; --drift-end:32px }
+.glass-air i:nth-child(3) { left:25%; top:3%; scale:.45; opacity:.4; --cycle:29s; --drift-y:18px; --drift-end:6px }
+.glass-air i:nth-child(4) { left:85%; top:81%; scale:1.15; opacity:.38; --cycle:51s; --drift-x:-13px; --drift-end:-42px }
 .glass-air b {
   position:absolute; z-index:1; inset:64% -15% auto 46%; height:35%; border-radius:50%;
   border-top:1px solid #d2ddff4d; rotate:-26deg;
@@ -105,7 +127,7 @@
 :root[data-theme] :is(.signed-in,.coach-page) :is(.planner.panel,.workout-section.panel,.library-controls.panel,
   .dashboard-aside,.profile-panel,.profile-passport,.topbar,#movement-card,.stats-grid,#analytics .prism,
   #analytics .stats-activity,.coach-page main > section) {
-  background:var(--pane-glint),var(--glass-sheen),var(--clear);
+  background:var(--reflection,none),var(--pane-glint),var(--glass-sheen),var(--clear);
   border:1px solid var(--glass-rim); box-shadow:var(--pane-edge);
   backdrop-filter:var(--glass-filter); border-radius:28px;
 }
@@ -116,8 +138,59 @@
   border:1px solid var(--glass-rim); border-radius:21px;
 }
 :root[data-theme] .signed-in :is(.library-exercise-card,.history-card) { backdrop-filter:blur(12px) }
-:root[data-theme] .signed-in :is(.library-exercise-media,.library-exercise-placeholder) {
-  color:var(--text); background-color:var(--frost);
+/* A transparent exercise still sits in the same studio at every preview size. */
+:root[data-theme] .signed-in .exercise-cover {
+  overflow: hidden;
+  position: relative;
+  isolation: isolate;
+  color: var(--text-secondary);
+  text-align: center;
+  background:
+    radial-gradient(ellipse 43% 6% at 50% 94%, #bc94ff54, transparent),
+    radial-gradient(ellipse at 48% 78%, #7945a6aa, transparent 72%),
+    linear-gradient(145deg, #21112ff0, #331749dc 72%, #513172eb);
+}
+:root[data-theme="light"] .signed-in .exercise-cover {
+  background:
+    radial-gradient(ellipse 43% 6% at 50% 94%, #62369936, transparent),
+    radial-gradient(ellipse at 48% 65%, #fff9ff, transparent 76%),
+    linear-gradient(145deg, #f9ecffeb, #d8ccf7de 72%, #bfa7e8cc);
+}
+.exercise-cover img {
+  position: absolute;
+  inset: 5%;
+  width: 90%;
+  height: 90%;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 5px #23093038);
+}
+.library-exercise-card .library-exercise-media {
+  width: calc(100% - 14px);
+  margin: 7px auto 0;
+  aspect-ratio: 4 / 3;
+  border-radius: 15px;
+  box-shadow: inset 0 1px 1px #ffffff42;
+}
+.library-exercise-card .library-exercise-title { padding: 13px 14px 4px; }
+.library-exercise-card .library-exercise-equipment {
+  margin: 0;
+  padding: 0 14px 15px;
+  font-size: .85rem;
+  color: var(--text-secondary);
+}
+@media (hover:hover) and (pointer:fine) {
+  :root[data-theme] .signed-in .library-exercise-card:hover {
+    border-color: #c6a3ffb0;
+    box-shadow: var(--control-edge), 0 6px 24px #b183ff45;
+  }
+  :root[data-theme="light"] .signed-in .library-exercise-card:hover {
+    border-color: #916ccd99;
+    box-shadow: var(--control-edge), 0 8px 22px #7041aa38;
+  }
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .exercise-cover img { transition: transform 240ms ease-out; }
+  :is(.library-exercise-card,.exercise-card):hover .exercise-cover img { transform: scale(1.04); }
 }
 :root[data-theme] :is(.signed-in,.coach-page) :is(.goal-card,.equipment-chip-content,.level-option span,
   .home-links > *,.theme-toggle,.library-filter-chip,.profile-panel .button-secondary) {
@@ -136,7 +209,7 @@
 }
 :root[data-theme] :is(.signed-in,.coach-page) :is(dialog:not(#account-welcome),.goal-popover,
  .exercise-preview-popover,.workout-completion-content,.workout-sheet-panel,#audio-panel,#player-panel,#coach-settings) {
-  background:var(--pane-glint),var(--glass-sheen),var(--raised);
+  background:var(--reflection,none),var(--pane-glint),var(--glass-sheen),var(--raised);
   border:1px solid var(--glass-rim); box-shadow:var(--pane-edge); backdrop-filter:var(--glass-filter);
 }
 :root[data-theme] :is(.signed-in,.coach-page) :focus-visible { outline:3px solid var(--focus); outline-offset:3px }
@@ -200,7 +273,7 @@
   margin:0;
   padding:10px 16px;
   color:var(--text);
-  background:var(--pane-glint),var(--glass-sheen),var(--control-glass);
+  background:var(--reflection,none),var(--pane-glint),var(--glass-sheen),var(--control-glass);
 }
 :root[data-theme] :is(.coach-page,.signed-in) :is(#studio,#summary,#setup,#coach-settings,#end-dialog) :is(button,#begin,#keep,#open-settings) {
   min-height:46px;
@@ -214,8 +287,8 @@
   backdrop-filter:blur(12px) saturate(135%);
 }
 :root[data-theme] :is(.coach-page,.signed-in) :is(#end-dialog,#studio,#summary) :is(#keep,#begin,#pause,#confirm-subject,#confirm-continue,#camera.primary-action,#save,#discard.close-sample) {
-  color:white;
-  background:var(--pane-glint),linear-gradient(150deg,#ffffff36,transparent 37%,#93caff24),
+  color:var(--text);
+  background:var(--reflection),var(--pane-glint),linear-gradient(150deg,#ffffff36,transparent 37%,#93caff24),
     var(--action);
   border-color:#e2deff80;
 }
@@ -243,7 +316,7 @@
   border:1px solid var(--edge-blue);
   box-shadow:var(--rim-shadow);
   color:var(--text);
-  background:var(--pane-glint),var(--glass-sheen),var(--secondary);
+  background:var(--reflection,none),var(--pane-glint),var(--glass-sheen),var(--secondary);
 }
 @supports (mask-composite:exclude) {
   :is(.signed-in,.coach-page) :is(.history-redo,#badge-list article,#feel-label,#feel-options button,#drafts button,#setup .coach-targets)::after {
@@ -256,13 +329,13 @@
   #end-dialog #keep,#workout-completion-overlay #finish-workout-button,#workout-completion-overlay #recap-history),
 :root[data-theme] .coach-page #studio .controls :is(#begin,#pause,#confirm-continue,#confirm-subject,#camera.primary-action),
 :root[data-theme] .coach-page #summary :is(#save,#discard.close-sample) {
-  background:var(--pane-glint),var(--action); color:var(--text); border:1px solid var(--edge-blue);
+  background:var(--reflection),var(--pane-glint),var(--action); color:var(--text); border:1px solid var(--edge-blue);
   box-shadow:var(--rim-shadow); border-radius:999px;
 }
 :root[data-theme] :is(.signed-in,.coach-page) :is(.history-redo,#drafts button,#feel-options button) {
   border-radius:999px; min-height:44px; padding:9px 17px; font-size:.89rem; font-weight:750;
   background:linear-gradient(110deg,transparent 30%,var(--hover-light),transparent 70%) 100% 0/350% 100%,
-    var(--pane-glint),var(--secondary);
+    var(--reflection),var(--pane-glint),var(--secondary);
 }
 :root[data-theme] :is(.signed-in,.coach-page) :is(.history-redo,#drafts button,#feel-options button):enabled:hover {
   background-position:0 0; border-color:var(--ice); color:var(--text);
@@ -340,7 +413,7 @@
   display:inline-flex; align-items:center; gap:10px; font-size:.9rem;
   color:var(--text); box-shadow:var(--rim-shadow);
   background:linear-gradient(110deg,transparent 32%,var(--hover-light),transparent 68%) 100% 0/340% 100%,
-    var(--pane-glint),var(--secondary);
+    var(--reflection),var(--pane-glint),var(--secondary);
 }
 #paused-workout-list .resume-session::before {
   content:""; width:11px; height:13px; background:var(--ice); clip-path:polygon(0 0,100% 50%,0 100%);
@@ -349,6 +422,17 @@
 #workout-sheet-panel #active-exercise-keywords { display:none }
 #how-to { width:100%; margin:8px 0 }
 #how-to summary { cursor:pointer; font-weight:700; padding:12px 0 }
+#workout-sheet-panel .active-step-layout[data-phase="Workout"] #clock-card .clock-face {
+  background:conic-gradient(#78dfff,#4679db var(--remaining),var(--edge-blue) 0);
+  mask:radial-gradient(closest-side,transparent 82%,black 84%);
+}
+@container (min-width:490px) {
+  #workout-sheet-panel .active-step-layout[data-phase="Workout"] #clock-card .clock-face {
+    background:linear-gradient(90deg,#5ad3ff,#477ce4) left/var(--remaining) 100% no-repeat,var(--edge-blue);
+    mask:none;
+  }
+}
+#workout-sheet-panel #clock-card #clock-mode:empty { display:none }
 #workout-sheet-panel #clock-card #clock-next {
   grid-column:1/-1; font-size:.88rem; color:var(--text-secondary); margin:5px 0 0;
 }
