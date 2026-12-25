@@ -1228,6 +1228,21 @@ button,input,select,textarea { font-family: inherit; }
 :root[data-theme="light"] .auth-panel.panel .status-message { color:#9c2937; }
 .swap-action { background:var(--surface-elevated); border:1px solid var(--border); color:var(--text); font-weight:700; }
 .swap-action:hover { border-color:var(--accent); }
+.workout-feedback {
+  margin-block-end: 14px;
+  padding: 12px 15px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-elevated);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.workout-feedback[data-severity="warning"] { border-inline-start: 4px solid #b37933; }
+.workout-feedback[data-severity="info"] { border-inline-start: 4px solid var(--accent); }
+.workout-feedback p { margin: 4px 0 0; }
+.workout-feedback .button { margin-block-start: 10px; }
+.swap-feedback { color: var(--text); font-size: .875rem; margin: 0; }
+.swap-feedback:not(:empty) { margin-block-start: 8px; }
 :root[data-theme="dark"] .exercise-card { --ink:var(--text); --muted:var(--text-secondary); color:var(--text); background:var(--surface-elevated); }
 
 .workout-completion-content { background:var(--surface); color:var(--text); }

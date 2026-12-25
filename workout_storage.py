@@ -115,6 +115,17 @@ def initialize_database(db_path=DATABASE_NAME):
             """)
 
             connection.execute("""
+                CREATE TABLE IF NOT EXISTS workout_previews (
+                    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    seed INTEGER NOT NULL,
+                    revision INTEGER NOT NULL,
+                    preview_json TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY(user_id, seed)
+                )
+            """)
+
+            connection.execute("""
                 CREATE TABLE IF NOT EXISTS paused_workouts (
                     user_id INTEGER NOT NULL,
                     session_id TEXT NOT NULL,
@@ -183,7 +194,41 @@ def initialize_database(db_path=DATABASE_NAME):
             """)
 
 
-def save_active_workout(user_id, workout, db_path=DATABASE_NAME, expected_revision=None):
+def get_workout_preview(user_id, seed, db_path):
+    with closing(connect(db_path)) as connection:
+        row = connection.execute("""
+            SELECT revision, preview_json FROM workout_previews WHERE user_id=? AND seed=?
+        """, (user_id, seed)).fetchone()
+    return (row[0], json.loads(row[1])) if row else None
+
+
+def save_workout_preview(user_id, seed, state, db_path, expected_revision=None):
+    """Persist a new draft or atomically accept an edit of a known revision."""
+    now = datetime.now(timezone.utc)
+    content = json.dumps(state)
+    with closing(connect(db_path)) as connection, connection:
+        if expected_revision is None:
+            connection.execute("""
+                DELETE FROM workout_previews WHERE user_id=? AND updated_at<?
+            """, (user_id, (now - timedelta(days=31)).isoformat()))
+            row = connection.execute("""
+                INSERT INTO workout_previews (user_id, seed, revision, preview_json, updated_at)
+                VALUES (?, ?, 0, ?, ?)
+                ON CONFLICT(user_id, seed) DO UPDATE SET revision=revision+1,
+                    preview_json=excluded.preview_json, updated_at=excluded.updated_at
+                RETURNING revision
+            """, (user_id, seed, content, now.isoformat())).fetchone()
+            return row[0]
+        updated = connection.execute("""
+            UPDATE workout_previews SET revision=revision+1, preview_json=?, updated_at=?
+            WHERE user_id=? AND seed=? AND revision=?
+        """, (content, now.isoformat(), user_id, seed, expected_revision))
+        if updated.rowcount != 1:
+            raise WorkoutConflict("This preview has changed. Refresh the preview before swapping.")
+    return expected_revision + 1
+
+
+def save_active_workout(user_id, workout, db_path=DATABASE_NAME, expected_revision=None, preview=None):
     """Create or replace the active workout for one account."""
 
     if not isinstance(user_id, int) or isinstance(user_id, bool) or user_id <= 0:
@@ -206,6 +251,14 @@ def save_active_workout(user_id, workout, db_path=DATABASE_NAME, expected_revisi
     with closing(connect(db_path)) as connection:
         with connection:
             if expected_revision is None:
+                if preview is not None:
+                    connection.execute("BEGIN IMMEDIATE")
+                    seed, revision = preview
+                    valid = connection.execute("""
+                        SELECT 1 FROM workout_previews WHERE user_id=? AND seed=? AND revision=?
+                    """, (user_id, seed, revision)).fetchone()
+                    if valid is None:
+                        raise WorkoutConflict("This preview changed. Review the updated plan before starting.")
                 cursor = connection.execute("""
                     INSERT INTO active_workouts VALUES (?, ?, ?, ?)
                     ON CONFLICT(user_id) DO NOTHING

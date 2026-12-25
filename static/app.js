@@ -9,6 +9,10 @@ const durationSelect = document.querySelector("#duration");
 const equipmentOptions = document.querySelector("#equipment-options");
 const recommendButton = document.querySelector("#recommend-button");
 const plannerMessage = document.querySelector("#planner-message");
+let currentPlanFeedback = null;
+let currentEmptyFeedback = null;
+let swappingPreview = false;
+let generatingPreview = false;
 const newWorkoutConfirmDialog = document.querySelector("#new-workout-confirm-dialog");
 const newWorkoutConfirmTitle = document.querySelector("#new-workout-confirm-title");
 const newWorkoutConfirmDescription = document.querySelector("#new-workout-confirm-description");
@@ -76,6 +80,7 @@ let currentEquipment = [];
 let currentExercises = [];
 let currentDuration = 0;
 let currentRecommendationSeed = null;
+let currentPreviewRevision = null;
 let workoutSteps = [];
 let currentWorkoutStepIndex = 0;
 let completedWorkoutSteps = new Set();
@@ -275,8 +280,9 @@ function selectGoal(goal) {
     card.setAttribute("aria-pressed", String(selected));
   });
   plannerMessage.textContent = "";
-  recommendButton.disabled = false;
+  recommendButton.disabled = generatingPreview;
   setGoalPickerOpen(false);
+  refreshPreferenceFeedback();
 }
 
 async function requestJson(url, options) {
@@ -292,6 +298,7 @@ async function requestJson(url, options) {
   if (!response.ok) {
     const error = new Error(data.error || "Something went wrong. Please try again.");
     error.status = response.status;
+    error.feedback = data.feedback;
     throw error;
   }
   return data;
@@ -637,7 +644,6 @@ let deadline = 0;
 let clockGeneration = 0;
 let clockSaving = false;
 let continuation = "manual";
-let swaps = [];
 let previewEstimates = {};
 let previewSequences = {};
 let previewOpeningReady = 0;
@@ -1222,7 +1228,7 @@ function renderActiveWorkout(workout) {
     el("how-to").open = !matchMedia("(max-width: 700px)").matches;
   currentGoal = workout.goal;
   currentLevel = workout.level;
-  currentEquipment = workout.equipment;
+  currentEquipment = workout.feedback?.selected_equipment ?? workout.equipment;
   currentWorkoutSessionId = workout.session_id;
   currentWorkoutStructureMode = workout.structure_mode;
   currentWorkoutNotes = workout.notes || "";
@@ -1262,7 +1268,7 @@ function renderActiveWorkout(workout) {
     input.checked = input.value === workout.level;
   });
   equipmentOptions.querySelectorAll('input[name="equipment"]').forEach((input) => {
-    input.checked = workout.equipment.includes(input.value);
+    input.checked = currentEquipment.includes(input.value);
   });
   document.querySelector("#workout-focus").textContent = prettyLabel(workout.goal);
   document.querySelector("#workout-level").textContent = prettyLabel(workout.level);
@@ -1271,7 +1277,8 @@ function renderActiveWorkout(workout) {
   startButton.hidden = true;
   saveAndClearButton.hidden = false;
   continueWorkoutButton.hidden = false;
-  document.querySelector("#no-results").hidden = true;
+  setEmptyState(null);
+  renderPlanFeedback(workout.feedback ?? null);
   workoutSection.classList.add("is-in-progress");
   workoutSection.hidden = false;
   activeWorkoutMessage.textContent = "";
@@ -1284,6 +1291,8 @@ function renderActiveWorkout(workout) {
 function hideGeneratedWorkout() {
   freezeClock();
   clockState = null;
+  setEmptyState(null);
+  renderPlanFeedback(null);
   workoutSection.hidden = true;
   workoutSection.classList.remove("is-in-progress");
   workoutActions.hidden = true;
@@ -1405,7 +1414,7 @@ function renderJourney() {
     const status = done === e.sets ? "Completed" : current ? "Current" : done ? "In progress" : "Upcoming";
     return makeElement("li", current ? "current" : "", `${prettyLabel(e.phase || "main")} · ${e.name} · ${prettyLabel(e.level)} · ${done}/${e.sets} sets · ${status}`);
   });
-  el("journey").replaceChildren(...entries);
+  workoutSection.querySelector("#journey").replaceChildren(...entries);
 
   const kit = [...new Set(currentExercises.flatMap(e => e.equipment))].map(prettyLabel);
   el("why").textContent = `Goal: ${prettyLabel(currentGoal)}. Difficulty ceiling: ${prettyLabel(currentLevel)}. ${kit.length ? "Equipment used: " + kit.join(", ") : "No equipment required"}. ${el("workout-duration").textContent} within your ${currentDuration}-minute budget.`;
@@ -1435,31 +1444,114 @@ function loadPreviewTiming(data) {
   previewEstimates = data.estimates;
   previewSequences = data.sequences;
   previewOpeningReady = data.opening_ready_seconds;
+  currentPreviewRevision = data.preview_revision ?? null;
 }
 
-async function swapExercise(id) {
-  if (startButton.disabled || currentWorkoutSessionId) return;
+function plannerPreferences() {
+  return {
+    goal: goalSelect.value,
+    level: plannerForm.querySelector('input[name="level"]:checked')?.value,
+    duration: Number(durationSelect.value),
+    equipment: [...equipmentOptions.querySelectorAll("input:checked")].map(input => input.value),
+  };
+}
+
+function matchesPlanPreferences() {
+  const form = plannerPreferences();
+  return form.goal === currentGoal && form.level === currentLevel && form.duration === currentDuration
+    && [...form.equipment].sort().join() === [...currentEquipment].sort().join();
+}
+
+function setFeedbackText(element, value) {
+  if (element.textContent !== value) element.textContent = value;
+}
+
+function renderPlanFeedback(notice = currentPlanFeedback) {
+  currentPlanFeedback = notice;
+  const banner = el("workout-feedback");
+  const visible = Boolean(notice?.title && notice?.message && matchesPlanPreferences());
+  if (visible) {
+    setFeedbackText(el("workout-feedback-title"), notice.title);
+    setFeedbackText(el("workout-feedback-message"), notice.message);
+    banner.dataset.severity = notice.severity;
+  }
+  banner.hidden = !visible;
+}
+
+function refreshPreferenceFeedback() {
+  renderPlanFeedback();
+  if (currentEmptyFeedback) workoutSection.hidden = !matchesPlanPreferences();
+}
+
+function validatePreview(data, seed) {
+  if (!Array.isArray(data?.exercises) || !data.exercises.length
+      || !data.exercises.every(isValidStoredExercise)
+      || !Number.isSafeInteger(data.recommendation_seed)
+      || (seed !== undefined && data.recommendation_seed !== seed)
+      || !Number.isInteger(data.preview_revision)
+      || !Number.isFinite(data.opening_ready_seconds)
+      || !Number.isFinite(data.estimated_seconds)) throw new Error("Invalid workout preview.");
+  const ids = new Set(data.exercises.map(exercise => exercise.id));
+  if (ids.size !== data.exercises.length || !["stagger", "block"].every(mode =>
+    Number.isFinite(data.estimates?.[mode]) && Array.isArray(data.sequences?.[mode])
+      && data.sequences[mode].length && data.sequences[mode].every(step => step
+        && ids.has(step.exercise_id) && Number.isInteger(step.set_number)
+        && Number.isFinite(step.work_seconds)))) throw new Error("Invalid workout schedule.");
+}
+
+function applySwapPreview(data, index) {
+  loadPreviewTiming(data);
+  currentExercises = data.exercises;
+  renderPlanFeedback(data.feedback ?? null);
+  plannerMessage.textContent = data.feedback?.message ? "" : data.plan_note || "";
+  renderExercises();
+  exerciseList.querySelectorAll(".swap-action")[index]?.focus({ preventScroll: true });
+}
+
+async function swapExercise(id, button, inlineFeedback) {
+  if (swappingPreview || generatingPreview || startButton.disabled || currentWorkoutSessionId) return;
   const originalPreview = currentExercises;
+  const index = originalPreview.findIndex(exercise => exercise.id === id);
+  const seed = currentRecommendationSeed;
+  const revision = currentPreviewRevision;
+  const isCurrent = () => !currentWorkoutSessionId && currentExercises === originalPreview;
+  swappingPreview = true;
   startButton.disabled = true;
   const buttons = exerciseList.querySelectorAll(".swap-action");
-  buttons.forEach(button => button.disabled = true);
-  const next = [id];
+  buttons.forEach(item => item.disabled = true);
+  button.textContent = "Swapping…";
+  setFeedbackText(inlineFeedback, "");
   try {
     const data = await requestJson("/api/recommendations", {method:"POST", headers:{"Content-Type":"application/json"},
       body:JSON.stringify({goal:currentGoal, level:currentLevel, duration:currentDuration, equipment:currentEquipment,
-        structure_mode:el("structure-mode").value, continue_mode:el("continue-mode").value, swaps:next, recommendation_seed:currentRecommendationSeed})});
-    if (currentWorkoutSessionId || currentExercises !== originalPreview) return;
-    loadPreviewTiming(data);
-    swaps = next;
-    currentExercises = data.exercises;
-    renderPreviewSchedule();
-    plannerMessage.textContent = data.limitation || "";
-    renderExercises();
+        structure_mode:el("structure-mode").value, continue_mode:el("continue-mode").value, swaps:[id],
+        recommendation_seed:seed, preview_revision:revision})});
+    validatePreview(data, seed);
+    if (data.preview_revision <= revision) throw new Error("Invalid Swap revision.");
+    if (isCurrent()) applySwapPreview(data, index);
   } catch (error) {
-    if (originalPreview === currentExercises) plannerMessage.textContent = error.message;
+    if (!isCurrent()) return;
+    if (error.feedback?.status === "stale_revision") {
+      try {
+        const latest = await requestJson(`/api/recommendations/${seed}`);
+        validatePreview(latest, seed);
+        if (isCurrent() && latest.preview_revision > revision) {
+          applySwapPreview(latest, index);
+          plannerMessage.textContent = "Refreshed the saved preview.";
+          return;
+        }
+      } catch {
+        // Keep the visible plan if the authoritative preview is unavailable.
+      }
+    }
+    if (isCurrent()) {
+      setFeedbackText(inlineFeedback, error.feedback?.message || "Couldn't swap this exercise. Please try again.");
+    }
   } finally {
-    startButton.disabled = false;
-    buttons.forEach(button => button.disabled = false);
+    swappingPreview = false;
+    if (currentRecommendationSeed === seed && !currentWorkoutSessionId) startButton.disabled = false;
+    button.textContent = "Swap";
+    buttons.forEach(item => item.disabled = false);
   }
 }
 
@@ -1470,8 +1562,13 @@ function renderExercises() {
     if (!currentWorkoutSessionId) {
       const swap = makeElement("button", "swap-action", "Swap");
       swap.type = "button";
-      swap.onclick = event => { event.stopPropagation(); swapExercise(e.id); };
-      card.append(swap);
+      const inlineFeedback = makeElement("p", "swap-feedback");
+      inlineFeedback.id = `swap-feedback-${e.id}`;
+      inlineFeedback.setAttribute("role", "status");
+      inlineFeedback.setAttribute("aria-atomic", "true");
+      swap.setAttribute("aria-describedby", inlineFeedback.id);
+      swap.onclick = event => { event.stopPropagation(); swapExercise(e.id, swap, inlineFeedback); };
+      card.querySelector(".exercise-content").append(swap, inlineFeedback);
     }
     return card;
   }));
@@ -1751,22 +1848,37 @@ el("feel").onchange = async (event) => {
   }
 };
 
-function renderEmptyWorkout(goal, level, duration, message) {
-  currentGoal = goal;
+function setEmptyState(notice) {
+  currentEmptyFeedback = notice;
+  el("no-results").hidden = !notice;
+  workoutSection.querySelector(".journey-panel").hidden = Boolean(notice);
+  if (notice) {
+    setFeedbackText(el("no-results-title"), notice.title);
+    setFeedbackText(el("no-results-message"), notice.message);
+  }
+}
+
+function renderEmptyWorkout(preferences, notice) {
+  currentGoal = preferences.goal;
+  currentLevel = preferences.level;
+  currentEquipment = preferences.equipment;
+  currentDuration = preferences.duration;
+  currentRecommendationSeed = null;
+  currentPreviewRevision = null;
   currentExercises = [];
-  currentDuration = duration;
   workoutSteps = [];
   currentWorkoutStepIndex = 0;
   completedWorkoutSteps.clear();
-  document.querySelector("#workout-focus").textContent = prettyLabel(goal);
-  document.querySelector("#workout-level").textContent = prettyLabel(level);
-  document.querySelector("#workout-duration").textContent = `${duration} minutes`;
+  storeDraftPreview(null);
+  renderPlanFeedback(null);
+  el("workout-focus").textContent = prettyLabel(currentGoal);
+  el("workout-level").textContent = prettyLabel(currentLevel);
+  el("workout-duration").textContent = `${currentDuration} minutes`;
   closeExerciseHoverPreview();
   exerciseList.replaceChildren();
-  const noResults = document.querySelector("#no-results");
-  noResults.hidden = false;
-  noResults.textContent = message;
   workoutSection.hidden = false;
+  setEmptyState(notice);
+  refreshPreferenceFeedback();
   workoutActions.hidden = true;
   startButton.hidden = true;
   continueWorkoutButton.hidden = true;
@@ -1774,6 +1886,9 @@ function renderEmptyWorkout(goal, level, duration, message) {
   activeWorkoutMessage.textContent = "";
   workoutSection.scrollIntoView({ behavior: "smooth", block: "start" });
 }
+
+el("edit-workout-preferences").onclick = () => goalTrigger.focus();
+plannerForm.addEventListener("change", refreshPreferenceFeedback);
 
 function makeRecordDeleteButton(label, action) {
   const button = makeElement("button", "record-delete-button");
@@ -2645,6 +2760,7 @@ async function showApp(user, mode) {
     }
   }
   await loadActiveWorkout();
+  await restoreDraftPreview(user.id);
   LockInHome.refresh(currentWorkoutSessionId, latestPausedId);
   if (coachLink) {
     showPage("tracker");
@@ -2773,6 +2889,8 @@ logoutButton.addEventListener("click", async () => {
     finishWorkoutButton.hidden = true;
     workoutCompletionOverlay.hidden = true;
     workoutSheetPanel.classList.remove("workout-complete");
+    setEmptyState(null);
+    renderPlanFeedback(null);
     workoutSection.hidden = true;
     workoutActions.hidden = true;
     startButton.hidden = true;
@@ -2795,13 +2913,16 @@ logoutButton.addEventListener("click", async () => {
 
 plannerForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (generatingPreview || swappingPreview) return;
   plannerMessage.textContent = "";
   if (!goalSelect.value) {
     plannerMessage.textContent = "Choose a fitness goal to build your workout.";
     goalTrigger.focus();
     return;
   }
+  generatingPreview = true;
   recommendButton.disabled = true;
+  const preferences = plannerPreferences();
   try {
     if (!skipWorkoutConflictCheck) {
       if (currentWorkoutSessionId) {
@@ -2828,56 +2949,89 @@ plannerForm.addEventListener("submit", async (event) => {
     }
     skipWorkoutConflictCheck = false;
 
-    const duration = Number(durationSelect.value);
-    const level = document.querySelector('input[name="level"]:checked').value;
     const data = await requestJson("/api/recommendations", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        goal: goalSelect.value,
-        level,
-        equipment: [...equipmentOptions.querySelectorAll("input:checked")].map((input) => input.value),
-        duration, structure_mode: el("structure-mode").value, continue_mode: el("continue-mode").value,
+        ...preferences, structure_mode: el("structure-mode").value, continue_mode: el("continue-mode").value,
       }),
     });
-    if (!data.exercises.length) {
-      renderEmptyWorkout(goalSelect.value, level, duration, data.empty_message);
-      return;
-    }
-    currentGoal = goalSelect.value;
-    currentLevel = level;
-    currentEquipment = [...equipmentOptions.querySelectorAll("input:checked")]
-      .map((input) => input.value);
-    swaps = [];
-    loadPreviewTiming(data);
-    currentExercises = data.exercises;
-    currentDuration = duration;
-    currentRecommendationSeed = data.recommendation_seed;
-    workoutSteps = [];
-    currentWorkoutStepIndex = 0;
-    completedWorkoutSteps.clear();
-    document.querySelector("#workout-focus").textContent = prettyLabel(currentGoal);
-    document.querySelector("#workout-level").textContent = prettyLabel(level);
-    document.querySelector("#workout-duration").textContent = `${Math.ceil(data.estimated_seconds / 60)} min estimated`;
-    const unusedMinutes = duration - Math.ceil(data.estimated_seconds / 60);
-    const timeNote = unusedMinutes > 0 ? `${unusedMinutes} min left in your budget after the planned sets and recovery.` : "";
-    plannerMessage.textContent = [data.limitation, timeNote].filter(Boolean).join(" ");
-    workoutActions.hidden = false;
-    startButton.hidden = false;
-    saveAndClearButton.hidden = true;
-    continueWorkoutButton.hidden = true;
-    document.querySelector("#no-results").hidden = true;
-    workoutSection.hidden = false;
-    activeWorkoutMessage.textContent = "";
-    renderExercises();
+    validatePreview(data);
+    showWorkoutPreview(data, preferences);
     workoutSection.scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) {
-    plannerMessage.textContent = error.message;
+    if (error.feedback?.status === "no_valid_plan") {
+      renderEmptyWorkout(preferences, error.feedback);
+    } else {
+      plannerMessage.textContent = error.feedback?.message || (error.status ? error.message : "Couldn't load your workout. Please try again.");
+    }
   } finally {
     skipWorkoutConflictCheck = false;
+    generatingPreview = false;
     recommendButton.disabled = !goalSelect.value;
   }
 });
+
+function storeDraftPreview(seed) {
+  if (!accountIdentity) return;
+  const key = "lockin-preview:" + accountIdentity;
+  try {
+    if (seed === null) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, String(seed));
+  } catch { /* The preview still works without browser storage. */ }
+}
+
+async function restoreDraftPreview(owner) {
+  let seed;
+  try { seed = sessionStorage.getItem("lockin-preview:" + owner); }
+  catch { return; }
+  if (!seed || currentWorkoutSessionId || currentRecommendationSeed !== null) return;
+  try {
+    const draft = await requestJson("/api/recommendations/" + seed);
+    if (owner !== accountIdentity || currentWorkoutSessionId || currentRecommendationSeed !== null
+        || !draft.exercises.length || !draft.preferences) return;
+    validatePreview(draft, Number(seed));
+    const {goal, level, equipment, duration} = draft.preferences;
+    selectGoal(goal);
+    const radio = document.querySelector(`#level-options input[value="${level}"]`);
+    if (radio) radio.checked = true;
+    durationSelect.value = String(duration);
+    for (const input of equipmentOptions.querySelectorAll("input")) input.checked = equipment.includes(input.value);
+    showWorkoutPreview(draft, draft.preferences);
+  } catch (error) {
+    if (owner === accountIdentity && error.status === 404) storeDraftPreview(null);
+  }
+}
+
+function showWorkoutPreview(data, preferences) {
+  currentGoal = preferences.goal;
+  currentLevel = preferences.level;
+  currentEquipment = preferences.equipment;
+  loadPreviewTiming(data);
+  currentExercises = data.exercises;
+  currentDuration = preferences.duration;
+  currentRecommendationSeed = data.recommendation_seed;
+  storeDraftPreview(currentRecommendationSeed);
+  workoutSteps = [];
+  currentWorkoutStepIndex = 0;
+  completedWorkoutSteps.clear();
+  document.querySelector("#workout-focus").textContent = prettyLabel(currentGoal);
+  document.querySelector("#workout-level").textContent = prettyLabel(currentLevel);
+  document.querySelector("#workout-duration").textContent = `${Math.ceil(data.estimated_seconds / 60)} min estimated`;
+  const unusedMinutes = currentDuration - Math.ceil(data.estimated_seconds / 60);
+  const timeNote = unusedMinutes > 0 ? `${unusedMinutes} min left in your budget after the planned sets and recovery.` : "";
+  renderPlanFeedback(data.feedback ?? null);
+  plannerMessage.textContent = data.feedback?.message ? "" : [data.plan_note, timeNote].filter(Boolean).join(" ");
+  workoutActions.hidden = false;
+  startButton.hidden = false;
+  startButton.disabled = false;
+  saveAndClearButton.hidden = true;
+  continueWorkoutButton.hidden = true;
+  setEmptyState(null);
+  workoutSection.hidden = false;
+  activeWorkoutMessage.textContent = "";
+  renderExercises();
+}
 
 async function startActiveWorkoutFromPlan() {
   const data = await requestJson("/api/active-workout", {
@@ -2888,7 +3042,7 @@ async function startActiveWorkoutFromPlan() {
       level: currentLevel,
       equipment: currentEquipment,
       duration: currentDuration,
-      recommendation_seed: currentRecommendationSeed, swaps, continue_mode: el("continue-mode").value,
+      recommendation_seed: currentRecommendationSeed, preview_revision: currentPreviewRevision, continue_mode: el("continue-mode").value,
       structure_mode: document.querySelector("#structure-mode").value,
     }),
   });
@@ -2896,6 +3050,7 @@ async function startActiveWorkoutFromPlan() {
     plannerMessage.textContent = data.empty_message;
     return;
   }
+  storeDraftPreview(null);
   renderActiveWorkout(data.active_workout);
   LockInHome.clearGoal();
   openWorkoutSheet();

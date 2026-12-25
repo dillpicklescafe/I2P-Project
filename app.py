@@ -8,7 +8,6 @@ from copy import deepcopy
 from contextlib import closing
 from datetime import datetime, timezone
 from functools import wraps
-from itertools import combinations
 from pathlib import Path
 
 from music_library import (
@@ -30,18 +29,19 @@ from exercise_media import get_exercise_media
 from exercises import all_exercises, exercises
 from recommendation import (
     VALID_LEVELS,
-    filter_exercises,
-    get_available_equipment, EQUIPMENT_LABELS, normalize_equipment, equipment_counts, EQUIPMENT_TARGET, fits_schedule,
+    get_available_equipment, EQUIPMENT_LABELS, normalize_equipment, normalize_preferences,
+    equipment_availability, swap_plan, NoSwapAlternative, StaleSwapTarget,
     get_available_goals,
-    build_sequence, compatible, suitable_phase, GET_READY_SECONDS,
+    build_sequence, GET_READY_SECONDS,
     calculate_workout_duration,
-    diagnose_empty_workout,
     recommend_workout,
 )
+from workout_feedback import no_workout_feedback, plan_feedback, request_feedback, saved_plan_feedback
 from workout_log import add_exercise, complete_workout, start_workout
 from workout_storage import (
     DATABASE_NAME,
     WorkoutConflict, local_signing_key, recent_counts,
+    get_workout_preview, save_workout_preview,
     create_user,
     discard_active_workout,
     get_user_by_id,
@@ -83,91 +83,19 @@ def get_exercise_keywords(exercise):
     return keywords
 
 
-def build_recommendation(data, random_seed=None, history=None, base_plan=None):
+def build_recommendation(data, random_seed=None, history=None, base_plan=None, previous=None):
     """Validate form selections and return recommended exercises for the UI."""
-    goal = data.get("goal")
-    level = data.get("level")
-    equipment = data.get("equipment")
-    duration = data.get("duration")
-
-    if not isinstance(goal, str) or goal not in get_available_goals():
-        raise ValueError("Choose a fitness goal from the available options.")
-    if not isinstance(level, str) or level not in VALID_LEVELS:
-        raise ValueError("Choose beginner, intermediate, or advanced difficulty.")
-    if not isinstance(equipment, list):
-        raise ValueError("Choose equipment from the available options.")
-    equipment = normalize_equipment(equipment)
-    if (
-        not isinstance(duration, int)
-        or isinstance(duration, bool)
-        or duration not in range(15, 181, 15)
-    ):
-        raise ValueError(
-            "Choose a time from 15 minutes to 3 hours in 15-minute increments."
-        )
-
+    goal, level, equipment, duration = normalize_preferences(data)
     recommendations = deepcopy(base_plan) if base_plan is not None else recommend_workout(
-        goal,
-        level,
-        equipment,
-        duration,
-        random_seed=random_seed, history=history,
+        goal, level, equipment, duration, random_seed=random_seed, history=history,
     )
     swaps = data.get("swaps", [])
     if not isinstance(swaps, list) or len(swaps) > 30:
         raise ValueError("Generate a new preview to continue swapping.")
     for exercise_id in swaps:
-        index = next((i for i, e in enumerate(recommendations) if e["id"] == exercise_id), None)
-        if type(exercise_id) is not int or index is None:
-            raise ValueError("This preview has changed.")
-        old = recommendations[index]
-        others = recommendations[:index] + recommendations[index + 1:]
-        choices = []
-        for candidate in exercises:
-            if candidate["id"] == exercise_id or candidate["level"] != old["level"]:
-                continue
-            if not suitable_phase(candidate, old["phase"]):
-                continue
-            if not set(candidate["equipment"]).issubset(set(equipment)):
-                continue
-            if old["phase"] == "main":
-                goal_compatible = (
-                    goal in candidate["goals"]
-                    or "accessibility" in candidate["goals"]
-                    or bool(set(old["goals"]).intersection(candidate["goals"]))
-                )
-                if goal != "accessibility" and goal not in candidate["goals"]:
-                    continue
-                if not goal_compatible:
-                    continue
-            elif old["phase"] != "main" and "accessibility" == goal:
-                if candidate["level"] != "beginner":
-                    continue
-            if not compatible(candidate, others):
-                continue
-            replacement_plan = [
-                *recommendations[:index],
-                dict(candidate, phase=old["phase"]),
-                *recommendations[index + 1:],
-            ]
-            if fits_schedule(replacement_plan, duration * 60 - GET_READY_SECONDS):
-                choices.append(candidate)
-        if not choices:
-            raise ValueError("No suitable alternative available.")
-        def coverage_rank(exercise):
-            counts = equipment_counts([*others, exercise], equipment)
-            return tuple(-n for n in sorted(min(EQUIPMENT_TARGET, n) for n in counts.values()))
-
-        choice = min(choices, key=lambda exercise: (
-            0 if old["movement_type"] == exercise["movement_type"] else 1,
-            0 if bool(set(old["goals"]).intersection(exercise["goals"])) else 1,
-            0 if old["type"] == exercise["type"] else 1,
-            coverage_rank(exercise),
-            (history or {}).get(exercise["id"], 0),
-            sum(other["movement_type"] == exercise["movement_type"] for other in others),
-            exercise["id"],
-        ))
-        recommendations[index] = dict(choice, phase=old["phase"])
+        recommendations = swap_plan(
+            recommendations, exercise_id, goal, level, equipment, duration, history, previous,
+        )
     result = []
 
     for exercise in recommendations:
@@ -279,33 +207,7 @@ def save_completed_workout(
     return save_workout(session_data, db_path, user_id=user_id)
 
 
-def recommendation_empty_message(data):
-    return diagnose_empty_workout(data["goal"], data["level"], data["equipment"], data["duration"]) or (
-        "A complete compatible plan could not fit. Try more time or another equipment selection."
-    )
-
-
-def plan_limitation(workout, level, goal=None, equipment=()):
-    selected = normalize_equipment(equipment)
-    if selected:
-        candidates = filter_exercises(goal, level, selected)
-        available = equipment_counts(candidates, selected)
-        used = equipment_counts(workout, selected)
-        gaps = []
-        for item in selected:
-            if used[item] >= EQUIPMENT_TARGET:
-                continue
-            label = EQUIPMENT_LABELS[item]
-            if available[item] < EQUIPMENT_TARGET:
-                gaps.append(f"{label}: {used[item]} included. {available[item]} goal and level matches with your equipment.")
-            else:
-                matching = [e for e in candidates if item in e["equipment"]]
-                if not any(compatible(b, [a]) and compatible(c, [a, b]) for a, b, c in combinations(matching, 3)):
-                    gaps.append(f"{label}: {used[item]} included. Matching variations overlap.")
-                else:
-                    gaps.append(f"{label}: {used[item]} included within this plan’s time and movement mix.")
-        if gaps:
-            return " ".join(gaps)
+def plan_limitation(workout, level):
     main = [e for e in workout if e["phase"] == "main"]
     if main and all(e["level"] != level for e in main):
         return "The available time and equipment fit easier main movements."
@@ -323,7 +225,7 @@ def prepare_workout(workout):
         workout["sequence"] = build_sequence(workout["exercises"], "block")
     if workout.get("timing_version") not in (2, 3):
         # Existing sessions retain IDs, prescriptions, ordering and completion keys.
-        workout["sequence"] = build_sequence(workout["exercises"], workout["structure_mode"])
+        workout["sequence"] = build_sequence(workout["exercises"], workout["structure_mode"], optimize=False)
         workout["timing_version"] = 2
     completed = set(workout["completed_set_keys"]) | workout.get("skipped_work", {}).keys()
     pending = [step for step in workout["sequence"] if step["key"] not in completed]
@@ -350,7 +252,7 @@ def schedule_new_workout(workout):
     return prepare_workout(workout)
 
 
-def build_active_workout(data, db_path=DATABASE_NAME, user_id=None, history=None, base_plan=None):
+def build_active_workout(data, db_path=DATABASE_NAME, user_id=None, history=None, base_plan=None, preview=None):
     """Create and persist a server-owned active workout."""
     if not isinstance(user_id, int) or isinstance(user_id, bool) or user_id <= 0:
         raise ValueError("User ID must be a positive integer.")
@@ -400,7 +302,7 @@ def build_active_workout(data, db_path=DATABASE_NAME, user_id=None, history=None
         "notes": "",
     }
     schedule_new_workout(active_workout)
-    save_active_workout(user_id, active_workout, db_path)
+    save_active_workout(user_id, active_workout, db_path, preview=preview)
     return active_workout
 
 
@@ -731,7 +633,7 @@ def create_app(test_config=None):
 
     @app.errorhandler(WorkoutConflict)
     def conflict(error):
-        return jsonify(error=str(error)), 409
+        return planner_failure(request_feedback("stale_revision", str(error)), 409)
 
     def authenticated_api(handler):
         @wraps(handler)
@@ -803,6 +705,21 @@ def create_app(test_config=None):
             seed=seed,
             shuffle=shuffle,
         )
+
+    def planner_failure(feedback, status, *, legacy_error=None):
+        return jsonify(error=legacy_error or feedback["message"], feedback=feedback), status
+
+    def planner_server_error(*, swap=False):
+        current_app.logger.exception("Workout planner request failed")
+        return planner_failure(request_feedback("server_failure", "", swap=swap), 500)
+
+    def empty_workout(data):
+        goal, level, equipment, _ = normalize_preferences(data)
+        return planner_failure(no_workout_feedback(goal, level, equipment), 422)
+
+    def active_payload(workout):
+        # Feedback belongs to the response, not the persisted workout clock.
+        return jsonify(active_workout=({**workout, "feedback": saved_plan_feedback(workout)} if workout else None))
 
     def database_error():
         current_app.logger.exception("Workout database request failed")
@@ -1023,61 +940,115 @@ def create_app(test_config=None):
             targets=targets,
         )
 
+    def catalog_plan(workout):
+        by_id = {exercise["id"]: exercise for exercise in exercises}
+        return [dict(by_id[exercise["id"]], phase=exercise["phase"]) for exercise in workout]
+
+    def preview_preferences(data):
+        goal, level, equipment, duration = normalize_preferences(data)
+        return dict(goal=goal, level=level, equipment=sorted(equipment), duration=duration)
+
+    def read_preview(seed, data):
+        if type(seed) is not int or not 0 <= seed < 2**53:
+            raise ValueError("Generate a new preview before swapping.")
+        stored = get_workout_preview(session["user_id"], seed, app.config["DATABASE"])
+        if stored is None:
+            legacy = session.get("preview", [])
+            if not legacy or legacy[0] != seed:
+                raise WorkoutConflict("This preview expired. Generate a new plan.")
+            history = dict(legacy[1])
+            plan = legacy[2] if len(legacy) >= 3 else catalog_plan(
+                build_recommendation({**data, "swaps": []}, seed, history),
+            )
+            return None, dict(preferences=preview_preferences(data), history=legacy[1], plan=plan, previous={})
+        revision, state = stored
+        if data.get("preview_revision") is not None and (
+                type(data["preview_revision"]) is not int or data["preview_revision"] != revision):
+            raise WorkoutConflict("This preview has changed. Refresh the preview before swapping.")
+        if state["preferences"] != preview_preferences(data):
+            raise WorkoutConflict("These workout preferences changed. Generate a new preview.")
+        return revision, state
+
+    def preview_payload(workout, data, seed, revision):
+        coverage = equipment_availability(workout, data["goal"], data["level"], data["equipment"], data["duration"])
+        sequences = {style: build_sequence(workout, style) for style in ("block", "stagger")}
+        estimates = {style: sum(step["seconds"] for step in sequence) for style, sequence in sequences.items()}
+        opening = GET_READY_SECONDS
+        notice = plan_feedback(workout, coverage)
+        note = plan_limitation(workout, data["level"])
+        return dict(
+            exercises=workout, sequences=sequences, estimates=estimates, opening_ready_seconds=opening,
+            estimated_seconds=estimates[data.get("structure_mode", "stagger")] + (opening if data.get("continue_mode") == "auto" else 0),
+            limitation=notice["message"] or note, plan_note=note, feedback=notice,
+            equipment_coverage=coverage,
+            empty_message=None,
+            recommendation_seed=seed, preview_revision=revision,
+        )
+
     @app.post("/api/recommendations")
     @authenticated_api
     def recommendations():
+        swaps = []
         try:
             data = json_body()
-            recommendation_seed = secrets.randbits(53)
-            counts = recent_counts(session["user_id"], app.config["DATABASE"])
-            if data.get("swaps"):
-                preview = session.get("preview", [])
-                if not preview or preview[0] != data.get("recommendation_seed"):
-                    raise ValueError("Generate a new preview before swapping.")
-                recommendation_seed, pairs = preview[:2]
-                counts = dict(pairs)
-                if len(preview) >= 3:
-                    workout = deepcopy(preview[2])
-                else:
-                    base_workout = build_recommendation(data, recommendation_seed, counts)
-                    catalog_by_id = {exercise["id"]: exercise for exercise in exercises}
-                    workout = [
-                        dict(catalog_by_id[exercise["id"]], phase=exercise["phase"])
-                        for exercise in base_workout
-                    ]
+            preferences = preview_preferences(data)
+            swaps = data.get("swaps", [])
+            if not isinstance(swaps, list) or len(swaps) > 30 or any(type(item) is not int for item in swaps):
+                raise ValueError("Generate a new preview to continue swapping.")
+            user_id, db_path = session["user_id"], app.config["DATABASE"]
+            if swaps:
+                seed = data.get("recommendation_seed")
+                revision, state = read_preview(seed, data)
+                original = state["plan"]
+                index = next((i for i, exercise in enumerate(original) if exercise["id"] == swaps[0]), None)
+                previous = state["previous"].get(str(index)) if index is not None and len(swaps) == 1 else None
                 workout = build_recommendation(
-                    data,
-                    recommendation_seed,
-                    counts,
-                    base_plan=workout,
+                    data, seed, dict(state["history"]), base_plan=original, previous=previous,
                 )
+                for i, (before, after) in enumerate(zip(original, workout)):
+                    if before["id"] != after["id"]:
+                        state["previous"][str(i)] = before["id"]
             else:
-                workout = build_recommendation(data, recommendation_seed, counts)
-            catalog_by_id = {exercise["id"]: exercise for exercise in exercises}
-            catalog_plan = [
-                dict(catalog_by_id[exercise["id"]], phase=exercise["phase"])
-                for exercise in workout
-            ]
-            session["preview"] = [recommendation_seed, list(counts.items()), catalog_plan]
-            empty_message = recommendation_empty_message(data) if not workout else None
-            mode = data.get("structure_mode", "stagger")
-            if mode not in ("block", "stagger"):
-                raise ValueError("Choose block or stagger workout structure.")
-            sequences = {style: build_sequence(workout, style) for style in ("block", "stagger")}
-            estimates = {style: sum(step["seconds"] for step in sequence) for style, sequence in sequences.items()}
-            opening = GET_READY_SECONDS if workout else 0
-            return jsonify(
-                exercises=workout,
-                sequences=sequences,
-                estimates=estimates,
-                opening_ready_seconds=opening,
-                estimated_seconds=estimates[mode] + (opening if data.get("continue_mode") == "auto" else 0),
-                limitation=plan_limitation(workout, data["level"], data["goal"], data["equipment"]),
-                empty_message=empty_message,
-                recommendation_seed=recommendation_seed,
-            )
+                seed, revision = secrets.randbits(53), None
+                counts = recent_counts(user_id, db_path)
+                workout = build_recommendation(data, seed, counts)
+                state = dict(preferences=preferences, history=list(counts.items()), previous={})
+            if not workout:
+                return empty_workout(data)
+            payload = preview_payload(workout, data, seed, revision)
+            state["plan"] = catalog_plan(workout)
+            payload["preview_revision"] = save_workout_preview(user_id, seed, state, db_path, revision)
+            session.pop("preview", None)
+            return jsonify(payload)
+        except WorkoutConflict:
+            raise
+        except NoSwapAlternative as error:
+            notice = request_feedback("no_swap_alternative", str(error), swap=True, reason=error.reason)
+            return planner_failure(notice, 400, legacy_error=str(error))
+        except StaleSwapTarget as error:
+            # Keep the existing response status for an invalid Swap target.
+            return planner_failure(request_feedback("stale_revision", str(error)), 400)
         except ValueError as error:
-            return jsonify(error=str(error)), 400
+            return planner_failure(request_feedback("invalid_configuration", str(error)), 400)
+        except Exception:
+            return planner_server_error(swap=bool(swaps))
+
+    @app.get("/api/recommendations/<int:seed>")
+    @authenticated_api
+    def restore_preview(seed):
+        try:
+            stored = get_workout_preview(session["user_id"], seed, app.config["DATABASE"]) if seed < 2**53 else None
+            if stored is None:
+                return planner_failure(request_feedback(
+                    "stale_revision", "This preview expired. Generate a new plan.", reason="preview_expired"), 404)
+            revision, state = stored
+            data = state["preferences"]
+            workout = build_recommendation(data, seed, dict(state["history"]), base_plan=state["plan"])
+            if not workout:
+                return empty_workout(data)
+            return jsonify({**preview_payload(workout, data, seed, revision), "preferences": data})
+        except Exception:
+            return planner_server_error()
 
     @app.get("/api/active-workout")
     @authenticated_api
@@ -1099,7 +1070,7 @@ def create_app(test_config=None):
                     if "keywords" not in planned_exercise:
                         if source is not None:
                             planned_exercise["keywords"] = get_exercise_keywords(source)
-            return jsonify(active_workout=workout)
+            return active_payload(workout)
         except sqlite3.Error:
             return database_error()
 
@@ -1164,7 +1135,7 @@ def create_app(test_config=None):
             )
             if workout is None:
                 return jsonify(error="Saved unfinished workout was not found."), 404
-            return jsonify(active_workout=prepare_workout(workout))
+            return active_payload(prepare_workout(workout))
         except ValueError as error:
             return jsonify(error=str(error)), 409
         except sqlite3.Error:
@@ -1175,11 +1146,8 @@ def create_app(test_config=None):
     def start_user_workout():
         try:
             data = json_body()
-            preview = session.get("preview", [])
-            if data.get("recommendation_seed") is not None and (
-                not preview or data["recommendation_seed"] != preview[0]
-            ):
-                raise WorkoutConflict("This preview expired. Generate a new plan.")
+            seed = data.get("recommendation_seed")
+            revision, preview = read_preview(seed, data) if seed is not None else (None, None)
             if get_active_workout(
                 session["user_id"],
                 app.config["DATABASE"],
@@ -1191,21 +1159,19 @@ def create_app(test_config=None):
                 data,
                 app.config["DATABASE"],
                 user_id=session["user_id"],
-                history=dict(preview[1]) if preview and data.get("recommendation_seed") == preview[0] else None,
-                base_plan=deepcopy(preview[2]) if preview and len(preview) >= 3 else None,
+                history=dict(preview["history"]) if preview else None,
+                base_plan=preview["plan"] if preview else None,
+                preview=(seed, revision) if revision is not None else None,
             )
             if workout is None:
-                return jsonify(
-                    active_workout=None,
-                    empty_message=recommendation_empty_message(data),
-                )
-            return jsonify(active_workout=workout), 201
+                return empty_workout(data)
+            return active_payload(workout), 201
         except WorkoutConflict:
             raise
         except (ValueError, TypeError) as error:
-            return jsonify(error=str(error)), 400
-        except sqlite3.Error:
-            return database_error()
+            return planner_failure(request_feedback("invalid_configuration", str(error)), 400)
+        except Exception:
+            return planner_server_error()
 
     @app.delete("/api/active-workout")
     @authenticated_api
