@@ -56,7 +56,6 @@ const authSwitchCopy = document.querySelector("#auth-switch-copy");
 const authSwitchLink = document.querySelector("#auth-switch-link");
 const logoutButton = document.querySelector("#logout-button");
 const appContent = document.querySelector("#app-content");
-const workoutThumbnailFrames = new Map();
 let latestPausedId = null;
 const appNav = document.querySelector("#app-nav");
 const librarySearchInput = document.querySelector("#library-search");
@@ -386,16 +385,12 @@ function createExerciseMedia(
   return makeElement("div", placeholderClass, "Demo coming soon");
 }
 
-function populateExercisePreview(container, exercise, titleId, instructionsFirst = false) {
+function populateExercisePreview(container, exercise, titleId, fullDetails = false) {
   const preview = makeElement("article", "exercise-preview");
   const mediaFrame = makeElement("div", "exercise-preview-visual");
-  mediaFrame.append(createExerciseMedia(
-    exercise,
-    "exercise-preview-media",
-    "exercise-preview-placeholder",
-    true,
-    true
-  ));
+  mediaFrame.append(fullDetails
+    ? createExerciseMedia(exercise, "exercise-preview-media", "exercise-preview-placeholder", true)
+    : createExerciseThumbnail(exercise, "exercise-preview-media"));
   preview.append(mediaFrame);
 
   const details = makeElement("div", "exercise-preview-details");
@@ -405,20 +400,15 @@ function populateExercisePreview(container, exercise, titleId, instructionsFirst
   heading.append(title);
   details.append(heading);
 
-  let instructionSection = null;
-  if (Array.isArray(exercise.instructions) && exercise.instructions.length) {
-    instructionSection = makeElement("section", "exercise-preview-instructions");
-    instructionSection.append(makeElement(
-      "h3",
-      "",
-      instructionsFirst ? "Step-by-step instructions" : "How to Perform"
-    ));
+  if (fullDetails && exercise.instructions?.length) {
+    const section = makeElement("section", "exercise-preview-instructions");
+    section.append(makeElement("h3", "", "Step-by-step instructions"));
     const steps = makeElement("ol");
-    exercise.instructions.forEach((instruction) => {
+    for (const instruction of exercise.instructions) {
       steps.append(makeElement("li", "", instruction));
-    });
-    instructionSection.append(steps);
-    if (instructionsFirst) details.append(instructionSection);
+    }
+    section.append(steps);
+    details.append(section);
   }
 
   const stats = makeElement("dl", "exercise-preview-stats");
@@ -468,86 +458,105 @@ function populateExercisePreview(container, exercise, titleId, instructionsFirst
         : "None required"
     );
   }
-  if (Number.isFinite(exercise.rest_seconds) && exercise.rest_seconds > 0) {
+  if (fullDetails && Number.isFinite(exercise.rest_seconds) && exercise.rest_seconds > 0) {
     addFact("Rest between sets", `${exercise.rest_seconds} sec`);
   }
   if (facts.children.length) details.append(facts);
 
-  if (instructionSection && !instructionsFirst) details.append(instructionSection);
+  if (!fullDetails && exercise.instructions?.length) {
+    details.append(makeElement("p", "exercise-preview-cue", exercise.instructions[0]));
+  }
 
   preview.append(details);
   container.replaceChildren(preview);
 }
 
-const exercisePreviewHoverQuery = window.matchMedia("(hover: hover) and (pointer: fine)");
+const exercisePreviewHoverQuery = matchMedia("(min-width: 641px) and (hover: hover) and (pointer: fine)");
 let activeExercisePreviewTrigger = null;
 let exercisePreviewReturnFocus = null;
+let previewOpenTimer;
+let previewCloseTimer;
 
 function closeExerciseHoverPreview() {
+  clearTimeout(previewOpenTimer);
+  clearTimeout(previewCloseTimer);
+  hideExerciseHoverPreview();
+}
+
+function hideExerciseHoverPreview() {
+  if (exerciseHoverPreview.hidden) return;
+  activeExercisePreviewTrigger?.removeAttribute("aria-describedby");
+  activeExercisePreviewTrigger = null;
   exerciseHoverPreview.classList.remove("is-visible");
   exerciseHoverPreview.setAttribute("aria-hidden", "true");
   exerciseHoverPreview.hidden = true;
   exerciseHoverPreviewContent.replaceChildren();
-  activeExercisePreviewTrigger = null;
 }
 
-function positionExerciseHoverPreview() {
-  if (exerciseHoverPreview.hidden || !activeExercisePreviewTrigger) return;
-
-  const anchor = activeExercisePreviewTrigger.getBoundingClientRect();
-  const panel = exerciseHoverPreview.getBoundingClientRect();
-  const padding = 12;
-  const gap = 14;
-  const maxLeft = Math.max(padding, window.innerWidth - panel.width - padding);
-  const maxTop = Math.max(padding, window.innerHeight - panel.height - padding);
-  let left = anchor.right + gap;
-
-  if (left + panel.width > window.innerWidth - padding) {
-    left = anchor.left - panel.width - gap;
+function positionExerciseHoverPreview(card) {
+  const anchor = card.getBoundingClientRect();
+  const panel = exerciseHoverPreview;
+  const margin = 12;
+  const gap = 10;
+  const right = document.documentElement.clientWidth - margin;
+  const bottom = window.innerHeight - margin;
+  const width = panel.offsetWidth;
+  let left;
+  let top = Math.max(margin, anchor.top);
+  if (anchor.right + gap + width <= right) {
+    left = anchor.right + gap;
+  } else if (anchor.left - gap - width >= margin) {
+    left = anchor.left - gap - width;
+  } else {
+    // Wide workout rows can occupy the entire column.
+    const above = anchor.top - margin - gap;
+    const below = bottom - anchor.bottom - gap;
+    const room = Math.max(above, below);
+    if (room < 175) return false;
+    panel.style.setProperty("--preview-space", room + "px");
+    left = Math.min(right - width, Math.max(margin, anchor.left + (anchor.width - width) / 2));
+    top = below >= above ? anchor.bottom + gap : anchor.top - gap - panel.offsetHeight;
   }
-  if (left < padding || left > maxLeft) {
-    left = Math.min(
-      maxLeft,
-      Math.max(padding, anchor.left + (anchor.width - panel.width) / 2)
-    );
-  }
-
-  let top = anchor.top;
-  if (top + panel.height > window.innerHeight - padding) {
-    top = anchor.bottom - panel.height;
-  }
-  top = Math.min(maxTop, Math.max(padding, top));
-  exerciseHoverPreview.style.left = `${left}px`;
-  exerciseHoverPreview.style.top = `${top}px`;
+  panel.style.left = left + "px";
+  panel.style.top = Math.max(margin, Math.min(top, bottom - panel.offsetHeight)) + "px";
+  return true;
 }
 
-function showExerciseHoverPreview(trigger, exercise) {
-  if (exercisePreviewDialog.open) return;
-  activeExercisePreviewTrigger = trigger;
-  exerciseHoverPreview.hidden = false;
-  exerciseHoverPreview.setAttribute("aria-hidden", "false");
-  exerciseHoverPreview.setAttribute(
-    "aria-label",
-    `${exercise.name} exercise preview`
-  );
-  populateExercisePreview(
-    exerciseHoverPreviewContent,
-    exercise,
-    "exercise-hover-preview-title"
-  );
-  positionExerciseHoverPreview();
-  exerciseHoverPreview.getBoundingClientRect();
-  exerciseHoverPreview.classList.add("is-visible");
-}
-
-function updateExerciseHoverPreviewPosition() {
-  if (exerciseHoverPreview.hidden || !activeExercisePreviewTrigger) return;
-  if (!activeExercisePreviewTrigger.matches(":hover")) {
-    closeExerciseHoverPreview();
+function scheduleExercisePreview(card, exercise) {
+  if (!exercisePreviewHoverQuery.matches || exercisePreviewDialog.open) return;
+  clearTimeout(previewOpenTimer);
+  if (card === activeExercisePreviewTrigger) {
+    clearTimeout(previewCloseTimer);
     return;
   }
-  positionExerciseHoverPreview();
+  previewOpenTimer = setTimeout(() => {
+    if (!card.isConnected || !card.getClientRects().length || document.querySelector("dialog[open]")) return;
+    closeExerciseHoverPreview();
+    populateExercisePreview(exerciseHoverPreviewContent, exercise, "exercise-hover-preview-title");
+    exerciseHoverPreview.style.removeProperty("--preview-space");
+    exerciseHoverPreview.hidden = false;
+    if (!positionExerciseHoverPreview(card)) return closeExerciseHoverPreview();
+    activeExercisePreviewTrigger = card;
+    card.setAttribute("aria-describedby", "exercise-hover-preview-content");
+    exerciseHoverPreview.setAttribute("aria-hidden", "false");
+    exerciseHoverPreview.setAttribute("aria-label", exercise.name + " exercise preview");
+    exerciseHoverPreview.classList.add("is-visible");
+  }, 300);
 }
+
+function leaveExercisePreview() {
+  clearTimeout(previewOpenTimer);
+  clearTimeout(previewCloseTimer);
+  // Allow crossing the gutter without cancelling a new card's pending preview.
+  previewCloseTimer = setTimeout(hideExerciseHoverPreview, 180);
+}
+
+exerciseHoverPreview.addEventListener("pointerenter", () => {
+  clearTimeout(previewCloseTimer);
+  clearTimeout(previewOpenTimer);
+});
+exerciseHoverPreview.addEventListener("pointerleave", leaveExercisePreview);
+exercisePreviewHoverQuery.addEventListener("change", closeExerciseHoverPreview);
 
 function openExercisePreviewDialog(trigger, exercise) {
   closeExerciseHoverPreview();
@@ -574,13 +583,13 @@ function attachExercisePreview(card, exercise) {
   card.setAttribute("aria-label", `Open exercise preview for ${exercise.name}`);
 
   card.addEventListener("pointerenter", (event) => {
-    if (exercisePreviewHoverQuery.matches && event.pointerType !== "touch") {
-      showExerciseHoverPreview(card, exercise);
-    }
+    if (event.pointerType === "mouse") scheduleExercisePreview(card, exercise);
   });
-  card.addEventListener("pointerleave", () => {
-    if (exercisePreviewHoverQuery.matches) closeExerciseHoverPreview();
+  card.addEventListener("pointerleave", leaveExercisePreview);
+  card.addEventListener("focus", () => {
+    if (!exercisePreviewReturnFocus && card.matches(":focus-visible")) scheduleExercisePreview(card, exercise);
   });
+  card.addEventListener("blur", closeExerciseHoverPreview);
   card.addEventListener("click", () => {
     if (!exercisePreviewDialog.open) openExercisePreviewDialog(card, exercise);
   });
@@ -608,16 +617,13 @@ document.addEventListener("keydown", (event) => {
     exercisePreviewDialog.close();
     return;
   }
-  if (
-    event.key === "Escape"
-    && !exercisePreviewDialog.open
-    && !exerciseHoverPreview.hidden
-  ) {
-    closeExerciseHoverPreview();
-  }
+  if (event.key === "Escape") closeExerciseHoverPreview();
 });
-window.addEventListener("resize", updateExerciseHoverPreviewPosition);
-window.addEventListener("scroll", updateExerciseHoverPreviewPosition, true);
+window.addEventListener("resize", closeExerciseHoverPreview);
+window.addEventListener("blur", closeExerciseHoverPreview);
+window.addEventListener("scroll", event => {
+  if (!exerciseHoverPreview.contains(event.target)) closeExerciseHoverPreview();
+}, true);
 
 const el = id => document.getElementById(id);
 let clockState = null;
@@ -743,9 +749,15 @@ playerAudio.onSpeech = (event, instruction) => {
   }
 };
 
+// Persist whole seconds as before, but don't add a partial second on each pause.
+const pausedMillis = new WeakMap();
 function freezeClock(stopAudio = true) {
   clockGeneration++;
-  if (deadline && clockState) clockState.remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  if (deadline && clockState) {
+    const ms = Math.max(0, deadline - Date.now());
+    clockState.remaining = Math.ceil(ms / 1000);
+    pausedMillis.set(clockState, ms);
+  }
   deadline = 0;
   clearInterval(stepTimer);
   if (stopAudio) playerAudio.pause();
@@ -905,7 +917,9 @@ function runClock() {
     !workoutSteps.some(s => s.exercise.id === step.exercise.id && completedWorkoutSteps.has(s.key));
   if (clockState.phase === "Workout" && needsSetup && !playerAudio.speaking) speakSetup(step);
   startedClocks.add(clockState);
-  deadline = Date.now() + clockState.remaining * 1000;
+  const ms = pausedMillis.get(clockState);
+  deadline = Date.now() + (Math.ceil(ms / 1000) === clockState.remaining ? ms : clockState.remaining * 1000);
+  pausedMillis.delete(clockState);
   playerAudio.start();
   playerAudio.cue();
   if (clockState.phase === "Get Ready") {
@@ -934,6 +948,7 @@ el("start-now").onclick = () => {
   void clockExpired();
 };
 el("clock-toggle").onclick = async () => {
+  if (clockSaving || workoutProgressSaving) return;
   if (deadline) {
     freezeClock();
     paintClock();
@@ -1061,78 +1076,18 @@ function renderWorkoutProgress() {
   renderWorkoutStepCarousel();
 }
 
-function createExerciseThumbnail(exercise, mediaClass, placeholderClass) {
-  if (!exercise.media_url) {
-    return makeElement("div", placeholderClass, "Demo coming soon");
-  }
-  if (exercise.media_type !== "gif" && exercise.media_type !== "mp4") {
-    return createExerciseMedia(
-      exercise,
-      mediaClass,
-      placeholderClass,
-      false,
-      false
-    );
-  }
-
-  const thumbnail = makeElement("img", mediaClass);
-  thumbnail.alt = `${exercise.name} demonstration preview`;
-  let framePromise = workoutThumbnailFrames.get(exercise.media_url);
-  if (!framePromise) {
-    framePromise = new Promise((resolve, reject) => {
-      const isVideo = exercise.media_type === "mp4";
-      const source = isVideo ? document.createElement("video") : new Image();
-      source.addEventListener(isVideo ? "loadeddata" : "load", () => {
-        const width = isVideo ? source.videoWidth : source.naturalWidth;
-        const height = isVideo ? source.videoHeight : source.naturalHeight;
-        if (!width || !height) {
-          reject(new Error(`Could not read thumbnail dimensions for ${exercise.name}.`));
-          return;
-        }
-
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const context = canvas.getContext("2d");
-        if (!context) {
-          reject(new Error("Could not create a canvas to capture the exercise thumbnail."));
-          return;
-        }
-
-        try {
-          context.drawImage(source, 0, 0, width, height);
-          resolve({ src: canvas.toDataURL("image/png"), isPortrait: height > width });
-        } catch (error) {
-          reject(error);
-        } finally {
-          if (isVideo) {
-            source.pause();
-            source.removeAttribute("src");
-            source.load();
-          }
-        }
-      }, { once: true });
-      source.addEventListener("error", () => {
-        reject(new Error(`Could not load thumbnail media for ${exercise.name}.`));
-      }, { once: true });
-      if (isVideo) {
-        source.muted = true;
-        source.preload = "auto";
-        source.playsInline = true;
-      }
-      source.src = exercise.media_url;
-      if (isVideo) source.load();
-    });
-    workoutThumbnailFrames.set(exercise.media_url, framePromise);
-  }
-
-  framePromise.then(({ src, isPortrait }) => {
-    thumbnail.src = src;
-    thumbnail.classList.toggle("is-portrait", isPortrait);
-  }).catch((error) => {
-    console.error(`Unable to create a static thumbnail for ${exercise.name}.`, error);
+function createExerciseThumbnail(exercise, mediaClass) {
+  const frame = makeElement("div", mediaClass + " exercise-cover");
+  const image = makeElement("img");
+  image.loading = "lazy";
+  image.decoding = "async";
+  image.alt = ""; // Adjacent heading identifies the exercise.
+  image.addEventListener("error", () => {
+    frame.textContent = "Cover unavailable";
   });
-  return thumbnail;
+  image.src = `/static/illustrations/exercises/exercise-${exercise.id}.webp`;
+  frame.append(image);
+  return frame;
 }
 
 function renderWorkoutStepCarousel() {
@@ -1151,8 +1106,7 @@ function renderWorkoutStepCarousel() {
 
     thumbnail.append(createExerciseThumbnail(
       step.exercise,
-      "workout-step-thumbnail-media",
-      "workout-step-thumbnail-placeholder"
+      "workout-step-thumbnail-media"
     ));
     const details = makeElement("span", "workout-step-thumbnail-details");
     details.append(
@@ -1226,6 +1180,8 @@ function renderActiveWorkout(workout) {
     return;
   }
 
+  if (currentWorkoutSessionId !== workout.session_id)
+    el("how-to").open = !matchMedia("(max-width: 700px)").matches;
   currentGoal = workout.goal;
   currentLevel = workout.level;
   currentEquipment = workout.equipment;
@@ -1359,7 +1315,7 @@ function promptToReplaceWorkout(action, workout, sessionId = null) {
 function renderExercise(exercise) {
   const card = makeElement("article", "exercise-card");
   card.dataset.exerciseId = String(exercise.id);
-  card.append(createExerciseMedia(exercise));
+  card.append(createExerciseThumbnail(exercise, "exercise-media"));
 
   const content = makeElement("div", "exercise-content");
   const heading = makeElement("div", "exercise-top");
@@ -1577,10 +1533,12 @@ async function completeSet(fromTimer) {
     await saveProgress(workoutSteps[currentWorkoutStepIndex].key, false, null, interval);
     if (interval && !workoutSheet.hidden) {
       // No workout clock runs during this acknowledgment. Rest starts at its full duration.
+      el("clock-card").inert = true;
       el("set-saved").hidden = false;
       try {
         await new Promise(resolve => setTimeout(resolve, 950));
       } finally {
+        el("clock-card").inert = false;
         el("set-saved").hidden = true;
       }
     }
@@ -2115,8 +2073,7 @@ function renderLibraryExercise(exercise) {
   card.dataset.exerciseId = String(exercise.id);
   card.append(createExerciseThumbnail(
     exercise,
-    "library-exercise-media",
-    "library-exercise-placeholder"
+    "library-exercise-media"
   ));
   card.append(makeElement("h3", "library-exercise-title", exercise.name));
   const requiredEquipment = exercise.equipment.length
