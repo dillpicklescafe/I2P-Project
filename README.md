@@ -5,19 +5,16 @@
 
 ### Your best self starts when you lock in.
 
-**Intelligent Training · Personalized Workouts · Meaningful Progress**
+**Python-Powered Fitness Intelligence**
 
-An AI-powered exercise coaching and fitness tracking platform designed to make every workout count.
+Personalized Training · Intelligent Algorithms · Interactive Coaching
 
-![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![Flask](https://img.shields.io/badge/Flask-101322?style=for-the-badge&logo=flask&logoColor=white)
-![SQLite](https://img.shields.io/badge/SQLite-60A5FA?style=for-the-badge&logo=sqlite&logoColor=white)
-![JavaScript](https://img.shields.io/badge/JavaScript-A78BFA?style=for-the-badge&logo=javascript&logoColor=white)
-![MediaPipe](https://img.shields.io/badge/MediaPipe-67E8F9?style=for-the-badge&logoColor=black)
+![Python](https://img.shields.io/badge/PYTHON-POWERED-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![Algorithms](https://img.shields.io/badge/ALGORITHMS-PERSONALIZATION-A78BFA?style=for-the-badge)
+![Computer Vision](https://img.shields.io/badge/COMPUTER_VISION-COACHING-67E8F9?style=for-the-badge)
+![UI/UX](https://img.shields.io/badge/UI%2FUX-GLASSMORPHISM-818CF8?style=for-the-badge)
 
 *Every drop of sweat is an investment in yourself.*
-
-[Overview](#overview) · [Features](#core-features) · [Technology](#technology-stack) · [Installation](#getting-started) · [Testing](#testing-and-validation)
 
 </div>
 
@@ -25,22 +22,26 @@ An AI-powered exercise coaching and fitness tracking platform designed to make e
 
 ## Overview
 
-**LockIn** is an intelligent fitness platform that combines personalized workout planning, computer vision-assisted exercise coaching, interactive workout guidance, and progress tracking into one unified experience.
+**LockIn** is a Python-powered intelligent fitness platform that combines algorithmic workout generation, personalized exercise recommendations, computer vision-assisted coaching, interactive workout guidance, and progress analytics.
 
-Built with Python, Flask, SQLite, and modern web technologies, LockIn transforms traditional workout routines into personalized, structured, and engaging fitness experiences.
+Developed as an Introduction to Programming project at National Tsing Hua University, LockIn demonstrates how fundamental programming concepts and computational problem-solving can be applied to real-world fitness challenges.
 
-Rather than simply recording workouts, LockIn helps users plan, perform, manage, and reflect on their fitness journey.
+Our goal is to transform user preferences into structured, personalized, and engaging workout experiences through intelligent programming logic.
 
-### Our Mission
+---
 
-To make structured fitness more accessible, personalized, engaging, and sustainable through intelligent technology and thoughtful user experience design.
+## The Problem
 
-### Why LockIn?
+Traditional fitness applications often present several challenges:
 
-- Personalized instead of generic.
-- Interactive instead of passive.
-- Integrated instead of fragmented.
-- Experience-driven instead of purely functional.
+- Generic workout routines.
+- Limited personalization.
+- Difficulty maintaining consistency.
+- Complicated workout planning.
+- Fragmented exercise tracking.
+- Lack of interactive guidance.
+
+LockIn addresses these challenges by combining intelligent algorithms with an intuitive and immersive user experience.
 
 ---
 
@@ -48,58 +49,185 @@ To make structured fitness more accessible, personalized, engaging, and sustaina
 
 | Feature | Description |
 |---|---|
-| Intelligent Workout Planner | Generates structured workout plans based on individual preferences and constraints. |
-| LockIn Coach V5 Beta | Camera-based movement counting and hold-time tracking using computer vision. |
-| Interactive Focus Mode | Guided workout sessions with timers, instructions, recovery periods, and exercise transitions. |
-| Exercise Library | Searchable exercise catalog with equipment, target, difficulty, and goal filters. |
-| Workout Management | Save, resume, swap, and repeat workout sessions. |
-| Progress Analytics | Weekly and monthly workout activity visualization. |
-| Workout Audio | Guided instructions, music playback, and sound effects. |
-| Personalized Profiles | Account-based workout history, preferences, and profile photos. |
-| Immersive UI/UX | Futuristic glassmorphism interfaces, animated backgrounds, and customizable themes. |
-| LockIn Mascot | A dedicated brand character that strengthens the platform's visual identity. |
+| Intelligent Workout Generator | Python-based personalized workout generation. |
+| Exercise Recommendation | Constraint-based exercise filtering and selection. |
+| Smart Exercise Swap | Compatible exercise replacement logic. |
+| LockIn Coach V5 Beta | Computer vision-assisted movement tracking. |
+| Interactive Focus Mode | Structured workout execution and recovery management. |
+| Workout Persistence | Save, resume, and repeat workout sessions. |
+| Progress Analytics | Weekly and monthly workout activity summaries. |
+| Workout Audio | Guided instructions, music, and sound effects. |
+| Personalized Profiles | Individual accounts, profile photos, and workout history. |
+| Immersive UI/UX | Futuristic glassmorphism and interactive animations. |
+| LockIn Mascot | A distinctive character representing the LockIn brand. |
 
 ---
 
-## Intelligent Workout Planning
+## Python Programming and Algorithms
 
-LockIn generates personalized workout routines using Python-based planning logic.
+Python serves as the computational foundation of LockIn.
 
-### Personalization Parameters
+The project applies programming fundamentals to exercise selection, personalized planning, workout scheduling, session management, data processing, and audio generation.
 
-Users can customize their workouts according to:
+### 1. Constraint-Based Workout Generation
 
-- Fitness goals.
-- Maximum exercise difficulty.
+The workout generator constructs personalized exercise routines according to user-defined constraints.
+
+**Input parameters:**
+
+- Fitness goal.
+- Maximum difficulty.
 - Available equipment.
 - Workout duration.
-- Exercise sequence preferences.
+- Preferred exercise sequence.
 
-### Planning Logic
+**Algorithmic process:**
 
-The workout planner evaluates exercise compatibility based on the selected constraints and constructs a structured workout schedule.
+1. Receive user preferences.
+2. Retrieve exercises from the exercise catalog.
+3. Filter incompatible exercises.
+4. Evaluate equipment and difficulty requirements.
+5. Consider workout goals and time constraints.
+6. Select suitable exercises.
+7. Construct a structured workout schedule.
+8. Return the personalized workout plan.
 
-The system:
+The planner attempts to include three distinct movements per selected equipment item when feasible.
 
-1. Collects user preferences.
-2. Filters compatible exercises from the catalog.
-3. Evaluates equipment, difficulty, goal, and time constraints.
-4. Attempts to include three distinct movements per selected equipment item when feasible.
-5. Organizes exercises into sets and recovery intervals.
-6. Generates a preview before the workout begins.
+### 2. Exercise Filtering and Recommendation
 
-Users can select between two exercise sequencing strategies:
+The recommendation logic narrows the exercise catalog according to:
 
-- **Same Exercise:** Complete consecutive sets of the same movement.
-- **Alternate Exercises:** Switch between movements throughout the workout.
+- Equipment compatibility.
+- Exercise difficulty.
+- Fitness objectives.
+- Target areas.
+- Search criteria.
+- Available workout time.
 
-The intelligent **Swap** feature searches for alternative exercises that remain compatible with the original workout requirements.
+This demonstrates the practical application of conditional logic, iteration, collections, and constraint-based selection.
+
+### 3. Exercise Sequencing
+
+LockIn supports two workout sequencing strategies:
+
+**Same Exercise**
+
+Complete consecutive sets of the same exercise before continuing to another movement.
+
+**Alternate Exercises**
+
+Switch between movements throughout the workout schedule.
+
+The sequencing logic organizes exercises, sets, preparation periods, and recovery intervals into a structured training experience.
+
+### 4. Intelligent Exercise Replacement
+
+The Smart Swap feature searches for alternative exercises that remain compatible with the original workout constraints.
+
+The replacement process considers:
+
+- Fitness goal.
+- Equipment availability.
+- Maximum difficulty.
+- Time budget.
+
+This allows users to modify their workouts without rebuilding the entire plan.
+
+### 5. Workout Session Management
+
+LockIn manages workout information throughout the session lifecycle.
+
+Supported operations include:
+
+- Creating workout sessions.
+- Saving workout progress.
+- Restoring unfinished sessions.
+- Recording completed workouts.
+- Repeating previous routines.
+- Managing historical workout information.
+
+Saved sessions allow users to continue their workouts from the latest recorded checkpoint.
+
+### 6. Workout Data Processing
+
+Workout information is processed into meaningful activity summaries.
+
+Available analytics include:
+
+- Daily workout totals.
+- Weekly activity.
+- Monthly activity.
+- Year-to-date activity.
+- Completed workout history.
+
+These features demonstrate data organization, aggregation, and transformation into user-friendly information.
+
+### 7. Python Audio Generation
+
+LockIn includes three original instrumental soundtracks generated entirely using Python:
+
+- Morning Steps.
+- Easy Current.
+- Night Walk.
+
+The compositions were generated using:
+
+- Sine-wave synthesis.
+- Locally authored note sequences.
+- Melody and bass patterns.
+- Sustained chords.
+- PCM audio generation.
+
+Each track uses 16 kHz mono PCM audio.
+
+No external samples, downloaded compositions, or third-party recordings were used.
+
+This demonstrates an additional application of Python in computational audio generation.
+
+---
+
+## Programming Concepts Applied
+
+| Programming Concept | Application in LockIn |
+|---|---|
+| Variables and Data Types | Workout preferences, durations, exercise information, and session data. |
+| Conditional Statements | Exercise eligibility and constraint evaluation. |
+| Loops and Iteration | Catalog filtering and workout construction. |
+| Functions | Reusable planning and data-processing operations. |
+| Lists and Dictionaries | Exercise collections and structured workout information. |
+| Algorithms | Exercise recommendation, selection, and sequencing. |
+| Data Persistence | Saving user information and workout records. |
+| Data Aggregation | Weekly and monthly activity summaries. |
+| Modular Programming | Separation of planning, session management, and application functionality. |
+| Automated Testing | Verification of application behavior and algorithm correctness. |
+| Computational Audio | Original synthesized music generation. |
+
+---
+
+## Computational Workflow
+
+```mermaid
+flowchart TD
+    A[User Preferences] --> B[Python Workout Logic]
+    B --> C[Exercise Catalog]
+    C --> D[Constraint-Based Filtering]
+    D --> E[Exercise Selection]
+    E --> F[Workout Sequencing]
+    F --> G[Personalized Workout Plan]
+    G --> H[Interactive Workout Session]
+    H --> I[Workout Records]
+    I --> J[Data Processing]
+    J --> K[Progress Analytics]
+```
+
+The system transforms individual preferences into personalized workout schedules and converts recorded activity into meaningful fitness insights.
 
 ---
 
 ## LockIn Coach V5 Beta
 
-LockIn Coach introduces computer vision-assisted exercise practice directly within the browser.
+LockIn Coach introduces computer vision-assisted exercise practice.
 
 ### Supported Exercises
 
@@ -109,328 +237,172 @@ LockIn Coach introduces computer vision-assisted exercise practice directly with
 | Squat | Observed movement cycles |
 | Plank | Hold duration |
 
-### How It Works
+The coaching system uses MediaPipe Pose Landmarker to observe body landmarks and track exercise movement.
 
-1. Sign in to LockIn on an HTTPS-enabled instance.
-2. Open LockIn Coach.
-3. Select an exercise.
-4. Enable camera access.
-5. Begin practice.
-6. Review observed movement counts or hold duration.
-7. Save the session with optional adjustments and notes.
+### Privacy
 
-### Computer Vision
+Camera frames and pose landmarks are processed locally within the browser.
 
-LockIn Coach uses MediaPipe Tasks Vision and the Pose Landmarker Lite model to process body landmarks and observe exercise movements.
+Saved coaching sessions contain movement counts, durations, manual adjustments, and optional notes.
 
-Camera frames and pose landmarks remain within the browser, rather than being uploaded to the server.
+### Current Limitations
 
-Saved coaching records contain:
-
-- Movement counts.
-- Exercise durations.
-- Manual adjustments.
-- Optional user notes.
-
-### Beta Limitations
-
-Coach V5 is currently under active development.
-
-- Movement detection accuracy is still being evaluated.
-- Camera compatibility is being tested across desktop and mobile devices.
+- Movement detection accuracy is still being tested.
+- Camera compatibility is under evaluation.
 - Technique-specific corrections are currently disabled.
-- Higgsfield portraits, recorded voices, and lip-sync assets are pending.
-- Text feedback is displayed when additional coaching assets are unavailable.
+- Additional voice and visual coaching assets are pending.
+- Text feedback is available when additional assets are unavailable.
 
-LockIn Coach is a fitness assistance feature, not a replacement for professional exercise instruction.
+Computer vision processing runs in the browser and complements the Python-powered workout planning system.
 
 ---
 
 ## Interactive Workout Experience
 
-LockIn provides an immersive workout environment designed to reduce distractions and simplify exercise guidance.
+LockIn transforms generated workout plans into interactive training sessions.
 
 ### Focus Mode
 
-Focus Mode displays:
-
-- Current exercise.
-- Exercise instructions.
-- Active set and timer.
+- Exercise demonstrations and instructions.
+- Set and repetition information.
+- Workout timers.
 - Recovery intervals.
 - Preparation stages.
-- Upcoming workout steps.
+- Upcoming exercise previews.
 
-### Workout Continuation
+### Workout Controls
 
-**Automatic Mode**
+- Automatic and manual continuation.
+- Pause and resume.
+- Additional rest intervals.
+- Set skipping.
+- Exercise replacement.
+- Workout sequence overview.
+- Replayable instructions.
+- Fullscreen and wake lock where supported.
 
-Automatically progresses through scheduled exercise, recovery, and preparation intervals.
+Skipped sets are recorded separately from performed sets.
 
-**Manual Mode**
-
-Allows users to control repetition confirmation and workout continuation.
-
-### Interactive Controls
-
-- Add additional rest time.
-- Skip an exercise set.
-- Review the complete set list.
-- Replay exercise instructions.
-- Pause and resume workout sessions.
-- Enable fullscreen where supported.
-- Configure keyboard shortcuts.
-- Enable wake lock where supported.
-
-Skipped sets are recorded separately from performed sets. Required recovery intervals remain part of the workout schedule.
-
-For repetition-based exercises, automatic timing uses an estimated pace. Timed intervals should not be interpreted as independently verified repetition counts.
+Automatic repetition-based timing uses an estimated pace rather than independently verified repetition counts.
 
 ---
 
-## Workout Management and Persistence
-
-LockIn supports flexible workout continuation across sessions.
+## Workout Management
 
 Users can:
 
 - Save unfinished workouts.
-- Resume previously saved sessions.
-- Continue from the latest saved checkpoint.
-- Repeat completed workout routines.
-- Review historical workout records.
+- Resume from saved checkpoints.
+- Repeat previous workout routines.
+- Review completed workout history.
 - End workouts with or without saving.
-- Submit optional post-workout feedback.
+- Provide optional workout feedback.
+- Access saved information from another browser connected to the same server.
 
 Restored workout timers open in a paused state.
-
-Account-owned data is stored persistently using SQLite, allowing users to sign in from another browser connected to the same server and access their saved information.
-
-Completed workouts are recorded in history through the workout completion flow.
 
 ---
 
 ## Progress Analytics
 
-LockIn transforms saved workout activity into understandable visual summaries.
+LockIn organizes workout information into accessible visual summaries.
 
-### Available Views
+The analytics interface provides:
 
-- Daily workout totals.
-- Weekly activity.
-- Monthly activity.
-- Year-to-date workout activity.
+- Daily activity totals.
+- Weekly workout summaries.
+- Monthly activity visualization.
+- Year-to-date activity.
 - Completed workout history.
-- Saved unfinished workouts.
+- Saved unfinished sessions.
 
-The tracker helps users understand their workout consistency and review their fitness activity over time.
-
----
-
-## Exercise Library
-
-The exercise library provides a structured collection of exercises with customizable filtering.
-
-### Filtering Options
-
-- Exercise search.
-- Fitness goal.
-- Target area.
-- Exercise difficulty.
-- Available equipment.
-
-Equipment filters match exercises using any selected equipment item and display the complete equipment requirements for each movement.
-
-The Low Bar equipment option refers to the sturdy low bar used for inverted-row exercises.
+The objective is to help users understand their activity patterns and maintain consistent exercise habits.
 
 ---
 
 ## Immersive Audio Experience
 
-LockIn integrates workout audio to create a more engaging training environment.
-
-### Audio Features
+LockIn supports:
 
 - Guided audio instructions.
 - Minimal audio mode.
 - Silent mode.
-- Background music playback.
+- Background music.
 - Workout sound effects.
 - Replayable exercise instructions.
 
-Guided audio uses instructions from the exercise catalog.
+The original Python-generated instrumental tracks are stored under `static/music/`.
 
-### Original Soundtracks
-
-LockIn includes three original synthesized instrumental tracks:
-
-| Track | File |
-|---|---|
-| Morning Steps | `static/music/morning-steps.wav` |
-| Easy Current | `static/music/easy-current.wav` |
-| Night Walk | `static/music/night-walk.wav` |
-
-The tracks were generated using Python with locally authored melody, bass, and chord patterns.
-
-Audio is produced as 16 kHz mono PCM without third-party samples, recordings, or downloaded compositions.
-
-These original tracks are provided for use and redistribution with LockIn.
-
-Additional music can be added under `static/music/` and registered in the `workoutTracks` configuration inside `static/workout-audio.js`.
-
-Only distribute music for which appropriate permissions are available.
+Additional authorized tracks can be registered through `workoutTracks` in `static/workout-audio.js`.
 
 ---
 
-## UI/UX Design Philosophy
+## UI/UX Design
 
-LockIn combines fitness functionality with a premium, futuristic visual experience.
+LockIn combines computational functionality with a futuristic and immersive visual identity.
 
-### Visual Identity
+### Design System
 
-The design system incorporates:
-
-- Glassmorphism and liquid-glass-inspired interfaces.
-- Translucent panels and layered surfaces.
+- Glassmorphism and liquid-glass aesthetics.
+- Translucent interface components.
 - Aurora-inspired backgrounds.
-- Futuristic visual elements.
-- Metallic-inspired branding.
-- Rounded interface components.
+- Metallic visual elements.
 - Modern typography.
-- A dedicated LockIn mascot.
+- Rounded glass panels.
+- Layered visual depth.
 - Consistent visual hierarchy.
+- LockIn mascot and brand identity.
 
-### Immersive Landing Page
+### Landing Page
 
-The public landing page features:
-
-- A cinematic opening experience.
+- Cinematic opening animation.
 - Canvas-based visual effects.
-- Animated orbital artwork.
-- Aurora backgrounds.
-- Scroll-driven interactions.
+- Animated orbital elements.
+- Aurora artwork.
 - Interactive product previews.
+- Scroll-driven animations.
 - Native scrolling.
+- Reduced-motion accessibility support.
 
-The opening can be skipped, and manual input can interrupt automatic scrolling.
+### Personalized Experience
 
-Reduced-motion preferences disable the opening and automatic scroll behavior.
+- Light and dark dashboard themes.
+- Personalized user profiles.
+- Profile photo customization.
+- Interactive workout controls.
+- Distraction-reduced Focus Mode.
 
-### Personalized Themes
+The public landing page maintains a consistent dark visual identity, while dashboard theme preferences are applied after signing in.
 
-The public landing page maintains a consistent dark visual identity.
+---
 
-After signing in, users can personalize their dashboard through available light and dark themes.
+## Technologies
 
-### Animation Technologies
+### Core Programming
 
-- GSAP.
-- ScrollTrigger.
+- Python.
+- Algorithmic problem-solving.
+- Constraint-based exercise selection.
+- Structured data processing.
+- Persistent workout management.
+- Computational audio synthesis.
+- Automated software testing.
+
+### Supporting Technologies
+
+- HTML.
+- CSS.
+- JavaScript.
+- MediaPipe Tasks Vision.
+- GSAP and ScrollTrigger.
 - Motion.
 - Canvas 2D.
-- CSS animations and transitions.
 
-The interface uses locally hosted Manrope typography.
-
----
-
-## Technology Stack
-
-| Layer | Technology |
-|---|---|
-| Backend | Python, Flask |
-| Database | SQLite |
-| Frontend | HTML, CSS, JavaScript |
-| Computer Vision | MediaPipe Tasks Vision |
-| Pose Estimation | Pose Landmarker Lite |
-| Animation | GSAP, ScrollTrigger, Motion |
-| Visual Effects | Canvas 2D, CSS |
-| Audio Generation | Python-generated PCM audio |
-| Typography | Manrope |
-| Testing | Python unittest, Chrome browser testing |
-| Version Control | Git, GitHub |
-
----
-
-## System Architecture
-
-```mermaid
-flowchart TD
-    A[User Interface] --> B[Flask Application]
-    B --> C[Python Workout Planner]
-    C --> D[Exercise Catalog]
-    C --> E[Personalized Workout Schedule]
-    E --> F[Interactive Workout Session]
-    F --> G[Workout Records]
-    G --> H[(SQLite Database)]
-    H --> I[Progress Analytics]
-
-    A --> J[LockIn Coach]
-    J --> K[Browser Camera]
-    K --> L[MediaPipe Pose Landmarker]
-    L --> M[Movement Counts and Hold Time]
-    M --> B
-
-    A --> N[Audio and Visual Experience]
-```
-
-The architecture separates workout planning, user interaction, browser-based movement processing, persistent storage, and progress visualization.
-
-Camera processing occurs locally in the browser. Saved coaching results are sent to the application for account-owned storage.
-
----
-
-## Data Storage and Privacy
-
-LockIn uses SQLite for persistent application data.
-
-Account-associated information includes:
-
-- User profile information.
-- Workout sessions.
-- Saved unfinished workouts.
-- Completed workout history.
-- Coaching session records.
-
-### Profile Photos
-
-Signed-in users can change or remove their profile photos.
-
-Uploaded photos are stored as 384 × 384 WebP images in:
-
-```text
-.lockin-profile-photos/
-```
-
-The default directory is located beside the SQLite database.
-
-A different private, writable directory can be configured using:
-
-```text
-LOCKIN_PROFILE_PHOTO_DIR
-```
-
-Profile photos should remain outside the public static directory.
-
-### Camera Privacy
-
-- Camera frames remain in the browser.
-- Pose landmarks remain in the browser.
-- Saved coaching records contain exercise results and optional notes.
-
-For hosted deployments, the database and profile photo directory should use persistent storage and be backed up together.
+Python provides the core workout planning and application logic, while supporting web technologies deliver the interactive user experience.
 
 ---
 
 ## Getting Started
-
-### Prerequisites
-
-- Python.
-- Git.
-- A modern web browser.
-- Chrome for optional browser testing.
-- A camera for LockIn Coach.
 
 ### 1. Clone the Repository
 
@@ -439,13 +411,13 @@ git clone https://github.com/dillpicklescafe/I2P-Project.git
 cd I2P-Project
 ```
 
-### 2. Install Dependencies
+### 2. Install Python Dependencies
 
 ```powershell
 py -m pip install -r requirements.txt
 ```
 
-### 3. Start the Application
+### 3. Run the Python Application
 
 ```powershell
 py app.py
@@ -457,46 +429,17 @@ Visit:
 
 http://127.0.0.1:8000
 
-Create an account or sign in to begin your workout journey.
+Create an account or sign in to start your fitness journey.
 
-For hosted camera-based coaching, use an HTTPS-enabled deployment.
-
----
-
-## Database Configuration
-
-The default database is:
-
-```text
-fitness_tracker.db
-```
-
-To use a different database location, configure the environment variable before starting the application.
-
-```powershell
-$env:LOCKIN_DATABASE = (Join-Path (Get-Location) 'fitness_tracker.db')
-py app.py
-```
-
-The database's parent directory must exist.
-
-Local development stores a generated signing key in the selected database.
-
-For hosted deployments:
-
-- Configure a stable signing secret through the hosting environment.
-- Enable HTTPS.
-- Use persistent database storage.
-- Preserve the private profile photo directory.
-- Back up application data regularly.
+Hosted camera-based coaching requires an HTTPS-enabled instance.
 
 ---
 
 ## Testing and Validation
 
-LockIn includes automated testing and benchmarking tools.
+LockIn includes automated Python tests to verify application functionality and workout planning behavior.
 
-### Unit and Integration Tests
+### Unit and Integration Testing
 
 ```powershell
 py -m unittest discover -v
@@ -508,141 +451,91 @@ py -m unittest discover -v
 py test_browser.py
 ```
 
-### Performance Benchmark
+### Algorithm Benchmarking
 
 ```powershell
 py benchmark.py
 ```
 
-Unit and integration tests use temporary databases.
+The benchmark evaluates the exercise catalog directly and outputs results in JSON format.
 
-The optional browser test uses Chrome with temporary browser profiles. If required, configure `CHROME_BIN` with the full path to the Chrome executable.
+Automated tests use temporary data storage to avoid modifying existing user information.
 
-The benchmark uses the exercise catalog directly and outputs JSON results.
-
-No additional Python packages beyond the application requirements are needed for these checks.
+The optional browser test uses Chrome with temporary browser profiles.
 
 ---
 
 ## Future Development
 
-LockIn is designed as an evolving fitness technology platform.
+Potential future improvements include:
 
-Potential development directions include:
-
-- Improved computer vision accuracy.
-- Exercise technique feedback.
-- Enhanced personalized workout recommendations.
+- More advanced personalization algorithms.
 - Expanded exercise recognition.
-- More advanced progress analytics.
+- Improved movement detection accuracy.
+- Exercise technique feedback.
 - Adaptive workout audio.
+- Enhanced progress analytics.
 - Additional mascot interactions.
-- Improved mobile optimization.
 - Wearable device integration.
 - Community fitness challenges.
 
-These items represent future development opportunities and are not necessarily implemented in the current release.
+These represent future development opportunities rather than guaranteed current functionality.
 
 ---
 
-## Credits and Licensing
+## Credits and Attribution
+
+LockIn includes locally authored artwork, original Python-generated music, and third-party technologies.
 
 ### Computer Vision
 
-LockIn Coach uses:
-
-- MediaPipe Tasks Vision `0.10.22-rc.20250304`.
+- MediaPipe Tasks Vision 0.10.22-rc.20250304.
 - Google Pose Landmarker Lite float16, version 1.
+- Apache 2.0 licensing information is included under `static/coach/runtime/`.
 
-MediaPipe is distributed under Apache 2.0.
+[BlazePose Model Card](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20BlazePose%20GHUM%203D.pdf)
 
-The bundled model SHA-256 checksum is:
-
-```text
-59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a
-```
-
-Model information:
-
-[BlazePose GHUM 3D Model Card](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20BlazePose%20GHUM%203D.pdf)
-
-Relevant license files are included under:
-
-```text
-static/coach/runtime/
-```
-
-### Interface Assets
+### Interface
 
 - Manrope — SIL Open Font License.
-- GSAP and ScrollTrigger — version 3.13.0.
-- Motion — version 12.23.12.
+- GSAP and ScrollTrigger 3.13.0.
+- Motion 12.23.12.
 
 [GSAP Standard License](https://gsap.com/standard-license)
 
-Manrope and Motion licensing information is included alongside their local assets.
+### Original Assets
 
-### Original Artwork
-
-The 14 workout goal illustrations are original abstract SVG artwork authored for LockIn and supplied for redistribution with the project.
-
-They are located under:
-
-```text
-static/workout-focus/
-```
-
-Previously replaced teammate photographs remain in shared Git history under commit `b4754b0`. Repository history was not rewritten.
-
-### Exercise Media
-
-Exercise media attribution is available in:
-
-[RepDB Attribution](REPDB_ATTRIBUTION.md)
-
-### Original Music
-
-The three bundled instrumental tracks are original Python-generated compositions created for LockIn.
+- Fourteen original workout goal illustrations.
+- Three original Python-generated instrumental soundtracks.
 
 Third-party assets remain subject to their respective licensing terms.
 
----
-
-## Developer Documentation
+### Additional Documentation
 
 - [Workout Planner Member Guide](MEMBER1_GUIDE.md)
 - [Exercise Media Attribution](REPDB_ATTRIBUTION.md)
 
-Coach V5 creates its account-owned SQLite table when its records endpoint is first accessed.
-
-Continue using the configured persistent SQLite database when updating the application.
-
-Coach V4.2 rollback reference:
-
-```text
-66372fcac2132fba2be7fcf9c9282a9855ebd89d
-```
-
 ---
 
-## About the Project
+## Academic Project
 
-LockIn was developed as an Introduction to Programming team project at **National Tsing Hua University (NTHU)**.
+**National Tsing Hua University**
 
-The project brings together:
+Introduction to Programming — Final Team Project
 
-- Python programming.
-- Algorithmic workout planning.
-- Database management.
-- Full-stack web development.
-- Computer vision.
+LockIn demonstrates the practical application of:
+
+- Python programming fundamentals.
+- Algorithm development.
+- Computational thinking.
+- Structured problem-solving.
+- Data processing.
+- Software engineering.
+- Automated testing.
 - Human-computer interaction.
-- UI/UX design.
-- Audio programming.
-- Software testing.
-- Collaborative software engineering.
+- Collaborative development.
 
-LockIn explores how intelligent software and thoughtful design can make everyday fitness more accessible and engaging.
+Through LockIn, we aim to demonstrate that Python is not limited to solving textbook programming exercises. It can also serve as the foundation of an intelligent, interactive, and meaningful real-world product.
 
 ---
 
@@ -652,8 +545,9 @@ LockIn explores how intelligent software and thoughtful design can make everyday
 
 **Smarter training. Stronger habits. A better you.**
 
-Built with purpose, powered by technology, designed for progress.
+Powered by Python. Designed for progress.
 
 **LOCKIN © 2026**
 
 </div>
+
