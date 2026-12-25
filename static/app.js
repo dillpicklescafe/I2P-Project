@@ -1120,8 +1120,16 @@ function renderWorkoutProgress() {
   renderWorkoutStepCarousel();
 }
 
+const floorCovers = new Map([
+  [47, "prone"], [48, "prone"], [49, "prone"],
+  [92, "side-plank"], [99, "hollow"], [142, "kneeling"], [146, "supine"],
+  [150, "side-lying"], [154, "push-up"], [164, "seated"]
+]);
+
 function createExerciseThumbnail(exercise, mediaClass) {
   const frame = makeElement("div", mediaClass + " exercise-cover");
+  const pose = floorCovers.get(Number(exercise.id));
+  if (pose) frame.dataset.pose = pose;
   const image = makeElement("img");
   image.loading = "lazy";
   image.decoding = "async";
