@@ -85,6 +85,8 @@ const LockInAnalytics = (() => {
   function overview() {
     byId("stat-minutes").textContent = time(data.seconds);
     byId("stat-rate").textContent = rate(data.completion);
+    byId("stat-rate-detail").textContent = num(data.total_sessions) + " of " +
+      num(data.total_sessions + data.unfinished_sessions) + " sessions finished";
     byId("stat-streak").textContent = num(data.current) + (data.current === 1 ? " day" : " days");
     byId("stat-longest").textContent = "Best · " + data.longest + " days";
     byId("stat-reps").textContent = num(data.total_reps);
@@ -347,7 +349,7 @@ const LockInAnalytics = (() => {
 
 
   function sessionLabel(row) {
-    return dateLabel(row.date)+" · "+row.name+(row.finished ? "" : " · Unfinished");
+    return dateLabel(row.date)+" · "+row.name+(row.finished ? " · Finished" : " · Unfinished");
   }
   function showSession() {
     const row = data.execution[Number(picker.value)];
@@ -363,8 +365,8 @@ const LockInAnalytics = (() => {
     const gauge = element("div",rate(overall.percent),"metric-gauge");
     gauge.style.setProperty("--amount", Math.min(100,overall.percent || 0)+"%");
     const label = element("div");
-    label.append(element("strong",overall.status),element("p",overall.target ?
-      num(overall.actual)+" of "+num(overall.target)+" planned sets" : "No set target saved"));
+    label.append(element("strong","Planned sets completed · "+overall.status),element("p",overall.target ?
+      num(overall.actual)+" of "+num(overall.target)+" planned sets completed" : "No set target saved"));
     summary.append(gauge,label);
     const history = element("div",null,"target-history");
     const pairs = data.execution.filter(r => r.overall.target);

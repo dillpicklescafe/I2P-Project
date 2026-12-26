@@ -7,7 +7,8 @@ from contextlib import closing
 from datetime import datetime
 from uuid import UUID
 from workout_analytics import awards
-from flask import jsonify, request, session, render_template, current_app
+from flask import jsonify, request, session, render_template, current_app, redirect, url_for
+from workout_storage import get_user_by_id
 
 
 PERSONAS = ("Alex", "Blaze", "Luna", "Ziggy", "Nova", "Mochi")
@@ -91,8 +92,13 @@ def valid(kind, data):
 
 def register_coach(app, authenticated):
     @app.get("/coach")
-    @authenticated
     def coach_home():
+        # HTML navigation should lead to the existing login UI, not an API error.
+        # Keep the API authentication decorator unchanged on all API endpoints.
+        user_id = session.get("user_id")
+        if not isinstance(user_id, int) or get_user_by_id(user_id, app.config["DATABASE"]) is None:
+            session.clear()
+            return redirect(url_for("home", _anchor="login")), 302, {"Cache-Control": "no-store"}
         token = session.setdefault("coach_context", secrets.token_urlsafe(24))
         return render_template("coach.html", coach_context=token), 200, {"Cache-Control": "no-store", "Permissions-Policy": "camera=(self), microphone=()"}
 

@@ -288,6 +288,28 @@ for (const cadence of [100, 280, 350]) {
   assert(total >= 30000 - cadence && total <= 30000,
     `30s plank at ${cadence}ms cadence: ${total}ms credited`);
 }
+// Reproduce the reported symptom: the clock already reads one second,
+// then the device slows down. Mixed fresh intervals must cross two seconds
+// without awarding any time for a stale interval or a flat pose.
+const irregularHold = new Analyzer(17);
+for (let t = 0; t <= 1000; t += 100)
+  irregularHold.frame(supportPose("forearm"), t, 640, 480, false);
+irregularHold.beginActive();
+let irregularTime = 1100;
+irregularHold.frame(supportPose("forearm"), irregularTime, 640, 480);
+let irregularTotal = 0;
+for (const dt of [200, 200, 200, 200, 200, 350, 280, 420, 110, 350]) {
+  irregularTime += dt;
+  const frame = irregularHold.frame(supportPose("forearm"), irregularTime, 640, 480);
+  assert.equal(frame.observedMs, dt, "fresh irregular frame intervals must count");
+  irregularTotal += frame.observedMs;
+  if (irregularTime === 2100) assert.equal(Math.floor(irregularTotal / 1000), 1);
+}
+assert(irregularTotal >= 2000, "verified plank must advance past the one-second freeze");
+irregularTime += 800;
+assert.equal(irregularHold.frame(supportPose("forearm"), irregularTime, 640, 480).observedMs, 0);
+irregularTime += 350;
+assert.equal(irregularHold.frame(supportPose("flat"), irregularTime, 640, 480).observedMs, 0);
 const flickerHold = new Analyzer(17);
 for (let t = 0; t <= 1000; t += 100) flickerHold.frame(supportPose("forearm"), t, 640, 480, false);
 flickerHold.beginActive();
