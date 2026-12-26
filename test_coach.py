@@ -29,8 +29,23 @@ class CoachStorageTests(unittest.TestCase):
         return self.clients[client].post("/api/coach", json=dict(id=self.key,kind=kind,op="put",revision=revision,data={**self.data,**changes}))
 
     def test_private_and_minimal(self):
-        self.assertEqual(self.app.test_client().get("/coach").status_code,401)
-        self.assertEqual(self.app.test_client().get("/api/coach").status_code,401)
+        guest = self.app.test_client()
+        page = guest.get("/coach")
+        self.assertEqual(page.status_code, 302)
+        self.assertEqual(page.location, "/#login")
+        self.assertEqual(page.headers["Cache-Control"], "no-store")
+        for path in ("/api/coach", "/api/coach/context"):
+            denied = guest.get(path)
+            self.assertEqual(denied.status_code, 401)
+            self.assertTrue(denied.is_json)
+        self.assertEqual(guest.post("/api/coach", json={}).status_code, 401)
+        with guest.session_transaction() as cookie:
+            cookie["user_id"] = 999999
+        self.assertEqual(guest.get("/coach").location, "/#login")
+        signed_in = self.clients[0].get("/coach")
+        self.assertEqual(signed_in.status_code, 200)
+        self.assertEqual(signed_in.headers["Cache-Control"], "no-store")
+        self.assertIn(b'coach-context', signed_in.data)
         self.assertEqual(self.write(points=[]).status_code,400)
         self.assertEqual(self.write(sequence=[12]).status_code,400)
         self.assertEqual(self.write().status_code,200)

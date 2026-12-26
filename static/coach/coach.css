@@ -808,12 +808,10 @@
     margin: 0;
   }
   .coach-practicing .controls:not(.setup-controls) {
-    position: sticky;
-    bottom: 0;
-    z-index: 2;
-    padding: 0.5rem 0.4rem max(0.5rem, env(safe-area-inset-bottom));
-    background: var(--surface);
-    border-radius: 0.8rem;
+    /* Normal flow reserves space below the readout, even with long cues,
+       expanded diagnostics or large text. Never cover active metrics. */
+    position: static;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   .controls button {
     flex: 1 1 auto;
@@ -950,6 +948,14 @@
   #studio .controls button { padding-inline: .6rem; }
   #studio .controls :is(#pause, #begin, #confirm-continue, #confirm-subject) { flex-basis: 100%; }
   #studio .recovery-controls button { flex: 1 1 auto; }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .coach-practicing #studio .preview { height: clamp(8rem, 19svh, 14rem); }
+  .coach-practicing #studio .workspace { gap: .45rem; }
+  .coach-practicing #studio .session-readout { gap: .25rem .5rem; }
+  .coach-practicing #studio .session-count { gap: .12rem; }
+  .coach-practicing #studio .session-totals { margin: 0; }
+  .coach-practicing #studio #inspector { margin-top: .2rem; }
 }
 @media (max-height: 540px) and (min-width: 600px) {
   #studio .workspace { grid-template-columns: minmax(0, 1fr) minmax(17rem, 1fr); }

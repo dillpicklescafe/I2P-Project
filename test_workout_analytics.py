@@ -142,6 +142,17 @@ class AnalyticsTests(unittest.TestCase):
         self.assertEqual(stats["unlocked"], 0)
         self.assertEqual(stats["total_sets"], 0)
 
+    def test_finished_session_may_have_partial_set_completion(self):
+        save_workout(sample("2024-03-12", count=3, target=4), self.path, self.owner)
+        stats = self.report()
+        self.assertEqual(stats["total_sessions"], 1)
+        self.assertEqual(stats["unfinished_sessions"], 0)
+        self.assertEqual(stats["completion"], 100)
+        self.assertTrue(stats["execution"][0]["finished"])
+        target = stats["execution"][0]["overall"]
+        self.assertEqual((target["actual"], target["target"], target["percent"]), (3, 4, 75))
+        self.assertEqual(target["status"], "Partially completed")
+
     def test_calendar_and_streak_boundaries(self):
         self.assertEqual(period_dates("month", date(2024,3,31))[2], date(2024,2,29))
         self.assertEqual(period_dates("year", date(2024,2,29))[2], date(2023,2,28))

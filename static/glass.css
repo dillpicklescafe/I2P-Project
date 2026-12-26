@@ -322,7 +322,13 @@
   box-shadow:var(--pane-edge);
   backdrop-filter:var(--glass-filter);
 }
-:root[data-theme] .coach-page #studio .preview { overflow:hidden }
+/* The studio already blurs its backdrop. Avoid nested GPU backdrop layers
+   over the video/canvas and controls; retain the translucent material. */
+:root[data-theme] .coach-page #studio .preview {
+  overflow:hidden;
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
 /* Behind the opaque video and tracking canvas, never over a live frame. */
 #studio .preview:has(#preview-note[hidden])::before {
   content:"";
@@ -389,6 +395,25 @@
 :root[data-theme] #studio .controls button { flex:1 1 auto }
 @media(max-width:520px) {
   :root[data-theme] #studio .controls button { flex-basis:100% }
+}
+/* Keep one glass backdrop per studio panel, rather than a second blur per button. */
+:root[data-theme] .coach-page #studio :is(button,#begin,#keep,#open-settings) {
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
+@media(max-width:700px) and (orientation:portrait) {
+  :root[data-theme] .coach-practicing #studio .controls:not(.setup-controls) {
+    gap:8px;
+  }
+  :root[data-theme] .coach-practicing #studio .controls:not(.setup-controls) button {
+    flex:1 1 calc(50% - 4px);
+    min-width:0;
+    padding:8px 10px;
+    white-space:normal;
+  }
+  :root[data-theme] .coach-practicing #studio .controls:not(.setup-controls) :is(#pause,#confirm-continue,#confirm-subject) {
+    flex-basis:100%;
+  }
 }
 :root[data-theme] :is(#studio,#summary,#setup,#coach-settings,#end-dialog) button:enabled:hover {
   box-shadow:var(--control-edge),inset 0 0 0 1px var(--lip),0 6px 16px -6px var(--shade);
@@ -574,3 +599,18 @@
 }
 @keyframes check-in { from { opacity:0; transform:scale(.6) } }
 @keyframes phase-in { from { opacity:.3; translate:0 5px } }
+
+/* Tracker: fixed navigation and scrolling dashboard panels must not
+   compete for backdrop samples. Render their existing translucent glass
+   gradients, rims and shadows without the expensive compositor layer. */
+@media(min-width:1000px) {
+  :root[data-theme] .signed-in:has(#page-tracker:not([hidden])) .topbar {
+    -webkit-backdrop-filter:none;
+    backdrop-filter:none;
+  }
+}
+:root[data-theme] .signed-in #page-tracker :is(#analytics,#coach-stats) :is(.prism,.stats-grid,.stats-activity),
+:root[data-theme] .signed-in #page-tracker :is(#analytics,#coach-stats) :is(.prism,.stats-grid,.stats-activity) :is(.prism,.stats-grid,.stats-activity,select,input,button,[role=tab]) {
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
