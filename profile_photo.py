@@ -4,6 +4,7 @@ from io import BytesIO
 from pathlib import Path
 import re
 import sqlite3
+from database import connect, is_postgres
 from uuid import uuid4
 
 from flask import jsonify, request, send_file, session, url_for
@@ -45,7 +46,7 @@ def normalize_photo(upload):
 def register_profile_photo(app, authenticated):
     def photo_directory():
         configured = app.config.get("PROFILE_PHOTO_DIR")
-        return Path(configured) if configured else Path(app.config["DATABASE"]).resolve().parent / ".lockin-profile-photos"
+        return Path(configured) if configured else Path(__file__ if is_postgres(app.config["DATABASE"]) else app.config["DATABASE"]).resolve().parent / ".lockin-profile-photos"
 
     def valid_filename(name):
         return isinstance(name, str) and re.fullmatch(r"[0-9a-f]{32}\.webp", name)
@@ -62,7 +63,7 @@ def register_profile_photo(app, authenticated):
     def profile_photo_image(filename):
         if not valid_filename(filename):
             return jsonify(error="Photo unavailable."), 404
-        with closing(sqlite3.connect(app.config["DATABASE"])) as db:
+        with closing(connect(app.config["DATABASE"])) as db:
             row = db.execute("SELECT photo_filename FROM users WHERE id = ?", (session["user_id"],)).fetchone()
         if not row or row[0] != filename:
             return jsonify(error="Photo unavailable."), 404
@@ -99,7 +100,7 @@ def register_profile_photo(app, authenticated):
 
         created = False
         try:
-            with closing(sqlite3.connect(app.config["DATABASE"])) as db, db:
+            with closing(connect(app.config["DATABASE"])) as db, db:
                 db.execute("BEGIN IMMEDIATE")
                 row = db.execute("SELECT photo_filename FROM users WHERE id = ?", (session["user_id"],)).fetchone()
                 if row is None:

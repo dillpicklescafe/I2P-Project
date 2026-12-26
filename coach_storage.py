@@ -1,6 +1,6 @@
 """Account-owned Coach records. Only explicitly allowed aggregate fields enter storage."""
 import json
-import sqlite3
+from database import connect
 import secrets
 from contextlib import closing
 from datetime import datetime
@@ -109,13 +109,7 @@ def register_coach(app, authenticated):
         supplied = request.headers.get("X-LockIn-Coach", "")
         if not token or not supplied.isascii() or not secrets.compare_digest(supplied, token):
             return jsonify(error="Coach login changed. Open Coach again."), 403
-        with closing(sqlite3.connect(current_app.config["DATABASE"])) as db, db:
-            db.execute("PRAGMA foreign_keys=ON")
-            db.execute("""CREATE TABLE IF NOT EXISTS coach_records(
-                owner INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-                id TEXT NOT NULL, kind TEXT NOT NULL, revision INTEGER NOT NULL,
-                data TEXT NOT NULL, updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                PRIMARY KEY(owner,id))""")
+        with closing(connect(current_app.config["DATABASE"])) as db, db:
             if request.method == "GET":
                 rows = db.execute("SELECT id,kind,revision,data,updated FROM coach_records WHERE owner=? ORDER BY updated DESC,id", (owner,))
                 return jsonify(records=[dict(id=i, kind=k, revision=r, data=json.loads(d), updated=t) for i,k,r,d,t in rows]), 200, {"Cache-Control": "no-store"}

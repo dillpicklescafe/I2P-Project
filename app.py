@@ -4,6 +4,7 @@ import os
 import json
 import secrets
 import sqlite3
+from database import connect, is_postgres
 from copy import deepcopy
 from contextlib import closing
 from datetime import datetime, timezone
@@ -630,7 +631,7 @@ def create_app(test_config=None):
     app.config.from_mapping(
         SECRET_KEY=os.environ.get("FLASK_SECRET_KEY"),
         SESSION_COOKIE_SECURE=bool(os.environ.get("RENDER")) or os.environ.get("LOCKIN_HTTPS") == "1",
-        DATABASE=os.environ.get("LOCKIN_DATABASE") or DATABASE_NAME,
+        DATABASE=os.environ.get("DATABASE_URL") or os.environ.get("LOCKIN_DATABASE") or DATABASE_NAME,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         MAX_CONTENT_LENGTH=1024 * 1024,
@@ -640,6 +641,12 @@ def create_app(test_config=None):
         app.config.update(test_config)
     if not app.config["SECRET_KEY"] and (os.environ.get("RENDER") or app.config["SESSION_COOKIE_SECURE"]):
         raise RuntimeError("Configure FLASK_SECRET_KEY for HTTPS hosting.")
+    pg = is_postgres(app.config["DATABASE"])
+    isolated_test = app.testing and test_config and "DATABASE" in test_config
+    if not isolated_test and (os.getenv("RENDER") or os.getenv("DATABASE_URL")) and not is_postgres(os.getenv("DATABASE_URL")):
+        raise RuntimeError("Configure a PostgreSQL DATABASE_URL.")
+    if pg and not app.config["SECRET_KEY"]:
+        raise RuntimeError("Configure a stable FLASK_SECRET_KEY.")
     initialize_database(app.config["DATABASE"])
     if not app.config["SECRET_KEY"]:
         app.config["SECRET_KEY"] = local_signing_key(app.config["DATABASE"])
@@ -743,7 +750,7 @@ def create_app(test_config=None):
     def profile_preferences():
         key = "profile_preferences:" + str(session["user_id"])
         try:
-            with closing(sqlite3.connect(app.config["DATABASE"])) as db, db:
+            with closing(connect(app.config["DATABASE"])) as db, db:
                 if request.method == "GET":
                     row = db.execute("SELECT value FROM app_settings WHERE name=?", (key,)).fetchone()
                     created = db.execute("SELECT created_at FROM users WHERE id=?", (session["user_id"],)).fetchone()
@@ -1278,7 +1285,7 @@ def create_app(test_config=None):
             feedback = json_body().get("feedback")
             if feedback not in ("", "Easy", "Comfortable", "Challenging"):
                 raise ValueError("Choose one of the listed feedback options.")
-            with closing(sqlite3.connect(app.config["DATABASE"])) as db, db:
+            with closing(connect(app.config["DATABASE"])) as db, db:
                 saved = db.execute("""
                     UPDATE workouts SET plan_json = json_set(plan_json, '$.feedback', ?)
                     WHERE session_id = ? AND user_id = ? AND plan_json IS NOT NULL
