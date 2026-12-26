@@ -270,6 +270,82 @@ for (let t = 0; t <= 2400; t += 100) {
     "invalid pose and renewed confirmation grant zero hold time at " + t);
 }
 
+// The adaptive camera can sample at 350 ms: these are real, fresh observations,
+// not missing frames. A stationary, confirmed plank must progress at this cadence.
+for (const cadence of [100, 280, 350]) {
+  const a = new Analyzer(17);
+  const warmup = Math.ceil(1000 / cadence) * cadence;
+  for (let t = 0; t <= warmup; t += cadence)
+    a.frame(supportPose("forearm"), t, 640, 480, false);
+  a.beginActive();
+  let total = 0;
+  const first = warmup + cadence;
+  for (let t = first; t <= first + 30000; t += cadence) {
+    const r = a.frame(supportPose("forearm"), t, 640, 480);
+    assert.equal(r.holdValid, true);
+    total += r.observedMs;
+  }
+  assert(total >= 30000 - cadence && total <= 30000,
+    `30s plank at ${cadence}ms cadence: ${total}ms credited`);
+}
+const flickerHold = new Analyzer(17);
+for (let t = 0; t <= 1000; t += 100) flickerHold.frame(supportPose("forearm"), t, 640, 480, false);
+flickerHold.beginActive();
+let flickerTotal = 0;
+for (let t = 1100; t <= 5100; t += 100) {
+  const invalid = t === 2100 || t === 3100;
+  const r = flickerHold.frame(supportPose(invalid ? "flat" : "forearm"), t, 640, 480);
+  if (invalid || t === 2200 || t === 3200) assert.equal(r.observedMs, 0, "no credit across invalid frames");
+  else if (t > 1100) assert.equal(r.observedMs, 100, "brief noise must not restart confirmation");
+  flickerTotal += r.observedMs;
+}
+assert.equal(flickerTotal, 3600);
+// Find a measured hip-only deviation just outside strict entry criteria but
+// inside the narrow continuation tolerance. It must not start a new hold.
+const plankMovement = movements[17];
+let borderlinePose;
+for (let y = 230; y <= 282; y += 0.25) {
+  const pose = supportPose("forearm");
+  pose[0][23] = pointAt(352, y);
+  const metrics = plankMovement.measure(pose[0], 640, 480, "left");
+  if (!plankMovement.holdValid(metrics) && plankMovement.holdValid(metrics, { continuing: true })) {
+    borderlinePose = pose;
+    break;
+  }
+}
+assert(borderlinePose, "fixture crosses a minor form boundary");
+const stableHold = new Analyzer(17);
+for (let t = 0; t <= 1000; t += 100)
+  assert.equal(stableHold.frame(borderlinePose, t, 640, 480).observedMs, 0);
+for (let t = 1100; t <= 2100; t += 100)
+  stableHold.frame(supportPose("forearm"), t, 640, 480, false);
+stableHold.beginActive();
+stableHold.frame(supportPose("forearm"), 2200, 640, 480);
+const minor = stableHold.frame(borderlinePose, 2300, 640, 480);
+assert.equal(minor.rawHoldValid, false);
+assert.equal(minor.holdValid, true);
+assert.equal(minor.observedMs, 100, "minor form noise does not interrupt a verified hold");
+for (const kind of ["flat", "knees down", "front view"]) {
+  const metrics = plankMovement.measure(supportPose(kind)[0], 640, 480, "left");
+  assert.equal(plankMovement.holdValid(metrics, { continuing: true }), false, kind + " remains invalid");
+}
+const lowFpsHold = new Analyzer(17);
+for (let t = 0; t <= 1050; t += 350) lowFpsHold.frame(supportPose("forearm"), t, 640, 480, false);
+lowFpsHold.beginActive();
+assert.equal(lowFpsHold.frame(supportPose("forearm"), 1400, 640, 480).observedMs, 0);
+assert.equal(lowFpsHold.frame(supportPose("flat"), 1750, 640, 480).observedMs, 0);
+assert.equal(lowFpsHold.frame(supportPose("forearm"), 2100, 640, 480).observedMs, 0);
+assert.equal(lowFpsHold.frame(supportPose("forearm"), 2450, 640, 480).observedMs, 350);
+assert.equal(lowFpsHold.frame(supportPose("forearm"), 3200, 640, 480).observedMs, 0, "stale gap never credited");
+const dropoutHold = new Analyzer(17);
+for (let t = 0; t <= 1000; t += 100) dropoutHold.frame(supportPose("forearm"), t, 640, 480, false);
+dropoutHold.beginActive();
+assert.equal(dropoutHold.frame(supportPose("forearm"), 1100, 640, 480).observedMs, 0);
+assert.equal(dropoutHold.frame([], 1200, 640, 480).observedMs, 0);
+assert.equal(dropoutHold.frame(supportPose("forearm"), 1300, 640, 480).observedMs, 0);
+assert.equal(dropoutHold.frame(supportPose("forearm"), 1400, 640, 480).observedMs, 100);
+console.log("Plank slow-camera, 30-second holds, brief invalid frames and dropped observations passed.");
+
 for (const id of [11, 4]) {
   const a = new Analyzer(id);
   const frame = poseFor(id, 0);

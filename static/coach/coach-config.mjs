@@ -19,6 +19,10 @@ export const COACH_CONFIG = Object.freeze({
   trackingGapMs: 450,
   plankStatusDebounceMs: 350,
   holdConfirmMs: 650,
+  holdRecheckGraceMs: 450,
+  // Camera adaptive cadence is up to 350 ms, plus delivery/frame jitter.
+  // Never credit an interval longer than the tracking continuity gap.
+  maximumHoldFrameMs: 450,
   formFeedbackMs: 350,
   minimumCycleMs: 300,
   maximumObservedFrameMs: 250,

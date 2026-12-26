@@ -44,6 +44,8 @@ export class Analyzer {
     this.referenceSide = null;
     this.previousFrameRejected = false;
     this.holdSince = null;
+    this.holdConfirmed = false;
+    this.holdInvalidSince = null;
     this.side = null;
     this.metrics = null;
     this.baseline = null;
@@ -93,7 +95,19 @@ export class Analyzer {
     const config = this.configValues;
     const gap = this.lastGoodAt === null ? Infinity : time - this.lastGoodAt;
     const interrupted = gap > config.trackingGapMs;
+    const clearHold = () => {
+      this.holdSince = null;
+      this.holdConfirmed = false;
+      this.holdInvalidSince = null;
+      this.lastHoldValid = false;
+    };
+    const interruptHold = () => {
+      this.lastHoldValid = false;
+      this.holdInvalidSince ??= time;
+      if (!this.holdConfirmed || time - this.holdInvalidSince >= config.holdRecheckGraceMs) clearHold();
+    };
     const clearContinuity = () => {
+      clearHold();
       this.trackingSince = null;
       this.positionSince = null;
       this.lastGoodAt = null;
@@ -105,8 +119,7 @@ export class Analyzer {
     };
     const reject = (state, reason, confirmSubject = false) => {
       this.previousFrameRejected = true;
-      this.holdSince = null;
-      this.lastHoldValid = false;
+      interruptHold();
       if (interrupted || confirmSubject) clearContinuity();
       this.phase = state;
       return { ...report, state, reason, confirmSubject,
@@ -128,7 +141,6 @@ export class Analyzer {
         poses?.length ? "JOINT_UNAVAILABLE" : "NO_POSE");
     }
     if (interrupted || tracked.reacquired) {
-      this.holdSince = null;
       clearContinuity();
     }
 
@@ -181,10 +193,23 @@ export class Analyzer {
     // Hold time is stricter than the smoothed display state: every credited
     // interval must have a currently valid alignment observation.
     const correction = this.config.correction?.(this.config.cycles ? this.metrics : raw) ?? null;
-    if (!this.config.cycles && startPosition) this.holdSince ??= time;
-    else this.holdSince = null;
-    const holdValid = !this.config.cycles && ready && this.holdSince !== null &&
-      time - this.holdSince >= config.holdConfirmMs;
+    // A brief bad observation must not restart a confirmed hold, but no
+    // rejected frame or interval adjoining it is ever credited.
+    let holdValid = false;
+    if (!this.config.cycles) {
+      if (this.holdInvalidSince !== null && time - this.holdInvalidSince >= config.holdRecheckGraceMs)
+        clearHold();
+      const holdPosition = startPosition ||
+        (this.holdConfirmed && this.config.holdValid(raw, { continuing: true }));
+      if (holdPosition) {
+        this.holdInvalidSince = null;
+        this.holdSince ??= time;
+        this.holdConfirmed ||= ready && time - this.holdSince >= config.holdConfirmMs;
+        holdValid = ready && this.holdConfirmed;
+      } else {
+        interruptHold();
+      }
+    }
     if (this.config.cycles && this.baseline && ready && !switched && !skippedFrame) {
       const progress = this.config.progress(this.baseline, this.metrics);
       if (this.cycleStage === "top") {
@@ -266,7 +291,8 @@ export class Analyzer {
 
     const timeValid = this.config.cycles ? ready : holdValid && this.lastHoldValid;
     const observedMs = active && timeValid && !skippedFrame && !switched &&
-      dt <= config.maximumObservedFrameMs ? dt : 0;
+      dt <= (this.config.cycles ? config.maximumObservedFrameMs
+        : Math.min(config.maximumHoldFrameMs, config.trackingGapMs)) ? dt : 0;
     this.lastHoldValid = holdValid;
     this.phase = state;
     return {
@@ -277,6 +303,9 @@ export class Analyzer {
       startPosition,
       correction,
       holdValid,
+      rawHoldValid: this.config.cycles ? null : startPosition,
+      holdConfirmed: this.holdConfirmed,
+      frameGapMs: dt,
       meaningfulActivity,
       state,
       reason: holdValid ? "VALID_HOLD_POSITION" : event ? "VALID_MOVEMENT_CYCLE" : meaningfulActivity ? "EXERCISE_PHASE_PROGRESS" : "NO_VALID_EXERCISE_PROGRESS",

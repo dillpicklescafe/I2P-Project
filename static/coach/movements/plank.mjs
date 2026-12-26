@@ -37,8 +37,8 @@ export default {
     };
   },
   startPosition(m) { return this.holdValid(m); },
-  holdValid(m) { return this.correction(m) === null; },
-  correction(m) {
+  holdValid(m, options) { return this.correction(m, options) === null; },
+  correction(m, { continuing = false } = {}) {
     const p = FORM.plank;
     if (m.sideView < p.minSpan || Math.abs(m.position) > p.maxInclination)
       return "Move your camera to a side view.";
@@ -46,8 +46,12 @@ export default {
       return "Lift your chest off the floor.";
     if (m.kneeHeight < p.minKnee || m.kneeAngle < p.minKneeAngle)
       return "Keep your knees off the floor.";
-    if (m.hipDeviation > p.hipTolerance) return "Lower your hips.";
-    if (m.hipDeviation < -p.hipTolerance || m.hipHeight < p.minHip || m.primary < p.minAlignment)
+    // Hysteresis for modest natural movement AFTER a strict valid start.
+    // The floor, chest, knee and view checks above are never relaxed.
+    const hipTolerance = p.hipTolerance + (continuing ? 0.010 : 0);
+    const alignment = p.minAlignment - (continuing ? 4 : 0);
+    if (m.hipDeviation > hipTolerance) return "Lower your hips.";
+    if (m.hipDeviation < -hipTolerance || m.hipHeight < p.minHip || m.primary < alignment)
       return "Lift your hips slightly.";
     if (m.stack > p.maxStack || (m.secondary < p.highArm &&
       (m.secondary < p.minForearmAngle || m.forearmLevel > p.maxForearmSlope)))
