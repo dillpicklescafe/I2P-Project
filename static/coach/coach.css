@@ -485,6 +485,13 @@
 .controls {
   justify-content: flex-end;
 }
+.setup-controls {
+  justify-content: flex-start;
+  margin: 0 0 0.75rem;
+}
+.setup-controls[hidden] {
+  display: none;
+}
 .controls button,
 #open-settings,
 #close-settings {
@@ -800,7 +807,7 @@
   .coach-feedback {
     margin: 0;
   }
-  .coach-practicing .controls {
+  .coach-practicing .controls:not(.setup-controls) {
     position: sticky;
     bottom: 0;
     z-index: 2;

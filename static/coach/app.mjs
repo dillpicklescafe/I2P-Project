@@ -1237,6 +1237,7 @@ function render() {
   el("camera").textContent = restartNeeded ? "Restart camera" : "Start camera";
   el("pause").hidden = phase !== "active";
   el("begin").hidden = !["setup", "manual-paused"].includes(phase) || !practiceSourceAvailable();
+  el("setup-controls").hidden = el("camera").hidden && el("begin").hidden;
   el("end").hidden = !practicing;
   el("set").hidden = phase !== "active";
   el("camera").classList.toggle("primary-action", restartNeeded);
