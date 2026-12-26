@@ -777,13 +777,36 @@ HARNESS = """
       await until(() => !deadline && !clockSaving);
       const revision = currentRevision;
       const pausedRemaining = clockState.remaining;
+      const realFetch = window.fetch;
+      let rejectSet, setRequests = 0;
+      try {
+        window.fetch = (url, opts) => {
+          if (url !== "/api/active-workout" || opts?.method !== "PUT") return realFetch(url, opts);
+          setRequests++;
+          return new Promise(resolve => {
+            rejectSet = () => resolve(Response.json({error:"Test set failure"}, {status:409}));
+          });
+        };
+        const finish = find("#complete-step-button");
+        finish.click();
+        finish.click();
+        if (!finish.disabled || !finish.querySelector(".busy-wheel") || setRequests !== 1)
+          throw Error("Set feedback or duplicate guard missing");
+        rejectSet();
+        await until(() => !workoutProgressSaving);
+        if (finish.disabled || finish.hasAttribute("aria-busy") || currentRevision !== revision ||
+            !find("#active-step-message").textContent.includes("Test set failure"))
+          throw Error("Set failure did not restore the previous step");
+      } finally {
+        window.fetch = realFetch;
+      }
       await new Promise(r => setTimeout(r, 200));
       if (deadline || clockState.remaining !== pausedRemaining) throw Error("Paused timer moved");
       find("#clock-toggle").click();
       await until(() => playerAudio.musicPlaying);
       find("#complete-step-button").click();
       await until(() => !find("#set-saved").hidden);
-      if (deadline) throw Error("Set feedback consumed the next interval");
+      if (find("#clock-card").inert) throw Error("Set feedback blocked the next interval");
       await until(() => currentRevision === revision + 1 && !workoutProgressSaving);
       if (clockState.phase === "Rest") {
         await capture("rest");
@@ -850,6 +873,9 @@ HARNESS = """
     await until(() => !currentWorkoutSessionId && find("#paused-workout-list button"));
     find('[data-page-target="tracker"]').click();
     await checkTracker(0, 1);
+    if (!find("#activity-plot svg") || !parseInt(find("#stat-minutes").textContent, 10) ||
+        find("#stat-sets").textContent !== "2")
+      throw Error("Missing saved workout activity before resume");
     find("#paused-workout-list button").click();
     await until(() => currentWorkoutSessionId === resumedId && !find("#workout-sheet").hidden);
     find("#workout-sheet").classList.remove("is-open");

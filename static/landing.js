@@ -44,19 +44,26 @@ window.LockInLanding = (() => {
   }
   get(".stardust").append(dust);
 
-  let guideTimer, guideFrame;
+  let guideTimer, guideFrame, interacted = false;
+  function interruptGuide() {
+    interacted = true;
+    cancelGuide();
+  }
   function cancelGuide() {
     clearTimeout(guideTimer);
     cancelAnimationFrame(guideFrame);
   }
 
   function guide() {
-    if (document.hidden || reduce.matches || scrollY>1 || document.querySelector("dialog[open]")) return;
+    if (interacted || document.hidden || reduce.matches || scrollY>1 || document.querySelector("dialog[open]")) return;
     const navBottom=document.querySelector(".topbar").getBoundingClientRect().bottom;
-    const inset=navBottom+22;
-    const target=get(".previews").getBoundingClientRect().top+scrollY-inset;
+    const featuresTop=get("#features .chapter").getBoundingClientRect().top;
+    const gap=Math.min(16, innerHeight*.018);
+    const target=scrollY+featuresTop-navBottom-gap;
+    if (target<=scrollY) return;
     const start=performance.now(), origin=scrollY;
     function move(now) {
+      if (interacted || reduce.matches || document.hidden || document.querySelector("dialog[open]")) return;
       const progress=Math.max(0,Math.min(1,(now-start)/1300));
       window.scrollTo({top:origin+(target-origin)*(.5-.5*Math.cos(Math.PI*progress)),behavior:"instant"});
       if (progress<1) guideFrame=requestAnimationFrame(move);
@@ -214,7 +221,7 @@ window.LockInLanding = (() => {
       if (playing && scrollY > 0) finish();
       if (!scrollFrame) scrollFrame = requestAnimationFrame(position);
     }, options);
-    for (const type of ["wheel","touchstart","pointerdown","resize"]) window.addEventListener(type,cancelGuide,options);
+    for (const type of ["wheel","touchstart","pointerdown","resize"]) window.addEventListener(type,interruptGuide,options);
     document.getElementById("access-dialog").addEventListener("beforetoggle",hideLight,options);
     window.addEventListener("pointermove", aim, options);
     window.addEventListener("pointerdown", ripple, options);
@@ -246,17 +253,18 @@ window.LockInLanding = (() => {
     scrollFrame = 0;
   }
   document.addEventListener("click", () => {
-    cancelGuide();
+    interruptGuide();
     if (root.classList.contains("opening")) finish();
   }, true);
   document.addEventListener("keydown", event => {
     if (["Escape","Tab","PageDown","PageUp","ArrowDown","ArrowUp","ArrowLeft","ArrowRight","Home","End"," "].includes(event.key)) {
-      cancelGuide();
+      interruptGuide();
       if (root.classList.contains("opening")) finish();
     }
   });
   replay.addEventListener("click", () => {
     cancelGuide();
+    interacted=false;
     window.scrollTo({top:0,behavior:"instant"});
     root.classList.add("opening");
     open();

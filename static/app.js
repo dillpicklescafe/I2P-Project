@@ -154,7 +154,7 @@ async function closeWorkoutSheet() {
         notes: currentWorkoutNotes,
       });
       hideGeneratedWorkout();
-      await loadPausedWorkouts();
+      await Promise.all([loadPausedWorkouts(), loadStats()]);
     } catch (error) {
       activeStepMessage.textContent = `Could not save workout progress: ${error.message}`;
       return;
@@ -286,6 +286,12 @@ function selectGoal(goal) {
 }
 
 async function requestJson(url, options) {
+  if (url.startsWith("/api/stats?") || url.startsWith("/api/active-workout") || url === "/api/workouts") {
+    const headers = new Headers(options?.headers);
+    headers.set("X-Workout-Zone", Intl.DateTimeFormat().resolvedOptions().timeZone || "");
+    headers.set("X-Workout-Offset", String(-new Date().getTimezoneOffset()));
+    options = {...options, headers};
+  }
   const response = await fetch(url, options);
   const contentType = response.headers.get("content-type") || "";
   if (!contentType.includes("application/json")) {
@@ -386,7 +392,13 @@ function createExerciseMedia(
   }
   if (exercise.media_url) {
     const image = makeElement("img", mediaClass);
-    image.addEventListener("error", () => image.replaceWith(makeElement("div", placeholderClass, "Demo unavailable")));
+    image.addEventListener("error", () => {
+      // Older saved sessions may reference a retired demonstration.
+      if (image.src.endsWith(".gif")) {
+        image.alt = exercise.name + " illustration";
+        image.src = "/static/illustrations/exercises/exercise-" + exercise.id + ".webp";
+      } else image.replaceWith(makeElement("div", placeholderClass, "Demo unavailable"));
+    });
     image.src = exercise.media_url;
     const isStaticIllustration = ["jpg", "jpeg", "png", "webp"]
       .includes(exercise.media_type);
@@ -795,10 +807,13 @@ playerAudio.onSpeech = (event, instruction) => {
 
 // Persist whole seconds as before, but don't add a partial second on each pause.
 const pausedMillis = new WeakMap();
+const workEnded = new WeakMap();
 function freezeClock(stopAudio = true) {
   clockGeneration++;
   if (deadline && clockState) {
-    const ms = Math.max(0, deadline - Date.now());
+    const now = Date.now();
+    if (clockState.phase === "Workout") workEnded.set(clockState, Math.min(now, deadline));
+    const ms = Math.max(0, deadline - now);
     clockState.remaining = Math.ceil(ms / 1000);
     pausedMillis.set(clockState, ms);
   }
@@ -837,7 +852,7 @@ function playerAction(step, previous) {
     return [work ? "Workout paused" : stage + " paused", "Resume Workout"];
   if (phase === "Get Ready") return ["Ready to start", "Start Countdown"];
   if (!completedWorkoutSteps.size && !Object.keys(skippedWork).length)
-    return ["Ready to start", "Start Workout"];
+    return ["Ready to start", "Start Set Timer"];
   return ["Ready to start", previous?.exercise.id === step.exercise.id ? "Start Next Set" : "Start Exercise"];
 }
 
@@ -867,20 +882,23 @@ function paintClock() {
   };
   const preparing = phase === "Get Ready" && deadline && previous;
   setText("clock-phase", preparing ? (same ? "Next set" : "Next exercise") : status);
-  setText("clock-mode", automatic ? "" : "Manual");
+  const repSet = phase === "Workout" && step?.exercise.reps != null;
+  el("clock-card").classList.toggle("rep-set", repSet);
+  setText("clock-mode", repSet ? (performed ? "Set complete" : "Target " + step.exercise.reps + " reps") : automatic ? "" : "Manual");
   setText("clock-time", [Math.floor(remaining / 60), remaining % 60].map(n => String(n).padStart(2,"0")).join(":"));
   setText("clock-next", hint);
   el("clock-next").hidden = !hint;
   setText("clock-toggle", label);
   el("start-now").hidden = phase !== "Get Ready";
   el("start-now").disabled = clockSaving || workoutProgressSaving;
-  setText("complete-step-button", performed ? "Mark Set Incomplete" :
+  if (!completeStepButton.hasAttribute("aria-busy")) setText("complete-step-button", performed ? "Mark Set Incomplete" :
     automatic && remaining ? "Finish Set Early" : "Finish Set");
   completeStepButton.classList.toggle("main-action", confirmReps);
   completeStepButton.hidden = phase !== "Workout" || Object.hasOwn(skippedWork, step?.key)
     || (step?.exercise.reps == null && continuation === "auto" && remaining > 0 && !performed);
   el("clock-toggle").hidden = allSetsSettled() || confirmReps;
   completeStepButton.disabled = workoutProgressSaving || clockSaving || phase !== "Workout";
+  el("discard-workout").disabled = clockSaving || workoutProgressSaving;
   el("clock-toggle").disabled = clockSaving || workoutProgressSaving || (phase === "Workout" && !remaining && completedWorkoutSteps.has(step?.key));
   el("session-mode").value = continuation;
   setText("session-mode-tip", automatic
@@ -1029,7 +1047,7 @@ async function changeInterval(action) {
     skippedWork = saved.skipped_work || {};
     addedRest = saved.added_rest || {};
     currentWorkoutStepIndex = workoutSteps.findIndex(entry => entry.key === saved.current_key);
-    el("workout-duration").textContent = `${formatDuration(saved.estimated_seconds)} planned`;
+    el("workout-duration").textContent = `Estimated duration ${formatDuration(saved.estimated_seconds)}`;
     if (action === "skip" || action === "skip_added" || action === "skip_work") playerAudio.endSentence();
     renderCurrentWorkoutStep(allSetsSettled() ? "All sets finished." : "", true);
     if (allSetsSettled() && continuation === "auto") await finishWorkout();
@@ -1070,7 +1088,7 @@ function renderCurrentWorkoutStep(message = "", keepSpeech = false) {
 
   activeStepPrescription.replaceChildren();
   let prescription = "";
-  if (exercise.reps !== null) prescription = `${exercise.reps} reps`;
+  if (exercise.reps !== null) prescription = `${exercise.reps} reps per set`;
   else if (exercise.hold_seconds !== null) prescription = `${formatDuration(exercise.hold_seconds)} hold`;
   else if (exercise.work_seconds !== null) prescription = `${formatDuration(exercise.work_seconds)} work`;
   if (prescription) activeStepPrescription.append(makeElement("li", "active-step-main-prescription", prescription));
@@ -1177,7 +1195,7 @@ function renderWorkoutStepCarousel() {
       try {
         if (clockState?.phase !== "Workout") return;
         clockState = newClock("Workout", step.work_seconds);
-        await saveProgress(step.key);
+        await saveProgress(step.key, false, null, null, previousClock);
         currentWorkoutStepIndex = index;
         renderCurrentWorkoutStep();
       } catch (error) {
@@ -1278,9 +1296,10 @@ function renderActiveWorkout(workout) {
   equipmentOptions.querySelectorAll('input[name="equipment"]').forEach((input) => {
     input.checked = currentEquipment.includes(input.value);
   });
+  syncEquipment();
   document.querySelector("#workout-focus").textContent = prettyLabel(workout.goal);
   document.querySelector("#workout-level").textContent = prettyLabel(workout.level);
-  document.querySelector("#workout-duration").textContent = `${formatDuration(workout.estimated_seconds)} planned`;
+  document.querySelector("#workout-duration").textContent = `Estimated duration ${formatDuration(workout.estimated_seconds)}`;
   workoutActions.hidden = false;
   startButton.hidden = true;
   saveAndClearButton.hidden = false;
@@ -1335,6 +1354,7 @@ async function pauseWorkout(workout) {
       session_id: workout.session_id,
       revision: workout.revision,
       clock: workout.session_id === currentWorkoutSessionId ? clockState : workout.clock,
+      work_ended_ms: workout.session_id === currentWorkoutSessionId ? workEnded.get(clockState) : undefined,
       current_key: workout.current_key,
       structure_mode: workout.structure_mode || "block",
       completed_set_keys: Array.isArray(workout.completed_set_keys)
@@ -1425,6 +1445,7 @@ function renderJourney() {
   workoutSection.querySelector("#journey").replaceChildren(...entries);
 
   const kit = [...new Set(currentExercises.flatMap(e => e.equipment))].map(prettyLabel);
+  el("duration-guide").textContent = "Requested duration " + currentDuration + " min · Actual duration varies with pace, rests and activity.";
   el("why").textContent = `Goal: ${prettyLabel(currentGoal)}. Difficulty ceiling: ${prettyLabel(currentLevel)}. ${kit.length ? "Equipment used: " + kit.join(", ") : "No equipment required"}. ${el("workout-duration").textContent} within your ${currentDuration}-minute budget.`;
 }
 
@@ -1445,7 +1466,7 @@ function renderPreviewSchedule() {
     if (step.transition_seconds) add("Get Ready", step.transition_seconds);
   }
   el("preview-timeline").replaceChildren(...rows);
-  el("workout-duration").textContent = `${formatDuration(previewEstimates[mode] + ready)} planned`;
+  el("workout-duration").textContent = `Estimated duration ${formatDuration(previewEstimates[mode] + ready)}`;
 }
 
 function loadPreviewTiming(data) {
@@ -1591,12 +1612,14 @@ function sameClockCheckpoint(saved, expected) {
     && sameClockCheckpoint(saved.resume, expected.resume);
 }
 
-async function saveProgress(currentKey, keepalive = false, restAction = null, finishedInterval = null) {
+async function saveProgress(currentKey, keepalive = false, restAction = null, finishedInterval = null, workClock = clockState) {
   const payload = {
     session_id: currentWorkoutSessionId, revision: currentRevision,
     structure_mode: currentWorkoutStructureMode, completed_set_keys: [...completedWorkoutSteps],
     continue_mode: continuation, timed_set_keys: [...timedSets], clock: clockState, current_key: currentKey, notes: currentWorkoutNotes,
     ...(restAction ? {rest_action:restAction} : {}),
+    work_ended_ms: workEnded.get(workClock),
+    ...(workClock !== clockState && !finishedInterval ? {departing_remaining: workClock.remaining} : {}),
     ...(finishedInterval ? {finished_interval: finishedInterval} : {}),
   };
   const request = {
@@ -1660,8 +1683,9 @@ async function completeSet(fromTimer) {
     if (firstRemaining >= 0) currentWorkoutStepIndex = next >= 0 ? next : firstRemaining;
   }
 
-  completeStepButton.disabled = true;
+  const restoreSet = busyButton(completeStepButton, completedWorkoutSteps.has(step.key) ? "Finishing set…" : "Updating set…");
   workoutProgressSaving = true;
+  el("discard-workout").disabled = true;
   activeStepMessage.textContent = "";
 
   try {
@@ -1673,17 +1697,12 @@ async function completeSet(fromTimer) {
       else if (step.transition_seconds) clockState = newClock("Get Ready", step.transition_seconds, 0, step.key);
     }
     const interval = completedWorkoutSteps.has(step.key) ? {key: step.key, remaining: previousClock.remaining} : null;
-    await saveProgress(workoutSteps[currentWorkoutStepIndex].key, false, null, interval);
+    await saveProgress(workoutSteps[currentWorkoutStepIndex].key, false, null, interval, previousClock);
     if (interval && !workoutSheet.hidden) {
-      // No workout clock runs during this acknowledgment. Rest starts at its full duration.
-      el("clock-card").inert = true;
-      el("set-saved").hidden = false;
-      try {
-        await new Promise(resolve => setTimeout(resolve, 950));
-      } finally {
-        el("clock-card").inert = false;
-        el("set-saved").hidden = true;
-      }
+      const toast = el("set-saved");
+      clearTimeout(toast.hideTimer);
+      toast.hidden = false;
+      toast.hideTimer = setTimeout(() => { toast.hidden = true; }, 950);
     }
     const message = allSetsSettled()
       ? (continuation === "auto" ? "All sets finished." : "Select Save Workout to add this workout to History.")
@@ -1709,6 +1728,7 @@ async function completeSet(fromTimer) {
 
     renderCurrentWorkoutStep("Could not save progress: " + error.message);
   } finally {
+    restoreSet();
     workoutProgressSaving = false;
     paintClock();
   }
@@ -1786,8 +1806,8 @@ async function finishWorkout() {
     el("feel-label").hidden = !recapSessionId;
     const sets = detail.exercises.reduce((n,e) => n + e.sets_completed, 0);
     const skipped = Object.keys(detail.plan.skipped_work || {}).length;
-    const timing = [formatDuration(detail.plan.estimated_seconds) + " planned"];
-    if (detail.elapsed_seconds != null) timing.unshift(formatDuration(detail.elapsed_seconds) + " total");
+    const timing = ["Estimated duration " + formatDuration(detail.plan.estimated_seconds)];
+    if (detail.elapsed_seconds != null) timing.unshift("Actual duration " + formatDuration(detail.elapsed_seconds));
     const progress = [`${detail.plan.timed_set_keys?.length || 0} finished by timer`];
     if (skipped) progress.push(`${skipped} skipped`);
     workoutCompletionMessage.replaceChildren(
@@ -1994,7 +2014,13 @@ function updatePausedSelection() {
 
 function renderHistory(history) {
   if (history.length === 0) {
-    historyList.replaceChildren(makeElement("p", "history-empty", "Your saved workouts will show up here."));
+    historySelectionMode = false;
+    el("history-enter-selection").hidden = false;
+    el("history-selection-controls").hidden = true;
+    const create = makeElement("button", "button button-primary", "Create Your First Workout");
+    create.type = "button";
+    create.onclick = () => showPage("build");
+    historyList.replaceChildren(makeElement("p", "history-empty", "Your saved workouts will show up here."), create);
     historySelected.clear();
     updateHistorySelection();
     return;
@@ -2045,6 +2071,8 @@ function renderHistory(history) {
       try {
         const detail = await requestJson(`/api/history/${encodeURIComponent(workout.session_id)}`);
         const list = makeElement("ul", "history-exercises");
+        if (detail.notes) list.append(makeElement("li", "", "Notes · " + detail.notes));
+        if (detail.elapsed_seconds != null) list.append(makeElement("li", "", "Actual duration · " + formatDuration(detail.elapsed_seconds)));
         detail.exercises.forEach((exercise) => {
           const reps = exercise.reps_completed === null ? "" : ` × ${exercise.reps_completed} reps`;
           list.append(makeElement(
@@ -2096,7 +2124,9 @@ function renderHistory(history) {
       "Delete workout",
       () => deleteWorkouts(["record", workout.session_id])
     );
-    historyActions.append(button, redoButton, deleteButton);
+    const tools = makeElement("div", "history-tools");
+    tools.append(redoButton, deleteButton);
+    historyActions.append(button, tools);
     card.append(historyActions);
 
     return card;
@@ -2120,7 +2150,13 @@ function renderPausedWorkouts(workouts) {
   pausedWorkoutMessage.textContent = "";
   pausedWorkoutList.replaceChildren();
   pausedWorkoutSection.hidden = workouts.length === 0;
-  if (workouts.length === 0) return;
+  if (workouts.length === 0) {
+    pausedSelectionMode = false;
+    pausedSelected.clear();
+    el("paused-enter-selection").hidden = false;
+    el("paused-selection-controls").hidden = true;
+    return;
+  }
 
   pausedWorkoutList.replaceChildren(...workouts.map((workout) => {
     const card = makeElement("article", "history-card");
@@ -2212,12 +2248,14 @@ function enterSelection(kind) {
     el("history-enter-selection").hidden = true;
     el("history-selection-controls").hidden = false;
     renderHistory(latestHistory);
+    updateHistorySelection();
   } else {
     pausedSelectionMode = true;
     pausedSelected.clear();
     el("paused-enter-selection").hidden = true;
     el("paused-selection-controls").hidden = false;
     renderPausedWorkouts(latestPausedWorkouts);
+    updatePausedSelection();
   }
 }
 
@@ -2373,7 +2411,7 @@ async function loadStats() {
     LockInAnalytics.render(stats);
     document.querySelector("#stat-sets").textContent = stats.total_sets.toLocaleString();
     renderStatsChart(stats.activity, period);
-    statsMessage.textContent = stats.total_sessions || unfinished
+    statsMessage.textContent = stats.total_sessions || unfinished || stats.seconds || stats.total_sets
       ? "" : "No workouts in this period yet.";
   } catch (error) {
     if (request !== latestStatsRequest || user !== accountIdentity) return;
@@ -2550,6 +2588,18 @@ el("home-build").onclick = () => {
   showPage("build");
   el("goal-trigger").focus({preventScroll:true});
 };
+el("home-tracker").onclick = () => showPage("tracker");
+el("empty-clear").onclick = () => el("library-clear").click();
+
+function syncEquipment() {
+  el("no-equipment").setAttribute("aria-pressed", String(!equipmentOptions.querySelector(":checked")));
+}
+equipmentOptions.addEventListener("change", syncEquipment);
+el("no-equipment").onclick = () => {
+  equipmentOptions.querySelectorAll("input").forEach(input => { input.checked = false; });
+  equipmentOptions.dispatchEvent(new Event("change", {bubbles:true}));
+};
+
 el("home-library").onclick = () => showPage("library");
 el("home-resume").onclick = async event => {
   if (currentWorkoutSessionId) {
@@ -2700,6 +2750,7 @@ function applyPlannerDefaults(p) {
   durationSelect.value = String(p.duration);
   document.querySelectorAll('input[name="level"]').forEach(input => { input.checked = input.value === p.level; });
   equipmentOptions.querySelectorAll("input").forEach(input => { input.checked = p.equipment.includes(input.value); });
+  syncEquipment();
   el("structure-mode").value = p.structure_mode; el("structure-mode").onchange();
   el("continue-mode").value = p.continue_mode; el("continue-mode").onchange();
 }
@@ -2860,6 +2911,7 @@ logoutButton.addEventListener("click", async () => {
     clearTimeout(profileTimer);
     await saveProfile();
     await requestJson("/api/auth/logout", { method: "POST" });
+    el("goal-note").value = "";
     if (window.BroadcastChannel) { const channel = new BroadcastChannel("lockin-auth"); channel.postMessage("logout"); channel.close(); }
     coachStats?.reset();
     latestStatsRequest++;
@@ -2919,6 +2971,66 @@ logoutButton.addEventListener("click", async () => {
   }
 });
 
+function renderDemo(report) {
+  const output = el("sample-results");
+  const {summary, muscles, history} = report.periods[el("sample-period").value];
+  output.replaceChildren(
+    makeElement("h3", "", summary.total_sessions + " completed workouts"),
+    makeElement("p", "", [formatDuration(summary.seconds) + " active", summary.total_reps + " reps",
+      summary.current + "-day streak"].join(" · ")),
+    makeElement("h3", "", "Muscle groups")
+  );
+  for (const group of muscles.filter(group => group.sets)) {
+    const row = makeElement("label", "", group.name + " · " + group.percent + "%");
+    const bar = document.createElement("progress");
+    bar.max = 100;
+    bar.value = group.percent;
+    row.append(bar);
+    output.append(row);
+  }
+  output.append(makeElement("h3", "", "Achievements · All time"),
+    makeElement("p", "", report.achievements.join(" · ")), makeElement("h3", "", "Workout history"));
+  for (const workout of history) {
+    const entry = document.createElement("details");
+    entry.append(makeElement("summary", "", workout.date + " · Full body"));
+    for (const move of workout.moves) {
+      entry.append(makeElement("p", "", move.name + " · " + move.sets + " sets · " +
+        (move.reps == null ? formatDuration(move.seconds) : move.reps + " reps")));
+    }
+    output.append(entry);
+  }
+}
+
+for (const button of document.querySelectorAll("[data-demo]")) {
+  button.onclick = async () => {
+    const dialog = el("sample-report");
+    const period = el("sample-period");
+    dialog.showModal();
+    period.disabled = true;
+    el("sample-results").textContent = "Loading demo…";
+    try {
+      const report = await requestJson("/api/demo", {credentials:"omit"});
+      period.onchange = () => renderDemo(report);
+      renderDemo(report);
+      period.disabled = false;
+    } catch {
+      el("sample-results").textContent = "Demo unavailable. Close and try again.";
+    }
+  };
+}
+
+function busyButton(button, label) {
+  const content = [...button.childNodes];
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  button.replaceChildren(makeElement("span", "busy-wheel"), label);
+  return () => {
+    button.replaceChildren(...content);
+    button.removeAttribute("aria-busy");
+    button.disabled = false;
+  };
+}
+
 plannerForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (generatingPreview || swappingPreview) return;
@@ -2929,7 +3041,7 @@ plannerForm.addEventListener("submit", async (event) => {
     return;
   }
   generatingPreview = true;
-  recommendButton.disabled = true;
+  const restoreButton = busyButton(recommendButton, "Creating workout…");
   const preferences = plannerPreferences();
   try {
     if (!skipWorkoutConflictCheck) {
@@ -2944,12 +3056,13 @@ plannerForm.addEventListener("submit", async (event) => {
         });
         return;
       }
-      const active = await requestJson("/api/active-workout");
+      const [active, paused] = await Promise.all([
+        requestJson("/api/active-workout"), requestJson("/api/paused-workouts")
+      ]);
       if (active.active_workout) {
         promptToReplaceWorkout("create", active.active_workout);
         return;
       }
-      const paused = await requestJson("/api/paused-workouts");
       if (paused.paused_workouts.length > 0) {
         promptToReplaceWorkout("create", null);
         return;
@@ -2966,7 +3079,7 @@ plannerForm.addEventListener("submit", async (event) => {
     });
     validatePreview(data);
     showWorkoutPreview(data, preferences);
-    workoutSection.scrollIntoView({ behavior: "smooth", block: "start" });
+    workoutSection.scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth", block: "start" });
   } catch (error) {
     if (error.feedback?.status === "no_valid_plan") {
       renderEmptyWorkout(preferences, error.feedback);
@@ -2976,7 +3089,7 @@ plannerForm.addEventListener("submit", async (event) => {
   } finally {
     skipWorkoutConflictCheck = false;
     generatingPreview = false;
-    recommendButton.disabled = !goalSelect.value;
+    restoreButton();
   }
 });
 
@@ -3005,6 +3118,7 @@ async function restoreDraftPreview(owner) {
     if (radio) radio.checked = true;
     durationSelect.value = String(duration);
     for (const input of equipmentOptions.querySelectorAll("input")) input.checked = equipment.includes(input.value);
+    syncEquipment();
     showWorkoutPreview(draft, draft.preferences);
   } catch (error) {
     if (owner === accountIdentity && error.status === 404) storeDraftPreview(null);
@@ -3025,7 +3139,7 @@ function showWorkoutPreview(data, preferences) {
   completedWorkoutSteps.clear();
   document.querySelector("#workout-focus").textContent = prettyLabel(currentGoal);
   document.querySelector("#workout-level").textContent = prettyLabel(currentLevel);
-  document.querySelector("#workout-duration").textContent = `${Math.ceil(data.estimated_seconds / 60)} min estimated`;
+  document.querySelector("#workout-duration").textContent = `Estimated duration ${Math.ceil(data.estimated_seconds / 60)} min`;
   const unusedMinutes = currentDuration - Math.ceil(data.estimated_seconds / 60);
   const timeNote = unusedMinutes > 0 ? `${unusedMinutes} min left in your budget after the planned sets and recovery.` : "";
   renderPlanFeedback(data.feedback ?? null);
@@ -3050,6 +3164,7 @@ async function startActiveWorkoutFromPlan() {
       level: currentLevel,
       equipment: currentEquipment,
       duration: currentDuration,
+      goal_note: el("goal-note").value,
       recommendation_seed: currentRecommendationSeed, preview_revision: currentPreviewRevision, continue_mode: el("continue-mode").value,
       structure_mode: document.querySelector("#structure-mode").value,
     }),
@@ -3059,6 +3174,7 @@ async function startActiveWorkoutFromPlan() {
     return;
   }
   storeDraftPreview(null);
+  el("goal-note").value = "";
   renderActiveWorkout(data.active_workout);
   LockInHome.clearGoal();
   openWorkoutSheet();

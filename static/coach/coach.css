@@ -990,3 +990,15 @@
 :root[data-theme="dark"] .coach-page .preview {
   background: #12091f;
 }
+
+#setup .mode-help { margin:.35rem 0; line-height:1.45 }
+#setup #launch-camera, #studio #camera {
+  background:var(--ink); color:var(--surface); font-weight:800;
+  border-radius:1rem; padding:.85rem 1.25rem; min-height:48px;
+}
+#setup #launch-camera { width:100%; margin:.6rem 0 }
+#camera-guide {
+  position:absolute; inset:0; z-index:2; margin:auto; height:fit-content; max-width:24rem;
+  padding:1rem; text-align:center; color:white; background:#180d31d9; border-radius:1rem;
+}
+#lesson img { object-fit:contain; border:1px solid var(--border); border-radius:1rem; padding:.25rem; background:var(--surface) }

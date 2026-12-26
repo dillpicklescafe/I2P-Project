@@ -49,11 +49,12 @@ const LockInAnalytics = (() => {
       (monthly ? "Monthly" : "Daily") + (measured.length < points.length ? " · Gaps indicate missing data" : "");
     byId("activity-tip").textContent = "";
     activity = null;
-    if (!measured.length || (!data.total_sessions && key !== "rate") ||
-        (key === "minutes" && !data.timed_sessions)) {
+    const available = {minutes: data.seconds != null, workouts: data.total_sessions,
+      reps: data.total_sets || data.total_sessions, rate: data.total_sessions || data.unfinished_sessions};
+    if (!measured.length || !available[key]) {
       const message = key === "minutes" && data.total_sessions
-        ? "No complete timing records for this period. Try Completed workouts."
-        : "Finish a workout or choose a different period to see activity.";
+        ? "No recorded exercise time for this period. Try Completed workouts."
+        : "Record exercise or choose a different period to see activity.";
       activityPlot.replaceChildren(element("p",message,"activity-empty"));
       return;
     }
@@ -92,7 +93,9 @@ const LockInAnalytics = (() => {
     byId("stat-reps").textContent = num(data.total_reps);
     byId("stat-average").textContent = time(data.average);
     byId("stat-favorite").textContent = data.favorite || "—";
-    byId("time-coverage").textContent = "Time recorded for " + data.timed_sessions + " of " + data.total_sessions +
+    byId("time-coverage").textContent = !data.total_sessions && data.seconds
+      ? "Active time includes saved unfinished workouts."
+      : "Time recorded for " + data.timed_sessions + " of " + data.total_sessions +
       " finished sessions. Planner estimate including breaks · " + num(data.total_duration) + " min.";
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
       for (const value of document.querySelectorAll("#analytics .stat-card strong")) {

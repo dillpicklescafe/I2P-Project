@@ -53,7 +53,7 @@ let restDeadline = null,
   restPurpose = null,
   lastCountdownTone = null,
   restReminderSent = false,
-  phaseMessage = "Start the camera to begin camera-guided practice.",
+  phaseMessage = "Start the camera and keep your whole body in view.",
   demoElapsed = 0,
   audioContext = null,
   lastObservationAt = 0,
@@ -245,7 +245,7 @@ const camera = new Camera(
     } else {
       recoverTracking(reason);
     }
-    cameraStatus(message);
+    cameraStatus(reason === "NotAllowedError" ? "Camera permission declined. Allow access in site settings, then select Restart camera." : message);
     render();
     inspect();
     event(reason === "NotAllowedError" ? "denied" : "lost");
@@ -967,6 +967,10 @@ async function startCamera(switchDevice = false) {
   } catch {}
 }
 el("camera").onclick = () => startCamera();
+el("launch-camera").onclick = () => {
+  el("camera").click();
+  el("studio").scrollIntoView({block:"start"});
+};
 el("play-preview").onclick = () => camera.resumeVideo();
 el("retry-tracking").onclick = () => {
   el("retry-tracking").hidden = true;
@@ -991,7 +995,7 @@ el("sample").onclick = () => {
   analyzedFrames = availableFrames = 0;
   source = "sample";
   el("stop").textContent = "Stop sample";
-  el("source").textContent = "Sample data demo";
+  el("source").textContent = "Demo Data · Sample playback";
   el("stop").disabled = false;
   render();
   demoElapsed = 0;
@@ -1234,6 +1238,10 @@ function render() {
     (cameraStarting && source === "live") ||
     Boolean(camera.stream);
   el("camera").disabled = cameraStarting;
+  el("launch-camera").hidden = el("camera").hidden || source !== "off";
+  el("launch-camera").textContent = restartNeeded ? "Restart camera" : "Start camera";
+  el("camera-guide").hidden = source !== "off";
+  el("camera-guide").textContent = restartNeeded ? "Check camera permissions, then select Restart camera." : "Position your device so your whole body fits in the frame.";
   el("camera").textContent = restartNeeded ? "Restart camera" : "Start camera";
   el("pause").hidden = phase !== "active";
   el("begin").hidden = !["setup", "manual-paused"].includes(phase) || !practiceSourceAvailable();
@@ -1254,7 +1262,7 @@ function render() {
   el("discard").disabled = false;
   el("planner").hidden = running || el("mode").value !== "Exercise";
   el("begin").disabled = !practiceSourceAvailable() || (source === "sample" && samplePaused);
-  el("begin").textContent = phase === "setup" ? "Begin Practice" : "Resume Practice";
+  el("begin").textContent = phase === "setup" ? (source === "sample" ? "Play Demo Data" : "Begin Practice") : "Resume Practice";
   for (const id of ["pause"]) el(id).disabled = phase !== "active";
   el("set").disabled = !run?.setOpen || phase !== "active";
   el("next").disabled = !running || phase === "summary";
@@ -1834,4 +1842,9 @@ if (window.BroadcastChannel) {
 window.addEventListener("pageshow", (e) => {
   if (e.persisted) location.reload();
 });
-init();
+init().then(() => {
+  if (location.hash === "#sample" && !run) {
+    el("sample").click();
+    el("studio").scrollIntoView({block:"start"});
+  }
+});

@@ -30,10 +30,10 @@ def unpack(raw):
     return data if isinstance(data, dict) else {}
 
 
-def local_time(value):
+def local_time(value, zone=None):
     try:
         stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
-        return stamp.astimezone().replace(tzinfo=None) if stamp.tzinfo else stamp
+        return stamp.astimezone(zone).replace(tzinfo=None) if stamp.tzinfo else stamp
     except (AttributeError, ValueError, TypeError, OverflowError):
         return None
 
@@ -130,11 +130,104 @@ def planned_moves(plan, records, unfinished=False):
     return moves
 
 
-def coach_session(data, updated):
+def work_elapsed(clock, total):
+    """Only a work timer (including one suspended for extra rest) measures work."""
+    clock = clock or {}
+    if clock.get("phase") == "Rest":
+        clock = clock.get("resume") or {}
+    remaining = number(clock.get("remaining"))
+    if (clock.get("phase") == "Workout" and clock.get("total") == total
+            and remaining is not None and remaining <= total):
+        return total - remaining
+    return 0
+
+
+def recorded_days(plan, stamp):
+    """Recover only measured intervals from pre-ledger snapshots."""
+    if "activity_days" in plan:
+        return dict(plan["activity_days"])
+    done = set(plan.get("completed_set_keys") or [])
+    timed = set(plan.get("timed_set_keys") or [])
+    clocks = plan.get("set_seconds") or {}
+    skipped = plan.get("skipped_work") or {}
+    seconds = 0
+    for step in plan.get("sequence") or []:
+        if not isinstance(step, dict):
+            continue
+        key = step.get("key")
+        total = number(step.get("work_seconds"))
+        if not total:
+            continue
+        if key in done:
+            value = number(clocks.get(key))
+            if value is None and key in timed:
+                value = total
+            seconds += min(total, value or 0)
+        elif key in skipped:
+            remaining = number(skipped[key])
+            if remaining is not None:
+                seconds += max(0, total - remaining)
+        elif key == plan.get("current_key"):
+            seconds += work_elapsed(plan.get("clock"), total)
+    return {stamp.date().isoformat(): seconds} if seconds else {}
+
+
+def checkpoint_activity(before, after, data, now):
+    """Credit only the change since the last committed revision."""
+    stamp = local_time(before.get("updated_at") or before.get("started_at"), now.tzinfo) or now.replace(tzinfo=None)
+    # A confirmation dialog or a slow request can cross midnight after pause.
+    end = now
+    millis = data.get("work_ended_ms")
+    if type(millis) is int and 0 < millis <= (now.timestamp() + 5) * 1000:
+        candidate = datetime.fromtimestamp(millis / 1000, now.tzinfo)
+        if candidate.replace(tzinfo=None) >= stamp - timedelta(seconds=5) or not before.get("updated_at"):
+            end = min(candidate, now)
+    days = recorded_days(before, stamp)
+    after["activity_days"] = days
+    dates = before.get("set_dates", {})
+    done = set(before["completed_set_keys"])
+    after["set_dates"] = {
+        k: dates.get(k, stamp.date().isoformat()) if k in done else end.date().isoformat()
+        for k in after["completed_set_keys"]
+    }
+    key = before.get("current_key")
+    if not key or key in done or key in before.get("skipped_work", {}):
+        return
+    step = next((s for s in before["sequence"] if s["key"] == key), None)
+    if not step:
+        return
+    total = step["work_seconds"]
+    previous = work_elapsed(before.get("clock"), total)
+    interval = data.get("finished_interval") or {}
+    if interval.get("key") == key:
+        elapsed = total - interval["remaining"]
+    elif key in after.get("skipped_work", {}):
+        elapsed = total - after["skipped_work"][key]
+    elif "departing_remaining" in data:
+        remaining = data["departing_remaining"]
+        if type(remaining) is not int or not 0 <= remaining <= total:
+            raise ValueError("Invalid work checkpoint.")
+        elapsed = total - remaining
+    elif key == after.get("current_key"):
+        elapsed = work_elapsed(after.get("clock"), total)
+    else:
+        return
+    delta = elapsed - previous
+    if delta <= 0:
+        return
+    midnight = end.replace(hour=0, minute=0, second=0, microsecond=0)
+    today = min(delta, int(end.timestamp() - midnight.timestamp()))
+    for day, seconds in ((end.date(), today), (end.date() - timedelta(days=1), delta - today)):
+        if seconds:
+            label = day.isoformat()
+            days[label] = days.get(label, 0) + seconds
+
+
+def coach_session(data, updated, zone=None):
     """Train uses cumulative counts, corrected reps, observed plank ms and active ms."""
     if data.get("mode") != "Exercise":
         return None
-    stamp = local_time(data.get("startedAt")) or local_time(updated + "Z")
+    stamp = local_time(data.get("startedAt"), zone) or local_time(updated + "Z", zone)
     targets = data.get("targets") or {}
     target = number(targets.get("sets")) if data.get("autoProgression", True) else None
     moves = []
@@ -156,7 +249,36 @@ def coach_session(data, updated):
     return dict(stamp=stamp, name="Coach Train", finished=finished, moves=moves)
 
 
-def history(db, owner, include_open=True):
+def planner_row(plan, stamp, name, finished, records, open_plan=False):
+    moves = planned_moves(plan, records, open_plan)
+    return dict(stamp=stamp, name=name, finished=finished, moves=moves,
+                days=recorded_days(plan, stamp), plan=plan)
+
+
+def daily_effort(rows):
+    """Separate calendar activity from session outcomes and personal bests."""
+    for row in rows:
+        stamp = row["stamp"]
+        moves = row["moves"]
+        plan = row.get("plan", {})
+        days = row.get("days")
+        if days is None or not plan.get("sequence"):
+            measured = [m["seconds"] for m in moves if m["seconds"] is not None]
+            days = {stamp.date().isoformat(): sum(measured)} if measured else {}
+        by_date = defaultdict(list)
+        dates = plan.get("set_dates", {})
+        if dates:
+            for day in set(dates.values()):
+                keys = [k for k, value in dates.items() if value == day]
+                subset = dict(plan, completed_set_keys=keys)
+                by_date[day] = [m for m in planned_moves(subset, [], True) if m["sets"]]
+        else:
+            by_date[stamp.date().isoformat()] = moves
+        for day in sorted(days.keys() | by_date.keys()):
+            yield dict(stamp=datetime.fromisoformat(day), moves=by_date[day], seconds=days.get(day))
+
+
+def history(db, owner, include_open=True, zone=None):
     records = defaultdict(list)
     for sid, eid, name, sets, reps, minutes in db.execute("""
         SELECT e.session_id, e.exercise_id, e.name, e.sets_completed, e.reps_completed, e.duration_minutes
@@ -169,23 +291,24 @@ def history(db, owner, include_open=True):
     for sid, when, goal, finished, raw in db.execute("""
         SELECT session_id,date,goal,completed,plan_json FROM workouts WHERE user_id=? ORDER BY rowid
     """, (owner,)):
-        stamp = local_time(when)
+        plan = unpack(raw)
+        stamp = local_time(plan.get("finished_at"), zone) or local_time(when, zone)
         if stamp and (finished or include_open):
-            rows.append(dict(stamp=stamp, name=(goal or "Workout").replace("_", " ").capitalize(),
-                             finished=bool(finished), moves=planned_moves(unpack(raw), records[sid])))
+            rows.append(planner_row(plan, stamp, (goal or "Workout").replace("_", " ").capitalize(),
+                                    bool(finished), records[sid]))
     if include_open:
         for raw, updated in db.execute("""
             SELECT workout_json, updated_at FROM active_workouts WHERE user_id=?
             UNION ALL SELECT workout_json, updated_at FROM paused_workouts WHERE user_id=?
         """, (owner, owner)):
             plan = unpack(raw)
-            stamp = local_time(plan.get("started_at")) or local_time(updated)
+            stamp = local_time(plan.get("updated_at") or updated, zone) or local_time(plan.get("started_at"), zone)
             if stamp:
-                rows.append(dict(stamp=stamp, name=(plan.get("goal") or "Workout").replace("_", " ").capitalize(),
-                                 finished=False, moves=planned_moves(plan, [], True)))
+                rows.append(planner_row(plan, stamp, (plan.get("goal") or "Workout").replace("_", " ").capitalize(),
+                                        False, [], True))
     if getattr(db, "postgres", False) or db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='coach_records'").fetchone():
         for raw, updated in db.execute("SELECT data,updated FROM coach_records WHERE owner=? AND kind='session'", (owner,)):
-            session = coach_session(unpack(raw), updated)
+            session = coach_session(unpack(raw), updated, zone)
             if session and (include_open or session["finished"]):
                 rows.append(session)
     return sorted(rows, key=lambda r: r["stamp"])
@@ -219,20 +342,21 @@ def streaks(days, today):
     return (run if previous and (today - previous).days <= 1 else 0), longest
 
 
-def summary(rows, today):
+def summary(rows, today, effort=None):
     finished = [r for r in rows if r["finished"]]
     days = {r["stamp"].date() for r in finished}
     current, longest = streaks(days, today)
-    moves = [m for r in finished for m in r["moves"] if m["sets"]]
+    moves = [m for r in (rows if effort is None else effort) for m in r["moves"] if m["sets"]]
     frequency = Counter(m["name"] for m in moves)
     times = [sum(m["seconds"] or 0 for m in r["moves"]) for r in finished
              if r["moves"] and all(m["seconds"] is not None for m in r["moves"])]
+    measured = times if effort is None else [r["seconds"] for r in effort if r["seconds"] is not None]
     return dict(total_sessions=len(finished), unfinished_sessions=len(rows) - len(finished),
                 workout_days=len(days), total_sets=sum(m["sets"] for m in moves),
-                total_duration=round(sum(m.get("estimated_minutes") or 0 for m in moves), 2),
+                total_duration=round(sum(m.get("estimated_minutes") or 0 for r in finished for m in r["moves"]), 2),
                 total_reps=sum(m["reps"] or 0 for m in moves), current=current, longest=longest,
                 completion=percent(len(finished), len(rows)), timed_sessions=len(times),
-                seconds=round(sum(times), 2) if times else None,
+                seconds=round(sum(measured), 2) if measured else None,
                 average=round(sum(times) / len(times), 1) if times else None,
                 favorite=frequency.most_common(1)[0][0] if frequency else None)
 
@@ -298,6 +422,32 @@ BADGES = {
 }
 
 
+def demo_report(today=None):
+    """Read-only fixtures. No database connection or account identifiers."""
+    today = today or date.today()
+    rows = []
+    for index, offset in enumerate((29, 26, 22, 19, 15, 12, 9, 6, 4, 2, 1, 0)):
+        sets = 3 + index % 2
+        reps = sets * (8 + index // 3)
+        moves = [
+            movement("Squat", ["quads", "glutes"], sets, sets, reps, sets * 8, reps * 4),
+            movement("Push-up", ["chest", "triceps"], sets, sets, reps, sets * 8, reps * 3),
+            movement("Plank", ["core"], sets, sets, seconds=sets * 40, time_goal=sets * 40, hold=True),
+        ]
+        stamp = datetime.combine(today - timedelta(days=offset), datetime.min.time())
+        rows.append(dict(finished=True, stamp=stamp, moves=moves))
+    _, unlocked = evaluate(rows)
+    periods = {}
+    for days in (7, 30):
+        recent = [r for r in rows if (today - r["stamp"].date()).days < days]
+        periods[str(days)] = dict(
+            summary=summary(recent, today),
+            muscles=distribution([m for r in recent for m in r["moves"]]),
+            history=[dict(date=r["stamp"].date().isoformat(), moves=r["moves"])
+                     for r in reversed(recent)])
+    return dict(periods=periods, achievements=[BADGES[key][0] for key in unlocked])
+
+
 def evaluate(rows):
     progress = Counter()
     unlocked = {}
@@ -361,23 +511,27 @@ def awards(db, owner, rows=None):
     return gallery, new
 
 
-def activity_series(rows, start, today, period):
+def activity_series(rows, start, today, period, effort):
     """Use elapsed calendar buckets only. Unknown measurements break the line."""
     monthly = period == "year" or (period == "all" and (today - start).days > 60)
     grouped = defaultdict(list)
     for row in rows:
         day = row["stamp"].date()
         grouped[day.replace(day=1) if monthly else day].append(row)
+    work = defaultdict(list)
+    for row in effort:
+        day = row["stamp"].date()
+        work[day.replace(day=1) if monthly else day].append(row)
     cursor = start.replace(day=1) if monthly else start
     points = []
     while cursor <= today:
         sessions = grouped[cursor]
-        totals = summary(sessions, cursor)
+        totals = summary(sessions, cursor, work[cursor])
         count = totals["total_sessions"]
-        complete_times = count == totals["timed_sessions"]
+        complete_times = totals["seconds"] is not None or count == totals["timed_sessions"]
         unknown_reps = any(m["sets"] and m["reps"] is None and
                            any(metric["unit"] == "reps" for metric in m["metrics"])
-                           for row in sessions if row["finished"] for m in row["moves"])
+                           for row in work[cursor] for m in row["moves"])
         points.append(dict(date=cursor.isoformat(), workouts=count,
                            minutes=round((totals["seconds"] or 0) / 60, 2) if complete_times else None,
                            reps=None if unknown_reps else totals["total_reps"],
@@ -386,20 +540,25 @@ def activity_series(rows, start, today, period):
     return dict(monthly=monthly, points=points)
 
 
-def dashboard(db, owner, period, today=None):
-    today = today or date.today()
+def dashboard(db, owner, period, today=None, zone=None):
+    today = today or datetime.now(zone).date()
     start, prior_start, prior_end = period_dates(period, today)
-    rows = [r for r in history(db, owner) if r["stamp"].date() <= today]
+    rows = [r for r in history(db, owner, zone=zone) if r["stamp"].date() <= today]
     selected = [r for r in rows if r["stamp"].date() >= start]
     finished = [r for r in selected if r["finished"]]
     if period == "all":
         start = rows[0]["stamp"].date() if rows else today
-    stats = summary(selected, today)
+    effort = list(daily_effort(rows))
+    if period == "all":
+        start = min([start] + [r["stamp"].date() for r in effort])
+    active = [r for r in effort if start <= r["stamp"].date() <= today]
+    stats = summary(selected, today, active)
     stats["current"], stats["longest"] = streaks(
         [r["stamp"].date() for r in rows if r["finished"]], today)
     changes = {}
     if prior_start:
-        previous = summary([r for r in rows if prior_start <= r["stamp"].date() <= prior_end], prior_end)
+        previous = summary([r for r in rows if prior_start <= r["stamp"].date() <= prior_end], prior_end,
+                           [r for r in effort if prior_start <= r["stamp"].date() <= prior_end])
         for key in ("total_sessions", "seconds", "completion", "total_reps", "total_sets", "average"):
             before, now = previous[key], stats[key]
             if before is not None and now is not None:
@@ -422,9 +581,9 @@ def dashboard(db, owner, period, today=None):
         buckets[day]["sessions" if r["finished"] else "unfinished_sessions"] += 1
 
     gallery, _ = awards(db, owner, rows)
-    moves = [m for r in finished for m in r["moves"]]
+    moves = [m for r in active for m in r["moves"]]
     return dict(**stats, period=period, start_date=start.isoformat(), end_date=today.isoformat(),
-                timeline=activity_series(selected, start, today, period),
+                timeline=activity_series(selected, start, today, period, active),
                 activity=list(buckets.values()), changes=changes, muscles=distribution(moves),
                 unclassified=sum(m["sets"] for m in moves if not m["groups"]),
                 series=progression(finished), execution=[execution(row) for row in reversed(selected)],

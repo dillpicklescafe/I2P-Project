@@ -7,7 +7,10 @@ import sqlite3
 from database import connect, is_postgres
 from copy import deepcopy
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from workout_analytics import checkpoint_activity
 from functools import wraps
 from pathlib import Path
 
@@ -26,7 +29,7 @@ from flask import (
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from exercise_media import get_exercise_media
+from exercise_media import LICENSED_GIFS, get_exercise_media
 from exercises import all_exercises, exercises
 from recommendation import (
     VALID_LEVELS,
@@ -288,6 +291,9 @@ def build_active_workout(data, db_path=DATABASE_NAME, user_id=None, history=None
     if structure_mode not in ("block", "stagger"):
         raise ValueError("Choose block or stagger workout structure.")
 
+    note = data.get("goal_note", "")
+    if not isinstance(note, str) or len(note) > 160:
+        raise ValueError("Use up to 160 characters for your goal description.")
     active_workout = {
         "continue_mode": data.get("continue_mode", "manual"),
         "version": 1,
@@ -300,7 +306,7 @@ def build_active_workout(data, db_path=DATABASE_NAME, user_id=None, history=None
         "structure_mode": structure_mode,
         "completed_set_keys": [],
         "saved": False,
-        "notes": "",
+        "notes": note.strip(),
     }
     schedule_new_workout(active_workout)
     save_active_workout(user_id, active_workout, db_path, preview=preview)
@@ -338,6 +344,8 @@ def build_redo_workout(session_id, db_path=DATABASE_NAME, user_id=None):
         workout.pop("feedback", None)
         workout.pop("timed_set_keys", None)
         workout.pop("set_seconds", None)
+        for key in ("activity_days", "set_dates", "finished_at"):
+            workout.pop(key, None)
         for key in ("rest_events", "skipped_work", "added_rest"):
             workout.pop(key, None)
         workout.pop("clock", None)
@@ -497,7 +505,20 @@ def apply_work_action(active, updated, data, action):
         updated["clock"] = next_work_clock(following)
 
 
-def update_active_workout_progress(active_workout, data):
+def browser_zone():
+    name = request.headers.get("X-Workout-Zone")
+    if name:
+        try:
+            return ZoneInfo(name)
+        except (ZoneInfoNotFoundError, ValueError):
+            pass
+    offset = request.headers.get("X-Workout-Offset", type=int)
+    if offset is not None and -720 <= offset <= 840:
+        return timezone(timedelta(minutes=offset))
+    return datetime.now().astimezone().tzinfo
+
+
+def update_active_workout_progress(active_workout, data, now=None):
     """Validate and apply progress updates to a user's active workout."""
     if data.get("session_id") != active_workout["session_id"]:
         raise WorkoutConflict("This active workout has changed. Reload the page and try again.")
@@ -618,6 +639,7 @@ def update_active_workout_progress(active_workout, data):
         raise ValueError("Current set does not belong to this plan.")
     else:
         updated_workout["current_key"] = current
+    checkpoint_activity(active_workout, updated_workout, data, now or datetime.now().astimezone())
     return prepare_workout(updated_workout)
 
 
@@ -663,6 +685,20 @@ def create_app(test_config=None):
                 return jsonify(error="Please log in to continue."), 401
             return handler(*args, **kwargs)
         return wrapped
+
+    @app.before_request
+    def restrict_exercise_gifs():
+        if request.endpoint == "static":
+            filename = request.view_args["filename"]
+            normalized = filename.lower().replace("\\", "/")
+            if (normalized.endswith(".gif") and "exercises/" in normalized
+                    and filename not in LICENSED_GIFS):
+                return "", 404
+
+    @app.get("/api/demo")
+    def demo():
+        from workout_analytics import demo_report
+        return jsonify(demo_report())
 
     from coach_storage import register_coach
     register_coach(app, authenticated_api)
@@ -1134,7 +1170,7 @@ def create_app(test_config=None):
             )
             if workout is None:
                 return jsonify(error="There is no active workout to save."), 404
-            updated_workout = update_active_workout_progress(workout, data)
+            updated_workout = update_active_workout_progress(workout, data, datetime.now(browser_zone()))
             paused_workout = pause_active_workout(session["user_id"], updated_workout, data["revision"], app.config["DATABASE"])
             return jsonify(paused_workout=paused_workout), 201
         except WorkoutConflict:
@@ -1220,7 +1256,7 @@ def create_app(test_config=None):
             )
             if workout is None:
                 return jsonify(error="There is no active workout to update."), 404
-            updated_workout = update_active_workout_progress(workout, data)
+            updated_workout = update_active_workout_progress(workout, data, datetime.now(browser_zone()))
             save_active_workout(
                 session["user_id"],
                 updated_workout,
@@ -1340,6 +1376,7 @@ def create_app(test_config=None):
                 db_path=app.config["DATABASE"],
                 user_id=session["user_id"],
                 analytics=request.args.get("analytics") == "1",
+                zone=browser_zone(),
             )
             return jsonify(stats), 200, {"Cache-Control": "private, no-store"}
         except ValueError as error:
@@ -1364,7 +1401,9 @@ def create_app(test_config=None):
                 if get_workout_by_id(session_id, app.config["DATABASE"], session["user_id"]):
                     return jsonify(session_id=session_id)
                 raise WorkoutConflict("This workout is no longer active.")
-            progress = update_active_workout_progress(active_workout, data)
+            now = datetime.now(browser_zone())
+            progress = update_active_workout_progress(active_workout, data, now)
+            progress["finished_at"] = now.isoformat()
             planned_keys = {step["key"] for step in progress["sequence"]}
             skipped = active_workout.get("skipped_work", {})
             completed = set(active_workout["completed_set_keys"])

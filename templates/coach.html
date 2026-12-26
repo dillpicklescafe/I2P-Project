@@ -43,6 +43,9 @@
         </a>
       </header>
       <section id="setup" aria-label="Practice setup">
+        <p class="mode-help"><strong>Learn</strong> technique with demonstrations. <strong>Train</strong> with live camera feedback.</p>
+        <p class="mode-help">Camera support only · Squat, Push-up and Plank</p>
+        <button id="launch-camera" type="button">Start camera</button>
         <div id="drafts"></div>
         <div class="row">
           <label
@@ -109,6 +112,7 @@
         </div>
         <div class="workspace">
           <div class="preview">
+            <p id="camera-guide">Position your device so your whole body fits in the frame.</p>
             <video id="video" muted playsinline></video>
             <canvas id="overlay" aria-hidden="true"></canvas>
             <p id="preview-note" hidden></p>
@@ -134,7 +138,7 @@
             <p id="state-label" hidden></p>
             <strong id="rest-clock" role="timer" hidden>0:00</strong>
             <p id="status" role="status">
-              Start the camera to begin camera-guided practice.
+              Start the camera and keep your whole body in view.
             </p>
             <div id="smart-countdown" class="smart-countdown" role="timer" aria-live="assertive" hidden>
               <span>Starting in</span><strong id="smart-countdown-value">3</strong>
@@ -215,7 +219,7 @@
             >
             <div class="row">
               <button id="stop" disabled>Stop camera</button>
-              <button id="sample">Sample data demo</button>
+              <button id="sample">Replay Demo Data</button>
               <button id="sample-pause" hidden>Pause sample</button>
               <button id="sample-rewind" hidden>Replay sample</button>
             </div>

@@ -57,13 +57,13 @@
       if(pageName==='profile' && (Math.max(...info.results.map(item=>item.width))-Math.min(...info.results.map(item=>item.width))>1 || Math.max(...info.results.map(item=>item.height))-Math.min(...info.results.map(item=>item.height))>1)) throw Error('Unequal equipment card sizes '+theme+' '+width);
       if(pageName==='profile' && info.results.some(item=>(item.indicator!=='none')!==item.selected)) throw Error('Equipment selection indicator missing '+theme+' '+width);
       if(pageName==='profile' && info.save.ratio<4.5) throw Error('Save button contrast '+theme);
-      if(pageName==='profile' && !info.save.border.startsWith('0px')) throw Error('Save button retains a border '+theme+': '+info.save.border);
+      if(pageName==='profile' && !info.save.border.startsWith('1px solid')) throw Error('Save button lost the glass rim '+theme+': '+info.save.border);
       const badControls=info.controls.filter(item=>!item.disabled && !item.bg.endsWith(', 0)') && item.ratio<4.5);
       if(badControls.length) throw Error('Profile control contrast '+theme+': '+JSON.stringify(badControls));
     }
     if (pageName==='library') {
       // Exercise real filtering and capture selected plus unselected chips.
-      const outcome = await evaluate(`(()=>{const buttons=[...document.querySelectorAll('#library-equipment-filters button')],target=document.querySelector('#library-target-filters button'),b=buttons[0],n=buttons[1];b.click();n.click();target.click();const expected=libraryExercises.filter(e=>(e.equipment.length===0||e.equipment.every(x=>selectedLibraryEquipment.has(x)))&&[...selectedLibraryTargets].some(t=>t==='cardio'?e.type==='cardio':e.body_area.includes(t))).map(e=>String(e.id));const actual=[...document.querySelectorAll('#library-exercise-grid .library-exercise-card')].map(e=>e.dataset.exerciseId);return {both:b.getAttribute('aria-pressed')==='true'&&n.getAttribute('aria-pressed')==='true',target:target.getAttribute('aria-pressed')==='true',expected:expected.length,total:libraryExercises.length,actual:actual.length,correct:expected.length===actual.length&&actual.every(id=>expected.includes(id))}})()`);
+      const outcome = await evaluate(`(()=>{const buttons=[...document.querySelectorAll('#library-equipment-filters button')],target=document.querySelector('#library-target-filters button'),b=buttons[0],n=buttons[1];b.click();n.click();target.click();const expected=libraryExercises.filter(e=>(e.equipment.some(x=>selectedLibraryEquipment.has(x)))&&[...selectedLibraryTargets].some(t=>t==='cardio'?e.type==='cardio':e.body_area.includes(t))).map(e=>String(e.id));const actual=[...document.querySelectorAll('#library-exercise-grid .library-exercise-card')].map(e=>e.dataset.exerciseId);return {both:b.getAttribute('aria-pressed')==='true'&&n.getAttribute('aria-pressed')==='true',target:target.getAttribute('aria-pressed')==='true',expected:expected.length,total:libraryExercises.length,actual:actual.length,correct:expected.length===actual.length&&actual.every(id=>expected.includes(id))}})()`);
       if(strict && (!outcome.both || !outcome.target || !outcome.correct || !outcome.expected || outcome.expected>=outcome.total)) throw Error('Multi-select filtering failed: '+JSON.stringify(outcome));
     }
     await send('Runtime.evaluate',{expression:'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))',awaitPromise:true});
@@ -114,4 +114,4 @@
   await evaluate(`document.documentElement.dataset.theme=${JSON.stringify(originalTheme)};updateThemeButton()`);
   await send('Emulation.clearDeviceMetricsOverride');ws.close();
   console.log('VISUAL',pageName,stage,JSON.stringify(measurements.map(({theme,width,results,save})=>({theme,width,minContrast:Math.min(...results.map(x=>x.ratio)),widths:pageName==='profile'?[...new Set(results.map(x=>Math.round(x.width)))]:undefined,save}))));
-})().catch(error=>{console.error(error);process.exitCode=1});
+})().catch(error=>{console.error(error);process.exit(1)});

@@ -678,7 +678,7 @@ def get_workout_by_id(session_id, db_path=DATABASE_NAME, user_id=None):
 
 
 
-def get_workout_stats(period="week", db_path=DATABASE_NAME, user_id=None, analytics=False):
+def get_workout_stats(period="week", db_path=DATABASE_NAME, user_id=None, analytics=False, zone=None):
     """Return completed totals and activity buckets for both workout states."""
     if analytics:
         if user_id is None:
@@ -686,7 +686,7 @@ def get_workout_stats(period="week", db_path=DATABASE_NAME, user_id=None, analyt
         with closing(connect(db_path)) as connection, connection:
             # The first read can backfill achievements for existing accounts.
             connection.execute("BEGIN IMMEDIATE")
-            return dashboard(connection, user_id, period)
+            return dashboard(connection, user_id, period, zone=zone)
     if period not in ("week", "month"):
         raise ValueError("Period must be 'week' or 'month'.")
 

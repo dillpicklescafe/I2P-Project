@@ -23,7 +23,7 @@
       const hover = await evaluate(`(()=>{let e=document.querySelector('[data-page-target="${target}"]'),s=getComputedStyle(e),v=getComputedStyle(e.querySelector('span'));return {opacity:v.opacity,visibility:v.visibility,color:v.color,background:s.backgroundColor}})()`);
       if (hover.opacity === '0' || hover.visibility !== 'visible' || hover.color === hover.background) throw Error('Hidden navigation hover: '+target+' '+JSON.stringify(hover));
     }
-    const rect = await evaluate(`(()=>{let e=document.querySelector('[data-page-target="profile"]');let r=e.getBoundingClientRect(),i=e.querySelector('svg').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,inside:i.left>=r.left&&i.right<=r.right,visible:getComputedStyle(e).visibility==='visible',overflow:document.documentElement.scrollWidth>innerWidth,active:e.classList.contains('is-active')}})()`);
+    const rect = await evaluate(`(()=>{let e=document.querySelector('[data-page-target="profile"]');let r=e.getBoundingClientRect(),i=e.querySelector('[data-account-avatar]').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,inside:i.width>0&&i.left>=r.left&&i.right<=r.right,visible:getComputedStyle(e).visibility==='visible',overflow:document.documentElement.scrollWidth>innerWidth,active:e.classList.contains('is-active')}})()`);
     if (!rect.inside || !rect.visible || rect.overflow || !rect.active) throw Error('Profile navigation geometry: '+JSON.stringify(rect));
     await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:rect.x,y:rect.y});
     await new Promise(resolve=>setTimeout(resolve,250));
@@ -48,4 +48,4 @@
   await send('Emulation.clearDeviceMetricsOverride');
   ws.close();
   console.log('PASS Profile six widths and both themes, active/hover visibility and equipment contrast');
-})().catch(error => { console.error(error); process.exitCode = 1; });
+})().catch(error => { console.error(error); process.exit(1); });
