@@ -14,6 +14,7 @@ window.LockInLanding = (() => {
   const cards = all(".lens");
   const replay = get("#replay-intro");
   const canvas = get(".metal");
+  get(".motto-message").textContent = get("#motto").textContent;
   let observer, events, pointerFrame, scrollFrame, introFrame, timer, playing=false;
   let targetX, targetY, prevTime;
   const trail = Array.from({length:17},()=>({x:0,y:0}));
@@ -88,6 +89,9 @@ window.LockInLanding = (() => {
     const start=performance.now();
     const duration=6000;
     root.classList.add("rolling");
+    // Align the existing pulse with the rep caption on every replay.
+    const pulse = get(".sky-pulse use").getAnimations?.()[0];
+    if (pulse) pulse.startTime = start - 1400;
     // Share one clock with the canvas even when the first paint is delayed.
     for (const node of [get(".launch"),get(".hero-message"),get(".down")]) {
       for (const effect of node.getAnimations?.({subtree:true}) || []) {
@@ -98,13 +102,12 @@ window.LockInLanding = (() => {
     timer=setTimeout(()=>{
       finish();
       get("#motto").classList.add("settling");
-      guideTimer=setTimeout(guide,1300);
+      guideTimer=setTimeout(guide,100);
     },Math.max(0,start+duration-performance.now()));
     function paint(now) {
       const t=Math.max(0,now-start)/1000;
-      if (t>5.1 || !playing) return;
-      // Stretch the fall and splash, then preserve the original chrome animation.
-      draw(t - .30 * Math.min(1,t/1.5));
+      if (t>5.8 || !playing) return;
+      draw(t);
       introFrame=requestAnimationFrame(paint);
     }
     if (draw) introFrame=requestAnimationFrame(paint);

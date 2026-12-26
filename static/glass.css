@@ -1,16 +1,16 @@
 /* Midnight Glass and Crystal Glass share the same surface hierarchy. */
 :root[data-theme] body:is(.signed-in,.coach-page) {
-  --clear:#0c14283b; --frost:#10193055; --raised:#10162aee;
+  --clear:#0b132d87; --frost:#171e4085; --raised:#10162aee;
   --muted:var(--text-secondary);
-  --control-glass:#11193152; --glass-rim:#d4e3ff3d; --lip:#fff5;
+  --control-glass:#11193152; --glass-rim:#aec7ff59; --lip:#fff5;
   --shine:#dce9ff17; --flash:#d1e9ff1c; --selected:#19457ef5;
-  --action:linear-gradient(120deg,#305f9cde,#163c74ed);
+  --action:linear-gradient(120deg,#614ac7,#254caa 65%,#155d99);
   --secondary:#132d505e; --hover-light:#99d9ff40; --danger:#ffc1cc;
   --edge-blue:#80beff80; --focus:#a3deff;
   --metal-edge:linear-gradient(124deg,#f4fcffbd,transparent 23%,var(--edge-blue) 46%,transparent 72%,#bbebffb0);
   --rim-shadow:inset 1px 1px 1px #fff6,inset -1px -1px 1px var(--edge-blue),0 7px 18px -10px var(--shade);
   --ice:#99deff; --feedback-mint:#7ff5d6; --amber:#ffd08d;
-  --shade:#03071c52; --trail:#bccaff; --focus:#d8e6ff;
+  --shade:#03071c52; --trail:#987aff; --focus:#d8e6ff;
   --glass-filter:blur(17px) saturate(128%);
   --liquid-tint:var(--clear); --liquid-secondary:var(--frost); --liquid-elevated:var(--raised);
   --glass-sheen:linear-gradient(131deg,var(--shine),transparent 34%,transparent 71%,#97dfff0d);
@@ -56,7 +56,6 @@
   }
   :is(.signed-in,.coach-page) [data-lit="control"] {
     translate:0 -2px;
-    scale:1.01;
     box-shadow:var(--control-edge),0 10px 22px -8px var(--shade) !important;
     border-color:var(--lip) !important;
   }
@@ -72,15 +71,15 @@
   to { transform:translate(calc(2 * var(--drift-x,16px)),var(--drift-end,-10px)) }
 }
 :root[data-theme=light] body:is(.signed-in,.coach-page) {
-  --clear:#fffaff2e; --frost:#fefaff59; --raised:#faf6fff2;
-  --control-glass:#ffffff46; --glass-rim:#ffffff9e; --lip:#ffffffe0;
+  --clear:#fbfdff88; --frost:#ffffffa1; --raised:#faf6fff2;
+  --control-glass:#ffffff91; --glass-rim:#819ad05c; --lip:#ffffffe0;
   --shine:#fff8; --flash:#ffffff63; --selected:#234977f5;
   --secondary:#ecf8ff66; --hover-light:#ffffff98; --danger:#982343;
-  --action:linear-gradient(120deg,#eaf8ffe6,#a4ccf6b3);
+  --action:linear-gradient(120deg,#edeaff,#a5cdfa);
   --edge-blue:#5489c887; --ice:#135892; --feedback-mint:#076659; --amber:#934023;
-  --shade:#48397844; --trail:#6047ce; --focus:#4b358e;
+  --shade:#48397844; --trail:#5234cb; --focus:#4b358e;
   --text:#172033; --ink:var(--text); --text-secondary:#353e5b; --accent:#533b91;
-  background:linear-gradient(118deg,#ffc5ae,#dbc6e9 38%,#acb7ec 73%,#b6e2ff) fixed;
+  background:linear-gradient(118deg,#ffede3,#e6e7fa 38%,#d5e4fc 73%,#d5f1ff) fixed;
 }
 :root[data-theme] body:is(.signed-in,.coach-page)::before { opacity:.48; transition:opacity .45s }
 :root[data-theme=light] body:is(.signed-in,.coach-page)::before { opacity:.28 }
@@ -103,7 +102,8 @@
     radial-gradient(ellipse at 85% 24%,#badbff,transparent 42%),
     radial-gradient(ellipse at 35% 15%,#fff4efbf,transparent 23%);
 }
-[data-theme=light] .glass-air::after { opacity:1 }
+[data-theme=light] .glass-air::after { opacity:.32 }
+[data-theme=light] .glass-air { background:none }
 [data-theme=light] .glass-air::before { opacity:.13 }
 .glass-air i {
   position:absolute; z-index:1; width:clamp(56px,8vw,128px); aspect-ratio:1; border-radius:50%;
@@ -138,6 +138,46 @@
   border:1px solid var(--glass-rim); border-radius:21px;
 }
 :root[data-theme] .signed-in :is(.library-exercise-card,.history-card) { backdrop-filter:blur(12px) }
+/* Echo the performance ring on the passport and training banner. */
+.signed-in .home-banner::after {
+  width:42%; aspect-ratio:1; right:2%; border-radius:50%;
+  background:repeating-conic-gradient(#b4daff85 0 .45deg,transparent .45deg 4deg);
+  mask:radial-gradient(closest-side,transparent 76%,black 77% 81%,transparent 82% 88%,black 89% 90%,transparent 91%);
+}
+:root[data-theme] .signed-in #page-profile .profile-passport {
+  background:var(--reflection),var(--pane-glint),
+    repeating-radial-gradient(circle at 102% 0,#8caeff35 0 1px,transparent 1px 9px) right top / 47% 54% no-repeat,
+    linear-gradient(128deg,#9887ff38,transparent 63%,#65ceff40),var(--frost);
+  box-shadow:var(--rim-shadow),var(--glass-shadow);
+}
+.profile-passport .landing-kicker { letter-spacing:.15em; font-size:12px }
+.profile-passport #profile-details { letter-spacing:-.035em; margin-block:20px 8px }
+.profile-passport .profile-avatar {
+  position:relative;
+  outline:2px solid var(--lip); outline-offset:3px;
+  box-shadow:0 0 0 4px #988efa,0 6px 26px #7375ec52;
+}
+.profile-passport .profile-avatar::after {
+  content:""; position:absolute; inset:0; border-radius:50%; padding:3px;
+  background:conic-gradient(#fff,#88cfff,#a798ff,#ffe0ca,#fff);
+  mask:radial-gradient(closest-side,transparent calc(100% - 3px),black calc(100% - 2px));
+  pointer-events:none;
+}
+:root[data-theme] .signed-in :is(#home-build,#recommend-button):enabled {
+  background:var(--reflection),var(--pane-glint),linear-gradient(115deg,#6844c7,#3447b1 60%,#18548d);
+  color:white; box-shadow:var(--rim-shadow),0 6px 19px -6px #5555df91;
+}
+:root[data-theme] .signed-in .profile-panel select {
+  border-radius:14px; border:1px solid var(--edge-blue); box-shadow:var(--control-edge);
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  :is(.signed-in,.coach-page) :is(.history-card,.planner-group,.profile-panel,.coach-targets,#movement-card) {
+    transition:translate .24s,border-color .24s,box-shadow .24s;
+  }
+  :is(.signed-in,.coach-page) :is(.history-card,.planner-group,.profile-panel,.coach-targets,#movement-card):hover {
+    translate:0 -2px;
+  }
+}
 /* A transparent exercise still sits in the same studio at every preview size. */
 :root[data-theme] .signed-in .exercise-cover {
   overflow: hidden;

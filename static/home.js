@@ -2,7 +2,6 @@
 window.LockInHome = (() => {
   const byId = id => document.getElementById(id);
   const welcome = byId("account-welcome");
-  const letters = byId("welcome-letters");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let welcomeTimer;
 
@@ -15,23 +14,11 @@ window.LockInHome = (() => {
     byId("welcome-name").textContent = first ? ", " + first : "";
     byId("lumi-name").textContent = first ? ", " + first : "";
     if (!mode) return;
-    byId("welcome-kind").textContent = mode === "register" ? "WELCOME" : "WELCOME BACK";
-    byId("welcome-line").textContent = mode === "register"
-      ? "Your stronger self starts here." : "Another day. Another opportunity.";
-    const name = first || user.username;
-    const chars = typeof Intl.Segmenter === "function"
-      ? Array.from(new Intl.Segmenter().segment(name), part => part.segment) : Array.from(name);
-    letters.setAttribute("aria-label",name);
-    letters.replaceChildren(...chars.map((char,index) => {
-      const part = document.createElement("span");
-      part.textContent = char;
-      part.setAttribute("aria-hidden","true");
-      part.style.setProperty("--letter-delay", (100 + index * Math.min(55,420/chars.length)) + "ms");
-      return part;
-    }));
-    letters.style.setProperty("--name-size",Math.min(11,135/chars.length)+"vw");
+    const greeting = mode === "register" ? "Welcome" : "Welcome back";
+    byId("welcome-line").textContent = greeting + (first ? ", " + first : "") + "!";
+    welcome.dataset.mode = mode;
     welcome.showModal();
-    welcomeTimer = setTimeout(() => welcome.close(),2850);
+    welcomeTimer = setTimeout(() => welcome.close(),2100);
   }
 
   welcome.addEventListener("close", () => {

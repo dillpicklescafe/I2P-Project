@@ -31,9 +31,9 @@ window.LockInMetal = (() => {
       const pink=band((a-.7*c+.37)/.19)*band((b-.44)/.35);
       const blue=band((a+.84)/.18)+band((b+.9)/.2)+.32*edge;
       const k=(j*N+i)*4;
-      image.data[k]=6+key*.94+95*violet+168*pink+36*blue;
-      image.data[k+1]=7+key+31*violet+35*pink+125*blue;
-      image.data[k+2]=22+key*1.08+212*violet+104*pink+230*blue;
+      image.data[k]=6+key*.94+103*violet+102*pink+36*blue;
+      image.data[k+1]=7+key+73*violet+67*pink+125*blue;
+      image.data[k+2]=22+key*1.08+172*violet+111*pink+230*blue;
       image.data[k+3]=255;
     }
     ctx.putImageData(image,0,0);
@@ -119,7 +119,7 @@ window.LockInMetal = (() => {
       return v*v*(3-2*v);
     };
 
-    function surface(t) {
+    function surface(t,flat) {
       pixels.fill(0);
       const turn=t*2.45, angle=.28*sin(turn)+t*.25;
       const cs=cos(angle), sn=sin(angle);
@@ -127,9 +127,9 @@ window.LockInMetal = (() => {
       // width and centerline together models the slightly asymmetric tip.
       function section(v) {
         const y=2*v-1;
-        const bulge=.265*sqrt(Math.max(0,1-y*y))*(1+.91*y);
-        const axis=.051*sin(turn+v*3)*(1-v)**2;
-        const ripple=.032*sin(10*v+turn)+.015*cos(17*v-turn);
+        const bulge=.265*sqrt(Math.max(0,1-y*y))*(1+.91*y*(1-flat));
+        const axis=.019*sin(turn+v*3)*(1-v)**2;
+        const ripple=.014*sin(10*v+turn)+.007*cos(17*v-turn);
         return [w*.5+h*axis,h*bulge*(1+ripple)];
       }
       for(let j=0;j<h;j++) {
@@ -174,13 +174,19 @@ window.LockInMetal = (() => {
       [.04,.25],[.18,.43],[.36,.9],[.57,.35],[.78,.6],[1,.85]];
     function splash(age) {
       const radius=spread(age);
-      const lift=82*ease(age,.025,.29)*(1-ease(age,.29,.97));
+      const lift=64*ease(age,.04,.27)*(1-ease(age,.27,.78));
       const depth=radius*.115;
       const silver=stage.createLinearGradient(0,-lift-1,0,depth+2);
       ["#ffffff","#9fb4ed","#29334e","#8a9dc7","#f2ffff","#4a5289","#161935","#becbff"]
         .forEach((c,i)=>silver.addColorStop(i/7,c));
       stage.save();
-      stage.globalAlpha=1-ease(age,.95,1.55);
+      stage.globalAlpha=ease(age,0,.045)*(1-ease(age,.79,1.44));
+      const wave=420*(1-exp(-2.9*age));
+      stage.beginPath();
+      stage.ellipse(0,0,wave,wave*.14,0,0,Math.PI*2);
+      stage.strokeStyle=silver;
+      stage.lineWidth=3;
+      stage.stroke();
       stage.fillStyle=silver;
       stage.strokeStyle="#dbedffcc";
       stage.lineWidth=1.4;
@@ -193,7 +199,7 @@ window.LockInMetal = (() => {
         const next=rim[i+1];
         const edge=next ? (u+next[0])*.5*radius : radius;
         const trough=next ? -depth*.46-lift*Math.min(peak,next[1])*.51 : depth*.2;
-        const lip=radius*(.02+.018*peak);
+        const lip=radius*(.038+.025*peak);
         stage.bezierCurveTo(x-lip,y*.64,x-lip,y,x,y);
         stage.bezierCurveTo(x+lip,y,x+lip*.4,trough,edge,trough);
       }
@@ -208,14 +214,15 @@ window.LockInMetal = (() => {
 
       // Release a few beads from the moving rim. Drag slows lateral travel,
       // while gravity returns them to the film at different times.
-      for(let i=0;i<17;i++) {
-        const u=rim[i%rim.length][0];
-        const release=.14+.17*(i*.618%1);
-        const flight=.47+.57*(i*.414%1);
+      for(const i of [0,2,4,7,9,10]) {
+        const [u,peak]=rim[i];
+        const release=.15+.11*(i*.618%1);
+        const flight=.43+.31*(i*.414%1);
         const f=(age-release)/flight;
         if(f<=0 || f>=1) continue;
-        const x=u*(spread(release)+23*ease(release,.025,.29)+(92+86*(i*.732%1))*(1-exp(-2*f)));
-        const launch=82*ease(release,.025,.29)*rim[i%rim.length][1];
+        const heightAtRelease=64*ease(release,.04,.27);
+        const x=u*(spread(release)+heightAtRelease*.28+(92+86*(i*.732%1))*(1-exp(-2*f)));
+        const launch=heightAtRelease*peak;
         const y=-launch*(1-f)-550*flight*flight*f*(1-f);
         const radius=(3+8*(i*.353%1))*ease(f,0,.08)*(1-ease(f,.89,1));
         stage.drawImage(bead,x-radius,y-radius,2*radius,2*radius);
@@ -232,35 +239,42 @@ window.LockInMetal = (() => {
       stage.save();
       stage.translate(width/2,height*.52);
       stage.scale(span/1000,span/1000);
-      if(t>=1 && t<2.55) splash(t-1);
-      if(t<1.19) {
-        surface(t);
-        const flat=ease(t,1,1.19);
+      // The original clock ran at 0.8x until impact (1.25 s). Add 100 ms.
+      const fallDuration=1.35;
+      const age=t-fallDuration;
+      if(age>=0 && age<1.44) splash(age);
+      if(age<.21) {
+        const flat=ease(age,0,.21);
+        surface(t,flat);
+        const descent=Math.min(1,t/fallDuration);
+        const stretch=1+.13*descent**2;
         const drop=Math.min(365,height/span*225);
-        const dh=drop*(1-flat*.94);
-        const dw=drop*w/h*(1+flat*.76);
-        const fall=Math.min(0,t*t-1)*height/span*157;
-        stage.globalAlpha=1-ease(flat,.55,1);
+        const dh=drop*stretch*(1-flat*.94);
+        const dw=drop*w/h*(1+flat*.76)/sqrt(stretch);
+        const fall=(descent**2-1)*height/span*183;
+        stage.globalAlpha=ease(t,0,.32)*(1-ease(flat,.55,1));
         stage.drawImage(metal,-dw/2,fall-dh,dw,dh);
         stage.globalAlpha=1;
       }
-      if(t>=1.83 && t<3.7) {
+      // Gather the film into the original lettering as the caption fades.
+      const reveal=t-1.13;
+      if(reveal>=1.83 && reveal<3.7) {
         for(const p of particles) {
-          const rise=ease(t,1.83+p.delay,2.72+p.delay);
+          const rise=ease(reveal,1.83+p.delay,2.72+p.delay);
           if(!rise) continue;
-          const pull=ease(t,2.16+p.delay,2.95+p.delay);
+          const pull=ease(reveal,2.16+p.delay,2.95+p.delay);
           const arc=sin(pull*Math.PI);
           const x=p.dx*(355+640*rise)*(1-pull)+p.x*pull-p.dy*230*arc;
           const y=(p.dy*215-66)*rise*(1-pull)+p.y*pull+p.dx*84*arc;
           const r=p.r*1.25+pull*2;
-          stage.globalAlpha=ease(rise,0,.26)*(1-ease(t,3.36,3.65))*(.72+.24*cos(p.x+t*3));
+          stage.globalAlpha=ease(rise,0,.26)*(1-ease(reveal,3.30,3.52))*(.72+.24*cos(p.x+t*3));
           stage.drawImage(bead,x-r,y-r,2*r,2*r);
         }
       }
-      if(t>=3.08) {
-        stage.globalAlpha=ease(t,3.19,3.52);
+      if(reveal>=3.08) {
+        stage.globalAlpha=ease(reveal,3.19,3.52);
         stage.translate(-500,-85);
-        chrome(stage,path,t);
+        chrome(stage,path,reveal);
       }
       stage.restore();
     };

@@ -46,7 +46,18 @@
   }
   // Home becomes visible while the SVG is still flying in from the welcome dialog.
   const arm = rig.querySelector(".l-arm");
-  let curlTimer, curl, homeSince;
+  const tip = get("lumi-tip");
+  const phrases = ["Ready to lock in?", "One rep at a time!", "Every drop counts!", "We've got this!"];
+  let curlTimer, curl, homeSince, tipTimer, phraseIndex = 0;
+
+  function encourage() {
+    if (!banner.classList.contains("lumi-live") || document.querySelector("dialog[open]") ||
+        document.body.classList.contains("workout-sheet-open")) return;
+    clearTimeout(tipTimer);
+    tip.textContent = phrases[phraseIndex++ % phrases.length];
+    tip.hidden = false;
+    tipTimer = setTimeout(() => { tip.hidden = true; }, 2700);
+  }
 
   function syncCurls() {
     if (!banner.classList.contains("lumi-live") || reduced.matches) {
@@ -61,6 +72,8 @@
         return;
       }
     }
+    clearTimeout(tipTimer);
+    tip.hidden = true;
     clearTimeout(curlTimer);
     curlTimer = undefined;
     curl?.cancel();
@@ -75,6 +88,7 @@
       {transform:raised, offset:.5625, easing:"ease-in-out"},
       {transform:"rotate(0deg)"}
     ], {duration:1600, iterations:3});
+    if (performance.now() - homeSince > 15000) encourage();
     curlTimer = setTimeout(curlSet, 20000 + Math.random()*20000);
   }
   function flyIn() {
@@ -127,7 +141,7 @@
         arriving = true;
         place(get("welcome-lumi"));
         cheer();
-        if (get("welcome-kind").textContent === "WELCOME") turn("arm",[0,-73,-55,-73,0],920);
+        if (welcome.dataset.mode === "register") turn("arm",[0,-73,-55,-73,0],920);
       }
     } else if (access.open) {
       place(auth);
@@ -176,6 +190,7 @@
   home.addEventListener("click",()=>{
     if (rig.parentNode!==home) place(home);
     else stop();
+    encourage();
     cheer();
   });
   get("home-build").addEventListener("click",()=>{

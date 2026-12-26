@@ -98,6 +98,11 @@
           <i class="bubble"></i><i class="mercury"></i><i class="plasma"></i>
         </div>
         <svg class="sky-pulse" viewBox="0 0 1200 140" preserveAspectRatio="none" fill="none">
+          <defs>
+            <linearGradient id="pulse-color">
+              <stop stop-color="#c390ff"/><stop offset=".48" stop-color="#b9bcff"/><stop offset="1" stop-color="#51ceff"/>
+            </linearGradient>
+          </defs>
           <path id="pulse-trace" pathLength="100" vector-effect="non-scaling-stroke"
             d="M0 84 C90 84 135 75 162 75 S192 59 205 73 Q212 82 224 82 L235 82 Q242 82 247 93 Q251 101 255 81 L265 27 Q268 15 271 37 L282 112 Q285 126 291 96 Q295 81 304 81 C338 81 335 55 362 68 S428 86 565 78 S784 75 813 75 S853 53 867 74 Q873 81 882 81 L893 81 Q899 81 903 90 Q907 99 911 79 L920 39 Q924 19 927 44 L938 105 Q941 122 947 93 Q951 79 960 79 C990 80 994 57 1018 68 S1114 82 1200 74"/>
           <use href="#pulse-trace" vector-effect="non-scaling-stroke"/>
@@ -108,9 +113,9 @@
         <div class="launch" aria-hidden="true">
           <canvas class="metal"></canvas>
           <i class="metal-fallback"></i>
-          <div class="launch-ring"></div>
           <div class="drop-message">EVERY DROP COUNTS.</div>
           <div class="rep-message">Every rep. Every heartbeat.</div>
+          <div class="motto-message"></div>
           <div class="brand-flash">LOCKIN</div>
         </div>
         <button id="skip-intro" type="button" hidden>Skip intro <span aria-hidden="true">→</span></button>
@@ -131,12 +136,12 @@
         <div class="reveal">
           <p class="chapter">Features</p>
           <h2 id="feature-heading">Everything you need to <em>lock in.</em></h2>
-          <p class="examples">Try the previews below. All workout data shown here is illustrative.</p>
+          <p class="examples">Build a plan around your goals, preview exercises, and track your progress. Try these examples with sample data.</p>
         </div>
         <div class="previews">
           <article class="lens reveal">
-            <h3>Intelligent workout coaching</h3>
-            <p>Follow each movement with step-by-step cues.</p>
+            <h3>AI workout coaching</h3>
+            <p>Preview a squat cue. In camera mode, LockIn detects your movement and counts reps.</p>
             <div class="training-demo">
               <div class="rep-dial"><strong>8</strong> reps</div>
               <div><strong>Squat</strong>
@@ -274,11 +279,9 @@
       </p>
     </section><div id="auth-lumi" aria-hidden="true"></div></dialog></div>
 
-  <dialog id="account-welcome" aria-labelledby="welcome-kind welcome-letters" aria-describedby="welcome-line">
+  <dialog id="account-welcome" aria-labelledby="welcome-line">
+    <div class="lumi-speech" id="welcome-line"></div>
     <div id="welcome-lumi" aria-hidden="true"></div>
-    <p id="welcome-kind"></p>
-    <strong id="welcome-letters"></strong>
-    <p id="welcome-line"></p>
   </dialog>
   <main class="page-shell"><div id="app-content" hidden>
     <section id="page-home" class="app-page" aria-labelledby="home-title">
@@ -294,6 +297,7 @@
           <p>I want to get stronger too. Let's improve together<span id="lumi-name"></span>!</p>
           <button id="home-build" type="button">Let's lock in <span aria-hidden="true">→</span></button>
         </div>
+        <span class="lumi-speech" id="lumi-tip" hidden></span>
         <button type="button" id="lumi" aria-label="Say hi to Lumi">
           <svg class="l-rig" viewBox="0 0 320 300" aria-hidden="true">
             <defs>

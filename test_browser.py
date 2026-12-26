@@ -26,7 +26,8 @@ HARNESS = """
   }
   async function checkWelcome(kind, first) {
     await until(() => find("#account-welcome").open);
-    if (find("#welcome-kind").textContent !== kind || find("#welcome-letters").textContent !== first)
+    const greeting = kind === "WELCOME" ? "Welcome" : "Welcome back";
+    if (find("#welcome-line").textContent !== greeting + ", " + first + "!")
       throw Error("Unexpected account welcome");
     await until(() => !find("#account-welcome").open);
     if (find("#page-home").hidden || !find("#page-build").hidden ||

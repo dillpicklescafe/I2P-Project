@@ -8,17 +8,31 @@
     radial-gradient(ellipse at 28% 72%,#364bbd88,transparent 55%),#0b0824e8;
   backdrop-filter:blur(26px);
 }
-#account-welcome p { color:#e7e1ff; margin:0; font-weight:600; font-size:clamp(15px,2vw,21px) }
-#account-welcome #welcome-kind { font-size:clamp(14px,2vw,19px); letter-spacing:.3em; font-weight:800 }
-#welcome-letters {
-  display:block; margin:.18em auto .28em; line-height:1.14; font-size:clamp(23px,var(--name-size),124px);
-  letter-spacing:-.055em; font-weight:800; overflow-wrap:anywhere;
+.lumi-speech {
+  position:relative; width:fit-content; max-width:100%; margin:0 auto 14px;
+  background:linear-gradient(125deg,#433b81ed,#182958ed); color:white;
+  border:1px solid #bcceff; border-radius:21px; padding:12px 20px;
+  font-size:clamp(18px,2.2vw,30px); font-weight:750; overflow-wrap:anywhere;
+  backdrop-filter:blur(14px); box-shadow:inset 0 1px 1px #fff5,0 9px 28px #36339140;
 }
-#welcome-letters span {
-  display:inline-block; padding-inline:.05em; margin-inline:-.05em;
-  background:linear-gradient(112deg,transparent 38%,#fff 50%,transparent 62%) 100% 0/300% 100%,
-    linear-gradient(155deg,#fff 20%,#dddfff 48%,#aab6ed 60%,#faf5ff 82%);
-  background-clip:text; color:transparent;
+.lumi-speech::after {
+  content:""; position:absolute; bottom:-7px; left:50%; width:12px; height:12px;
+  rotate:45deg; background:#2b3266; border:solid #bcceff; border-width:0 1px 1px 0;
+}
+[data-theme=light] .lumi-speech { color:#202253; background:#f5f7fff5 }
+[data-theme=light] .lumi-speech::after { background:#f5f7ff }
+#lumi-tip {
+  position:absolute; top:10px; left:55%; translate:-50% 0; z-index:2;
+  font-size:14px; padding:8px 14px; pointer-events:none;
+}
+#lumi-tip::after { left:80% }
+@media(max-width:580px) {
+  #lumi-tip { left:50%; top:4px; padding:6px 12px; white-space:nowrap; font-size:12px }
+  #lumi-tip::after { left:50% }
+  #lumi-tip:not([hidden]) + #lumi svg { translate:0 20px; scale:.86 }
+}
+@media(max-width:580px) and (prefers-reduced-motion:no-preference) {
+  #lumi svg { transition:translate .28s, scale .28s }
 }
 #page-home:not([hidden]) { display:grid; gap:clamp(16px,2.6vh,26px); padding:30px 0 32px; color:var(--text) }
 #page-home > * { min-width:0 }
@@ -164,16 +178,14 @@
   .signed-in .topbar { flex-wrap:wrap }
 }
 @media(prefers-reduced-motion:no-preference) {
-  #account-welcome[open],#account-welcome[open]::backdrop { animation:welcome-fade 2.85s both }
-  #account-welcome[open]::backdrop { animation-name:welcome-fade,welcome-light; animation-duration:2.85s,1.7s }
-  #account-welcome[open] #welcome-letters span {
-    animation:welcome-char .46s var(--letter-delay) both, welcome-polish .68s calc(.48s + var(--letter-delay)) both;
+  /* Keep the original 152 ms entrance and 228 ms exit around a 1720 ms hold. */
+  #account-welcome[open],#account-welcome[open]::backdrop {
+    animation:welcome-in 152ms backwards, welcome-out 228ms 1872ms forwards;
   }
-  #account-welcome[open] #welcome-letters { position:relative; isolation:isolate }
-  #welcome-letters::before {
-    content:""; position:absolute; inset:-24% 6%; z-index:-1;
-    background:radial-gradient(closest-side,#a5caff59,transparent); animation:welcome-pulse 1.55s both;
+  #account-welcome[open]::backdrop {
+    animation:welcome-in 152ms backwards, welcome-out 228ms 1872ms forwards, welcome-light 1.7s both;
   }
+  .lumi-speech { animation:speech-in .36s cubic-bezier(.2,.85,.4,1.32) both }
   .signed-in .nav-link.is-active::before { animation:nav-arrive .32s both }
   #page-home > :is(.home-greeting,.home-banner,#movement-card,.home-links),
   #page-build .planner-group { animation:home-enter .42s ease-out backwards }
@@ -189,11 +201,11 @@
   #page-home :is(a,button):active,#planner-clear:active { transform:scale(.97) }
   #movement-range:active::-webkit-slider-thumb { transform:scale(1.12) }
 }
-@keyframes welcome-fade { 0%,100% { opacity:0 } 8%,88% { opacity:1 } }
+@keyframes welcome-in { from { opacity:0 } }
+@keyframes welcome-out { to { opacity:0 } }
 @keyframes welcome-light { from { background-size:120% 120% } to { background-size:100% 100% } }
-@keyframes welcome-pulse { 0%,100% { opacity:0; transform:scale(.5) } 45% { opacity:1; transform:scale(1) } }
-@keyframes welcome-polish { to { background-position:0 0 } }
-@keyframes welcome-char { from { opacity:0; transform:translateY(.23em); clip-path:inset(0 0 100%) } }
+@keyframes speech-in { from { opacity:0; transform:translateY(6px) scale(.93) } }
+
 @keyframes nav-arrive { from { transform:scaleY(.15) } }
 @keyframes home-enter { from { opacity:0; translate:0 10px } }
 @keyframes studio-light { to { transform:translateY(7%) rotate(-12deg) } }
@@ -234,7 +246,7 @@
 .l-bolt { filter:drop-shadow(0 1px 2px #553491) }
 #lumi-flight { position:fixed; left:0; top:0; pointer-events:none; z-index:55 }
 #lumi-flight .l-shadow { visibility:hidden }
-#welcome-lumi { width:min(135px,22dvh); aspect-ratio:1; margin:auto }
+#welcome-lumi { width:min(210px,32dvh); aspect-ratio:1; margin:auto }
 /* The glass rim falls at y=202 in Lumi's 320 × 300 viewBox. */
 .l-grip, .l-shut { display:none }
 #access-dialog[open] {
@@ -291,6 +303,6 @@
 @keyframes l-check { from { transform:scaleY(.06) } to { transform:scaleY(1) } }
 @keyframes flame-life { 0% { transform:scale(.95) rotate(-3deg) } 62% { transform:scale(1.04,1.08) rotate(2deg) } 100% { transform:scale(1,1.04) rotate(-1deg) } }
 @media(forced-colors:active) {
-  #welcome-letters span { color:CanvasText }
+  .lumi-speech { color:CanvasText }
   #movement-range { appearance:auto }
 }

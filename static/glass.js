@@ -62,7 +62,7 @@
     dots.forEach((dot,i)=>{
       const p=history[i];
       const fade=p ? Math.max(0,1-(now-p.time)/220)*(1-i/8) : 0;
-      dot.style.opacity=fade*.72;
+      dot.style.opacity=fade*.90;
       if(fade) dot.style.transform="translate3d("+p.x+"px,"+p.y+"px,0) scale("+(1-i*.11)+")";
     });
     if(history.length && now-history[0].time<220) frame=requestAnimationFrame(draw);
