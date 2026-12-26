@@ -750,6 +750,13 @@ ANIMATED_MEDIA_TYPES = {"gif", "mp4"}
 STATIC_MEDIA_TYPES = {"jpg", "jpeg", "png", "webp"}
 
 
+# Only in-app animations assembled from documented RepDB flat illustrations.
+LICENSED_GIFS = frozenset(
+    m["media_path"] for m in EXERCISE_MEDIA.values()
+    if m["media_type"] == "gif" and m.get("repdb_id") and m.get("source_images")
+)
+
+
 def _media_file_exists(media):
     return bool(media and (STATIC_DIR / media["media_path"]).is_file())
 
@@ -762,6 +769,13 @@ def get_exercise_media(exercise_id):
     existing "Demo coming soon" behavior when no valid file exists.
     """
     primary_media = EXERCISE_MEDIA.get(exercise_id)
+    if (primary_media and primary_media.get("media_type") == "gif"
+            and primary_media["media_path"] not in LICENSED_GIFS):
+        cover = dict(media_type="webp",
+                     media_path=f"illustrations/exercises/exercise-{exercise_id}.webp")
+        if _media_file_exists(cover):
+            return cover
+        primary_media = None
     if (
         primary_media
         and primary_media.get("media_type") in ANIMATED_MEDIA_TYPES
