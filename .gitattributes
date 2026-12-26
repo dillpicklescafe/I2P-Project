@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Unmodified distribution of @mediapipe/tasks-vision (see adjacent package.json and LICENSE.txt).
+static/coach/runtime/vision_bundle.mjs linguist-vendored
