@@ -9,10 +9,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from types import ModuleType
+from unittest.mock import MagicMock, patch
 
 from app import create_app
-from migrate_sqlite import migrate
+from database import connect
 
 
 class PersistenceTests(unittest.TestCase):
@@ -78,6 +79,83 @@ assert response.status_code == 200 and len(response.json) == 1
         self.assertEqual(client.get("/api/history").status_code, 401)
         self.assertEqual(self.client(target).post("/api/auth/login", json=self.login).status_code, 200)
 
+    def test_sqlite_startup_without_loading_postgres_driver(self):
+        for error in ("ImportError", "OSError"):
+            with self.subTest(error=error):
+                env = dict(os.environ, DATABASE_URL="", RENDER="", LOCKIN_DATABASE=str(self.source),
+                           FLASK_SECRET_KEY=self.key)
+                subprocess.run([sys.executable, "-c", """
+import os, sys
+blocked_error = {"ImportError": ImportError, "OSError": OSError}[sys.argv[1]]
+attempts = []
+class BlockDriver:
+    def find_spec(self, name, path=None, target=None):
+        if name.split(".")[0] == "psycopg":
+            attempts.append(name)
+            raise blocked_error("driver unavailable")
+sys.meta_path.insert(0, BlockDriver())
+from app import create_app
+from contextlib import closing
+from database import connect
+app = create_app()
+assert app.config["DATABASE"] == os.environ["LOCKIN_DATABASE"]
+with closing(connect(app.config["DATABASE"])) as db:
+    assert db.execute("PRAGMA foreign_keys").fetchone() == (1,)
+assert app.test_client().get("/").status_code == 200
+assert attempts == [], attempts
+""", error], env=env, check=True)
+
+    def test_postgres_driver_failure_never_opens_sqlite(self):
+        import builtins
+        original_import = builtins.__import__
+        for rejected in ("psycopg", "psycopg.rows"):
+            for failure in (ImportError, OSError):
+                with self.subTest(rejected=rejected, failure=failure):
+                    def blocked(name, *args, **kwargs):
+                        if name == rejected:
+                            raise failure("driver unavailable")
+                        if name == "psycopg":
+                            return ModuleType(name)
+                        return original_import(name, *args, **kwargs)
+
+                    with patch("builtins.__import__", side_effect=blocked), patch("sqlite3.connect") as local:
+                        with patch.dict(os.environ, DATABASE_URL="postgresql://localhost/example",
+                                        LOCKIN_DATABASE=str(self.source), FLASK_SECRET_KEY=self.key):
+                            with self.assertRaisesRegex(sqlite3.DatabaseError, "PostgreSQL.*psycopg"):
+                                create_app()
+                        local.assert_not_called()
+
+    def test_postgres_adapter_contract(self):
+        driver = ModuleType("psycopg")
+        rows = ModuleType("psycopg.rows")
+        rows.dict_row = object()
+        driver.Error = type("Error", (Exception,), {"sqlstate": "08006"})
+        driver.IntegrityError = type("IntegrityError", (driver.Error,), {})
+        driver.connect = MagicMock()
+        raw = driver.connect.return_value
+        with patch.dict(sys.modules, {"psycopg": driver, "psycopg.rows": rows}), patch.dict(os.environ, RENDER="true"):
+            with closing(connect("postgres://localhost/example")) as db:
+                driver.connect.assert_called_once_with("postgres://localhost/example", connect_timeout=10,
+                                                       prepare_threshold=None, sslmode="require")
+                self.assertEqual([call.args[0] for call in raw.execute.call_args_list],
+                                 ["SET search_path TO lockin, pg_catalog", "SET TIME ZONE 'UTC'"])
+                db.row_factory = sqlite3.Row
+                with db:
+                    db.execute("SELECT ?", (1,))
+                raw.cursor.assert_called_with(row_factory=rows.dict_row)
+                cursor = raw.cursor.return_value
+                cursor.execute.assert_called_once_with("SELECT %s", (1,))
+                for error, expected in ((driver.IntegrityError, sqlite3.IntegrityError),
+                                        (driver.Error, sqlite3.DatabaseError)):
+                    cursor.execute.side_effect = error()
+                    with self.assertRaises(expected), db:
+                        db.execute("SELECT ?")
+                self.assertEqual(raw.rollback.call_count, 2)
+            raw.close.assert_called_once()
+            driver.connect.side_effect = driver.Error()
+            with self.assertRaisesRegex(sqlite3.DatabaseError, "Cannot connect to PostgreSQL"):
+                connect("postgresql://localhost/example")
+
     def test_sqlite_restart(self):
         self.verify(self.source, self.populate())
 
@@ -88,6 +166,8 @@ assert response.status_code == 200 and len(response.json) == 1
 
     @unittest.skipUnless(os.getenv("LOCKIN_TEST_POSTGRES_URL"), "requires disposable PostgreSQL")
     def test_import_and_restart(self):
+        from migrate_sqlite import migrate
+
         url = os.environ["LOCKIN_TEST_POSTGRES_URL"]
         cookie = self.populate()
         before = self.source.read_bytes()

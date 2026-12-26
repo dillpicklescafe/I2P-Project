@@ -957,6 +957,9 @@
   .coach-practicing #studio .session-totals { margin: 0; }
   .coach-practicing #studio #inspector { margin-top: .2rem; }
 }
+@media (max-width: 700px) and (max-height: 700px) and (orientation: portrait) {
+  .coach-practicing #studio .preview { height: clamp(6rem, 15svh, 7rem); }
+}
 @media (max-height: 540px) and (min-width: 600px) {
   #studio .workspace { grid-template-columns: minmax(0, 1fr) minmax(17rem, 1fr); }
   .coach-practicing #studio .preview { height: 48svh; }

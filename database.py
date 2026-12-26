@@ -3,9 +3,6 @@ import os
 from pathlib import Path
 import sqlite3
 
-import psycopg
-from psycopg.rows import dict_row
-
 
 def is_postgres(target):
     return str(target).startswith(("postgresql://", "postgres://"))
@@ -25,13 +22,23 @@ class Postgres:
     row_factory = None
 
     def __init__(self, url):
+        try:
+            import psycopg
+            from psycopg.rows import dict_row
+        except (ImportError, OSError) as error:
+            raise sqlite3.DatabaseError(
+                "PostgreSQL is configured, but psycopg could not load. "
+                "Check the psycopg installation and availability of its client libraries."
+            ) from error
+        self.driver = psycopg
+        self.dict_row = dict_row
         options = {"sslmode": "require"} if os.getenv("RENDER") else {}
         try:
             self.raw = psycopg.connect(url, connect_timeout=10, prepare_threshold=None, **options)
             self.raw.execute("SET search_path TO lockin, pg_catalog")
             self.raw.execute("SET TIME ZONE 'UTC'")
             self.raw.commit()
-        except psycopg.Error:
+        except self.driver.Error:
             raise sqlite3.DatabaseError("Cannot connect to PostgreSQL") from None
 
     def close(self):
@@ -46,7 +53,7 @@ class Postgres:
                 self.raw.rollback()
             else:
                 self.raw.commit()
-        except psycopg.Error:
+        except self.driver.Error:
             raise sqlite3.DatabaseError("PostgreSQL transaction failed") from None
 
     def execute(self, sql, params=()):
@@ -64,12 +71,12 @@ class Postgres:
         sql = sql.replace("strftime('%Y-%m-01', w.workout_day)",
                           "to_char(w.workout_day, 'YYYY-MM-01')")
         sql = sql.replace("w.workout_day AS workout_date", "w.workout_day::text AS workout_date")
-        cursor = self.raw.cursor(row_factory=dict_row if self.row_factory else None)
+        cursor = self.raw.cursor(row_factory=self.dict_row if self.row_factory else None)
         try:
             return cursor.execute(sql.replace("?", "%s"), params)
-        except psycopg.IntegrityError:
+        except self.driver.IntegrityError:
             raise sqlite3.IntegrityError("PostgreSQL constraint violation") from None
-        except psycopg.Error as error:
+        except self.driver.Error as error:
             raise sqlite3.DatabaseError(f"PostgreSQL error {error.sqlstate}") from None
 
 
