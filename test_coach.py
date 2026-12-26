@@ -124,3 +124,10 @@ class CoachStorageTests(unittest.TestCase):
         self.assertTrue(rows[0]["data"]["completed"])
         self.assertEqual(rows[0]["data"]["startedAt"],options["startedAt"])
         self.assertEqual(other.get("/api/coach").json["records"],[])
+        view = "/api/coach?view=stats"
+        self.assertEqual(self.app.test_client().get(view).status_code, 401)
+        self.assertEqual(other.get(view, headers={"X-LockIn-Coach":ctx.json["token"]}).status_code, 403)
+        response = owner.get(view)
+        self.assertTrue(response.cache_control.no_store)
+        self.assertEqual(response.json["reports"]["Learn"]["all"]["ids"], [self.key])
+        self.assertEqual(other.get(view).json["rows"], [])

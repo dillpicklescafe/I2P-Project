@@ -1,4 +1,4 @@
-import {sessions, aggregate, exercises, reps} from "./stats-data.mjs";
+import {exercises, reps} from "./stats-data.mjs";
 import {trackingLabel, periodDates} from "./progress.mjs";
 
 const root = document.getElementById("coach-stats");
@@ -7,6 +7,7 @@ const status = root.querySelector("#coach-stats-status");
 const range = root.querySelector("select");
 const tabs = [...root.querySelectorAll('[role="tab"]')];
 const ranges = {Learn:"all", Train:"all"};
+let reports, byId;
 let mode = "Learn", rows = [], version = 0, access;
 const node = (tag, text = "", cls = "") => {
   const element = document.createElement(tag);
@@ -170,7 +171,8 @@ function historyList(all) {
 function render() {
   panel.replaceChildren();
   if (!access) return;
-  const data = aggregate(rows, mode, ranges[mode]);
+  const summary = reports[mode][ranges[mode]];
+  const data = {...summary, rows:summary.ids.map(id => byId.get(id))};
   const learn = mode === "Learn";
   status.textContent = "Session dates in UTC" + (learn ? " · Reps include manual adjustments." : " · Drafts count as unfinished.");
   const grid = node("div","","stats-grid");
@@ -213,6 +215,7 @@ export function reset() {
   version++;
   access = null;
   rows = [];
+  reports = byId = null;
   ranges.Learn = ranges.Train = range.value = "all";
   status.textContent = "";
   select(0);
@@ -221,6 +224,7 @@ export function reset() {
 export async function load(owner, request) {
   const current = ++version;
   rows = [];
+  reports = byId = null;
   access = null;
   panel.replaceChildren();
   status.textContent = "Loading Coach stats…";
@@ -228,9 +232,11 @@ export async function load(owner, request) {
   if (current !== version) return;
   if (owner !== context.owner) throw Error("Account changed");
   const headers = {"X-LockIn-Coach": context.token};
-  const result = await request("/api/coach",{headers,cache:"no-store"});
+  const result = await request("/api/coach?view=stats",{headers,cache:"no-store"});
   if (current !== version) return;
-  rows = sessions(result.records);
+  rows = result.rows;
+  reports = result.reports;
+  byId = new Map(rows.map(row => [row.id, row]));
   access = {owner, request, headers};
   render();
 }

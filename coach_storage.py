@@ -1,5 +1,6 @@
 """Account-owned Coach records. Only explicitly allowed aggregate fields enter storage."""
 import json
+from coach_reports import report
 from database import connect
 import secrets
 from contextlib import closing
@@ -111,6 +112,12 @@ def register_coach(app, authenticated):
             return jsonify(error="Coach login changed. Open Coach again."), 403
         with closing(connect(current_app.config["DATABASE"])) as db, db:
             if request.method == "GET":
+                if request.args.get("view") == "stats":
+                    rows = db.execute("""SELECT id,kind,revision,data,updated FROM coach_records
+                                         WHERE owner=? AND kind IN ('session','draft')""", (owner,))
+                    records = (dict(id=i, kind=k, revision=r, data=json.loads(d), updated=t)
+                               for i,k,r,d,t in rows)
+                    return jsonify(report(records)), 200, {"Cache-Control": "no-store"}
                 rows = db.execute("SELECT id,kind,revision,data,updated FROM coach_records WHERE owner=? ORDER BY updated DESC,id", (owner,))
                 return jsonify(records=[dict(id=i, kind=k, revision=r, data=json.loads(d), updated=t) for i,k,r,d,t in rows]), 200, {"Cache-Control": "no-store"}
             body = request.get_json(silent=True)
