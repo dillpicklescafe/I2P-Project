@@ -164,6 +164,51 @@
   object-fit: contain;
   filter: drop-shadow(0 5px 5px #23093038);
 }
+/* Place the contact shadow and the bottom of each cutout on the same plane. */
+:root[data-theme] .signed-in .exercise-cover[data-pose] {
+  --floor:74%;
+  --contact:radial-gradient(ellipse 23% 3% at 50% var(--floor),#160b2ba8,transparent);
+  background-image:radial-gradient(ellipse 68% 15% at 50% var(--floor),#b79afe45,transparent),
+    linear-gradient(transparent calc(var(--floor) - 10%),#a18ce423 calc(var(--floor) - 5%),#5a419421);
+  background-color:#32194a;
+}
+:root[data-theme="light"] .signed-in .exercise-cover[data-pose] { background-color:#ede4ff }
+.exercise-cover[data-pose]::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  background:var(--contact),linear-gradient(#b49ae699,#8063b999);
+  --back-edge:calc(var(--floor) - var(--depth-offset,12%));
+  clip-path:polygon(10% var(--back-edge),90% var(--back-edge),
+    99% calc(var(--floor) + 6%),1% calc(var(--floor) + 6%));
+}
+.exercise-cover[data-pose] img {
+  top:auto;
+  bottom:calc(100% - var(--floor));
+  height:calc(var(--floor) - 4%);
+  object-position:center bottom;
+  transform-origin:center bottom;
+}
+:root[data-theme] .signed-in .exercise-cover[data-pose="side-plank"] {
+  --floor:86%;
+  --contact:radial-gradient(ellipse 24% 3% at 27% 83%,#160b2b88,transparent),
+    radial-gradient(ellipse 12% 3% at 83% 85%,#160b2b99,transparent);
+}
+:root[data-theme] .signed-in .exercise-cover[data-pose="seated"] {
+  --floor:92%;
+  --depth-offset:27%;
+  --contact:radial-gradient(ellipse 34% 5% at 48% 89%,#160b2b66,transparent);
+}
+:root[data-theme] .signed-in .exercise-cover[data-pose="push-up"] {
+  --contact:radial-gradient(ellipse 9% 3% at 13% 69%,#160b2b88,transparent),
+    radial-gradient(ellipse 10% 3% at 64% 74%,#160b2b99,transparent),
+    radial-gradient(ellipse 8% 2% at 85% 71%,#160b2b88,transparent);
+}
+:root[data-theme] .signed-in .exercise-cover[data-pose="kneeling"],
+:root[data-theme] .signed-in .exercise-cover[data-pose="supine"],
+:root[data-theme] .signed-in .exercise-cover[data-pose="side-lying"] {
+  --contact:radial-gradient(ellipse 41% 4% at 50% 72%,#160b2b80,transparent);
+}
 .library-exercise-card .library-exercise-media {
   width: calc(100% - 14px);
   margin: 7px auto 0;

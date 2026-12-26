@@ -76,7 +76,7 @@ window.LockInLanding = (() => {
     if (focusReplay && !replay.hidden) replay.focus({preventScroll:true});
   }
 
-  function open(replayRequested=false) {
+  function open() {
     cancelGuide();
     if (!root.classList.contains("opening") || reduce.matches || scrollY>1 || document.hidden || document.querySelector("dialog[open]")) return finish();
     playing=true;
@@ -86,29 +86,25 @@ window.LockInLanding = (() => {
     try { draw=window.LockInMetal?.start(canvas); } catch { /* CSS fallback */ }
     canvas.classList.toggle("unavailable",!draw);
     const start=performance.now();
-    const duration=replayRequested ? 5520 : Math.min(5520,5850-start);
-    if (duration<3500) return finish();
-    const speed=5520/duration;
-    // Keep the reading pause constant even on a shortened first load.
-    get(".rep-message").style.setProperty("--hold", (1.44*speed)+"s");
+    const duration=6000;
     root.classList.add("rolling");
     // Share one clock with the canvas even when the first paint is delayed.
     for (const node of [get(".launch"),get(".hero-message"),get(".down")]) {
       for (const effect of node.getAnimations?.({subtree:true}) || []) {
         if (effect.effect.getTiming().iterations === Infinity) continue;
-        effect.playbackRate=speed;
         effect.startTime=start;
       }
     }
     timer=setTimeout(()=>{
       finish();
       get("#motto").classList.add("settling");
-      guideTimer=setTimeout(guide,1050);
+      guideTimer=setTimeout(guide,1300);
     },Math.max(0,start+duration-performance.now()));
     function paint(now) {
-      const t=Math.max(0,now-start)*speed/1000;
-      if (t>4.6 || !playing) return;
-      draw(t);
+      const t=Math.max(0,now-start)/1000;
+      if (t>5.1 || !playing) return;
+      // Stretch the fall and splash, then preserve the original chrome animation.
+      draw(t - .30 * Math.min(1,t/1.5));
       introFrame=requestAnimationFrame(paint);
     }
     if (draw) introFrame=requestAnimationFrame(paint);
@@ -260,7 +256,7 @@ window.LockInLanding = (() => {
     cancelGuide();
     window.scrollTo({top:0,behavior:"instant"});
     root.classList.add("opening");
-    open(true);
+    open();
     if (playing) skip.focus({preventScroll:true});
   });
 

@@ -12,10 +12,9 @@
   layer.id = "lumi-flight";
   layer.setAttribute("aria-hidden","true");
   const motions = new Set();
-  let frame, timer, next = 0, arriving = false;
+  let frame, arriving = false;
 
   function stop() {
-    clearTimeout(timer);
     cancelAnimationFrame(frame);
     motions.forEach(animation => animation.cancel());
     motions.clear();
@@ -45,29 +44,38 @@
     play("dust",[{scale:".65",opacity:0},{scale:"1",opacity:1},{scale:"1.25",opacity:0}],620);
     play("bolt",[{filter:"none"},{filter:"brightness(1.7) drop-shadow(0 0 7px white)"},{filter:"none"}],620);
   }
-  function exercise() {
-    switch (next++ % 3) {
-      case 0:
-        turn("wave",[0,73,73,73,0],2700);
-        turn("arm",[0,-91,-91,-91,0],2700);
-        turn("hop",[0,9,-9,0],2700);
-        turn("hat",[0,6,-6,0],2700);
-        break;
-      case 1:
-        turn("arm",[0,-81,-8,-81,0],2800);
-        break;
-      case 2:
-        turn("wave",[0,33,33,0],2000);
-        turn("hat",[0,-11,-11,0],2000);
-        play("face",[{translate:"0 0"},{translate:"-8px 3px"},{translate:"-8px 3px"},{translate:"0 0"}],2000);
-        play("pulse",[{filter:"none"},{filter:"drop-shadow(0 0 5px cyan)"},{filter:"none"}],2000);
+  // Home becomes visible while the SVG is still flying in from the welcome dialog.
+  const arm = rig.querySelector(".l-arm");
+  let curlTimer, curl, homeSince;
+
+  function syncCurls() {
+    if (!banner.classList.contains("lumi-live") || reduced.matches) {
+      homeSince = undefined;
+    } else {
+      homeSince ??= performance.now();
+      if (rig.parentNode === home) {
+        if (curlTimer === undefined) {
+          const elapsed = performance.now() - homeSince;
+          curlTimer = setTimeout(curlSet, Math.max(0, 2400 - elapsed));
+        }
+        return;
+      }
     }
-    schedule();
+    clearTimeout(curlTimer);
+    curlTimer = undefined;
+    curl?.cancel();
   }
-  function schedule() {
-    clearTimeout(timer);
-    if (rig.parentNode === home && banner.classList.contains("lumi-live") && !reduced.matches)
-      timer = setTimeout(exercise, 11000 + Math.random()*9000);
+
+  function curlSet() {
+    // Rotate the hand and weight together around the shoulder. Each hold is 300 ms.
+    const raised = "translate(14px, -6px) rotate(-101deg)";
+    curl = arm.animate([
+      {transform:"rotate(0deg)", easing:"ease-in-out"},
+      {transform:raised, offset:.375},
+      {transform:raised, offset:.5625, easing:"ease-in-out"},
+      {transform:"rotate(0deg)"}
+    ], {duration:1600, iterations:3});
+    curlTimer = setTimeout(curlSet, 20000 + Math.random()*20000);
   }
   function flyIn() {
     arriving = false;
@@ -90,48 +98,85 @@
       Object.assign(layer.style,{width:box.width+"px",height:box.height+"px",
         transform:"translate3d("+box.left+"px,"+y+"px,0)"});
       if (t < 1) frame = requestAnimationFrame(descend);
-      else { place(home); wave(); schedule(); }
+      else { place(home); wave(); }
     }
     descend(start);
   }
+  function peek() {
+    if (!access.open || rig.parentNode !== auth || auth.matches(".private")) return;
+    stop();
+    play("hop", [
+      {translate:"0 -62px",opacity:0},
+      {translate:"0 10px",opacity:1,offset:.46},
+      {translate:"0 -5px",offset:.76},
+      {translate:"0 0"}
+    ], 1120);
+    play("grip", [
+      {opacity:0,transform:"translate(14px,-36px)"},
+      {opacity:0,offset:.46},
+      {opacity:1,transform:"translate(6px,-24px)",offset:.68},
+      {opacity:1,transform:"translate(0,3px)",offset:.9},
+      {opacity:1,transform:"none"}
+    ], 960);
+    play("hat", [{rotate:"0deg"},{rotate:"-9deg"},{rotate:"4deg"},{rotate:"0deg"}],740,990);
+    play("arm", [{rotate:"0deg"},{rotate:"-18deg"},{rotate:"0deg"}],680,1070);
+  }
   function syncSlot() {
     if (welcome.open) {
-      if (!arriving) { arriving = true; place(get("welcome-lumi")); cheer(); }
+      if (!arriving) {
+        arriving = true;
+        place(get("welcome-lumi"));
+        cheer();
+        if (get("welcome-kind").textContent === "WELCOME") turn("arm",[0,-73,-55,-73,0],920);
+      }
     } else if (access.open) {
       place(auth);
-      if (!auth.matches(".private")) wave();
+      pose();
+      peek();
     } else if (arriving) flyIn();
     else if (rig.parentNode === auth) place(home);
   }
   const dialogs = new MutationObserver(syncSlot);
+  new MutationObserver(peek).observe(get("signup-name-fields"),{attributes:true,attributeFilter:["hidden"]});
   for (const dialog of [access,welcome]) dialogs.observe(dialog,{attributes:true,attributeFilter:["open"]});
   function pose() {
     const field = document.activeElement;
     const password = get("auth-password");
-    const privacy = field === password || password.type === "text";
+    const privacy = field === password || (field === get("password-visibility") && password.type === "text");
+    if (privacy !== auth.classList.contains("private")) {
+      auth.classList.toggle("checking", !privacy);
+      if (privacy && rig.parentNode === auth) stop();
+    }
     auth.classList.toggle("private",privacy);
-    if (privacy && rig.parentNode === auth) stop();
-    const looking = !privacy && field.matches("#auth-first-name,#auth-last-name,#auth-username");
+    const looking = !privacy && field.matches("#auth-first-name,#auth-last-name,#auth-username,#auth-form input[type=email]");
     auth.classList.toggle("curious",looking);
     if (looking) {
       const a = auth.getBoundingClientRect(), b = field.getBoundingClientRect();
-      auth.style.setProperty("--nod", b.top > a.top ? "6px" : "-5px");
-      auth.style.setProperty("--look", b.left+b.width/2 > a.left+a.width/2 ? "7px" : "-7px");
+      const progress = Math.min(1,(field.selectionStart ?? field.value.length) / 22);
+      const target = b.left + b.width * (.12 + progress * .76);
+      auth.style.setProperty("--nod", "3px");
+      auth.style.setProperty("--look", Math.max(-9,Math.min(9,(target-a.left-a.width/2)/12))+"px");
+    } else {
+      auth.style.removeProperty("--look");
+      auth.style.removeProperty("--nod");
     }
   }
   access.addEventListener("focusin",pose);
+  access.addEventListener("input",pose);
+  access.addEventListener("click",pose);
   access.addEventListener("focusout",()=>queueMicrotask(pose));
   new MutationObserver(pose).observe(get("auth-password"),{attributes:true,attributeFilter:["type"]});
-  new MutationObserver(schedule).observe(banner,{attributes:true,attributeFilter:["class"]});
+  const dashboard = new MutationObserver(syncCurls);
+  dashboard.observe(banner,{attributes:true,attributeFilter:["class"]});
+  dashboard.observe(home,{childList:true});
   reduced.addEventListener("change",()=>{
     if (reduced.matches) { if (rig.parentNode===layer) place(home); else stop(); }
-    schedule();
+    syncCurls();
   });
   home.addEventListener("click",()=>{
     if (rig.parentNode!==home) place(home);
     else stop();
     cheer();
-    schedule();
   });
   get("home-build").addEventListener("click",()=>{
     if (reduced.matches || !home.offsetWidth) return;

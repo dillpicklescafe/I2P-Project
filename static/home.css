@@ -213,6 +213,7 @@
   .l-float { animation:l-drift 1.88s ease-in-out infinite alternate }
   .l-shadow { transform-origin:160px 272px; animation:l-shadow 1.88s ease-in-out infinite alternate }
   .l-arm { transform-origin:216px 180px; animation:l-sway 1.8s ease-in-out infinite alternate }
+  #lumi .l-arm { animation:none; transform-origin:221px 184px }
   .l-wave { transform-origin:96px 190px; animation:l-sway 1.35s ease-in-out infinite alternate }
   .l-shine { animation:l-reflect 4s ease-in-out infinite alternate }
   .l-dust { transform-origin:160px 158px; animation:l-drift 4.6s infinite alternate ease-in-out }
@@ -229,36 +230,65 @@
 @keyframes l-shadow { from { transform:scale(.7);opacity:.42 } to { transform:scale(1);opacity:1 } }
 @keyframes l-reflect { from { opacity:.32; translate:-4px } to { opacity:1; translate:12px } }
 .l-hop { transform-origin:160px 180px }
-.l-parked, #auth-lumi.private .l-weight { display:none }
-#auth-lumi.private .l-parked { display:inline }
+.l-parked { display:none }
 .l-bolt { filter:drop-shadow(0 1px 2px #553491) }
 #lumi-flight { position:fixed; left:0; top:0; pointer-events:none; z-index:55 }
 #lumi-flight .l-shadow { visibility:hidden }
 #welcome-lumi { width:min(135px,22dvh); aspect-ratio:1; margin:auto }
-#auth-lumi { position:absolute; bottom:4%; left:97%; width:178px; aspect-ratio:1; pointer-events:none }
-#access-dialog #auth-lumi svg { width:100%; height:100%; stroke:none; fill:black }
-@media(min-width:840px) {
-  #access-dialog[open] { overflow:visible }
+/* The glass rim falls at y=202 in Lumi's 320 × 300 viewBox. */
+.l-grip, .l-shut { display:none }
+#access-dialog[open] {
+  --room:min(100dvh,var(--visible-height,100dvh));
+  --size:min(244px,32vw,calc(var(--room) * .34));
+  --peek:calc(var(--size) * .63125);
+  top:calc(var(--keyboard-top,0px) + var(--peek));
+  max-height:calc(var(--room) - var(--peek) - 2 * var(--safe));
+  overflow:visible;
 }
+#auth-lumi {
+  position:absolute; pointer-events:none;
+  top:calc(-1 * var(--peek)); right:-2%;
+  width:var(--size); aspect-ratio:320/300;
+}
+#access-dialog #auth-lumi svg { width:100%; height:100%; stroke:none; fill:black; overflow:visible }
 @media(max-width:839px) {
-  #auth-lumi { top:3px; left:auto; bottom:auto; right:18%; width:clamp(62px,11dvh,91px) }
-  #access-dialog[open] .access-head { min-height:clamp(64px,11dvh,91px) }
+  #access-dialog[open] { --size:min(185px,52vw,calc(var(--room) * .26)) }
+  #auth-lumi { right:50%; translate:50% 0 }
 }
 @media(max-width:365px) {
-  #auth-lumi { width:58px; top:12px; right:21% }
   #access-dialog[open] #signup-welcome { font-size:11px }
 }
-#auth-lumi.curious { --lean:-5deg }
-#auth-lumi.private { --lean:6deg; --look:0px; --nod:0px }
-#auth-lumi.private .l-wave { transform-origin:65px 185px; transform:translate(69px,0) rotate(75deg) scale(1.24); animation:none }
-#auth-lumi.private .l-arm { transform-origin:241px 204px; transform:translate(-55px,-19px) rotate(-145deg) scale(1.24); animation:none }
-#auth-lumi.private .l-eyes { opacity:0 }
-@media(prefers-reduced-motion:no-preference) {
-  #access-dialog[open] #auth-lumi { animation:l-arrive .55s both }
-  #auth-lumi :is(.l-wave,.l-arm) { transition:transform .32s,transform-origin .32s }
-  #auth-lumi .l-eyes { transition:opacity .15s .14s }
-  .l-rig .l-face { transition:transform .35s }
+#auth-lumi .l-behind { clip-path:url(#l-ledge) }
+#auth-lumi .l-wave { display:none }
+#auth-lumi .l-float { animation:none }
+#auth-lumi .l-face { translate:0 -10px }
+#auth-lumi .l-arm { transform-origin:216px 180px; transform:translate(13px,-13px) rotate(-81deg) }
+#auth-lumi .l-grip {
+  display:inline; transform-origin:93px 199px;
+  filter:drop-shadow(0 4px 3px #24164a80);
 }
+#auth-lumi.curious { --lean:-2deg }
+#auth-lumi.private { --lean:6deg; --look:0px; --nod:0px }
+#auth-lumi.private .l-grip { transform:translate(67px,-26px) rotate(-73deg) scale(1.1,1.85) }
+#auth-lumi.private .l-eyes { animation:none; opacity:0 }
+#auth-lumi.private .l-shut { display:inline }
+@media(prefers-reduced-motion:no-preference) {
+  #auth-lumi .l-grip { transition:transform .52s cubic-bezier(.2,.7,.3,1) }
+  #auth-lumi.private .l-grip { transition-duration:.34s; transition-delay:.16s }
+  #auth-lumi.private .l-eyes { animation:l-startle .23s both }
+  #auth-lumi.private .l-shut { animation:l-close .22s both }
+  #auth-lumi .l-eyes > g { transform-origin:160px 184px }
+  #auth-lumi.checking .l-left { animation:l-check .28s .36s both }
+  #auth-lumi.checking .l-right { animation:l-check .28s .62s both }
+  #auth-lumi .l-face { transition:transform .24s ease-out }
+}
+@keyframes l-startle {
+  0% { opacity:1; transform:scale(1) }
+  55% { opacity:1; transform:scale(1.35) }
+  100% { opacity:0; transform:scaleY(0) }
+}
+@keyframes l-close { 0%,80% { opacity:0 } to { opacity:1 } }
+@keyframes l-check { from { transform:scaleY(.06) } to { transform:scaleY(1) } }
 @keyframes flame-life { 0% { transform:scale(.95) rotate(-3deg) } 62% { transform:scale(1.04,1.08) rotate(2deg) } 100% { transform:scale(1,1.04) rotate(-1deg) } }
 @media(forced-colors:active) {
   #welcome-letters span { color:CanvasText }
