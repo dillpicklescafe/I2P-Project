@@ -452,6 +452,21 @@ def apply_work_action(active, updated, data, action):
         added[key] = added.get(key, 0) + 15
         updated["added_rest"] = added
         return
+    if action == "skip_added":
+        if (not previous or not previous.get("resume") or clock["phase"] != "Rest"
+                or clock.get("resume") != previous["resume"]
+                or clock["total"] != previous["total"]
+                or clock["remaining"] > previous["remaining"]
+                or clock["ready"] != 0
+                or clock["remaining"] > added.get(key, 0)):
+            raise ValueError("Added recovery has changed. Reload the workout and try again.")
+        if clock["remaining"]:
+            added[key] -= clock["remaining"]
+        if added.get(key) == 0:
+            added.pop(key)
+        updated["added_rest"] = added
+        updated["clock"] = clock["resume"]
+        return
     if (clock["phase"] != "Workout" or (previous and previous["phase"] != "Workout")
             or clock["total"] != step["work_seconds"]
             or (previous and clock["remaining"] > previous["remaining"])):
@@ -556,7 +571,7 @@ def update_active_workout_progress(active_workout, data):
             raise ValueError("Invalid timer checkpoint.")
         updated_workout["clock"] = clock
     action = data.get("rest_action")
-    if action in ("add", "extend_added", "skip_work"):
+    if action in ("add", "extend_added", "skip_added", "skip_work"):
         # Copy before changing the selected key for a server-scheduled skip.
         data = dict(data)
         apply_work_action(active_workout, updated_workout, data, action)
@@ -577,8 +592,6 @@ def update_active_workout_progress(active_workout, data):
         prior = next((step for step in sequence if step["key"] == old_clock.get("after")), sequence[index - 1])
         if (prior["key"] not in completed_set_keys and prior["key"] not in active_workout.get("skipped_work", {})) or not prior.get("recovery_seconds"):
             raise ValueError("There is no scheduled rest to adjust.")
-        if action == "skip" and prior.get("recovery_kind") != "optional":
-            raise ValueError("This recovery period cannot be skipped.")
         events = {key: dict(value) for key, value in active_workout.get("rest_events", {}).items()}
         event = events.setdefault(prior["key"], {"added_seconds": 0, "skipped_seconds": 0})
         if action == "extend":

@@ -1149,15 +1149,12 @@ HARNESS = """
             if (currentRevision !== revision + 1 || clockState.phase === "Rest" || restEvents[previous.key]?.status !== "skipped") throw Error("Optional rest did not skip once");
             seenOptional = true;
           } else {
-            if (!find("#clock-skip").hidden) throw Error("Required recovery was skippable");
-            if (!seenRequired) {
-              const revision = currentRevision, total = clockState.total;
-              find("#clock-extra").click();
-              await until(() => currentRevision > revision && !clockSaving);
-              if (clockState.total !== total + 15) throw Error("Recovery extension missing");
-              seenRequired = true;
-            }
-            await finishPeriod();
+            if (find("#clock-skip").hidden) throw Error("Required recovery skip control missing");
+            const revision = currentRevision;
+            find("#clock-skip").click();
+            await until(() => currentRevision > revision && !clockSaving);
+            if (currentRevision !== revision + 1 || clockState.phase === "Rest" || restEvents[previous.key]?.status !== "skipped") throw Error("Required recovery did not skip");
+            seenRequired = true;
           }
         } else if (clockState.phase === "Get Ready") await finishPeriod();
         else if (workoutSteps[currentWorkoutStepIndex].exercise.reps != null) {

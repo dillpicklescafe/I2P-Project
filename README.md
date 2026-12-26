@@ -275,6 +275,7 @@ LockIn transforms generated workout plans into interactive training sessions.
 - Automatic and manual continuation.
 - Pause and resume.
 - Additional rest intervals.
+- Recovery skipping, including required recovery periods.
 - Set skipping.
 - Exercise replacement.
 - Workout sequence overview.
@@ -282,6 +283,7 @@ LockIn transforms generated workout plans into interactive training sessions.
 - Fullscreen and wake lock where supported.
 
 Skipped sets are recorded separately from performed sets.
+Skipping an added recovery interval returns to the interrupted set.
 
 Automatic repetition-based timing uses an estimated pace rather than independently verified repetition counts.
 

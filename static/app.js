@@ -888,7 +888,7 @@ function paintClock() {
     : "Start each set when ready. Select Finish Set after your reps. Timed sets finish automatically.");
   el("session-mode").disabled = clockSaving || workoutProgressSaving;
   el("clock-extra").disabled = clockSaving || workoutProgressSaving;
-  el("clock-skip").hidden = phase !== "Rest" || !!clockState.resume || previous?.recovery_kind !== "optional";
+  el("clock-skip").hidden = phase !== "Rest";
   el("work-skip").hidden = phase !== "Workout" || settled(step?.key);
   el("work-skip").disabled = clockSaving || workoutProgressSaving;
   el("clock-skip").disabled = clockSaving || workoutProgressSaving;
@@ -1030,7 +1030,7 @@ async function changeInterval(action) {
     addedRest = saved.added_rest || {};
     currentWorkoutStepIndex = workoutSteps.findIndex(entry => entry.key === saved.current_key);
     el("workout-duration").textContent = `${formatDuration(saved.estimated_seconds)} planned`;
-    if (action === "skip" || action === "skip_work") playerAudio.endSentence();
+    if (action === "skip" || action === "skip_added" || action === "skip_work") playerAudio.endSentence();
     renderCurrentWorkoutStep(allSetsSettled() ? "All sets finished." : "", true);
     if (allSetsSettled() && continuation === "auto") await finishWorkout();
     else if (!allSetsSettled() && (action === "add"
@@ -1045,7 +1045,7 @@ async function changeInterval(action) {
   }
 }
 
-el("clock-skip").onclick = () => changeInterval("skip");
+el("clock-skip").onclick = () => changeInterval(clockState.resume ? "skip_added" : "skip");
 el("work-skip").onclick = () => changeInterval("skip_work");
 el("clock-extra").onclick = () => changeInterval(
   clockState.phase === "Rest" ? (clockState.resume ? "extend_added" : "extend") : "add"
