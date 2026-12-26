@@ -1,5 +1,7 @@
 import { angle, distance, visible } from "../geometry.mjs";
+import { FORM } from "../coach-config.mjs";
 
+const limits = FORM.pushup;
 const shoulder = { left: 11, right: 12 };
 const elbow = { left: 13, right: 14 };
 const wrist = { left: 15, right: 16 };
@@ -25,24 +27,28 @@ export default {
     const scalePixels = distance(sh, distal, w, h);
     const scale = scalePixels ? scalePixels / Math.min(w, h) : null;
     if (arm === null || line === null || !scale || scale < 0.16) return null;
-    return { primary: arm, secondary: line, position: sh.y, scale };
+
+    return { primary: arm, secondary: line, position: (sh.y - wr.y) * h / Math.min(w, h), scale,
+      inclination: Math.abs(sh.y - distal.y) * h / scalePixels };
   },
-  startPosition: (m) => m.primary >= 145 && m.secondary >= 145,
-  startsDescent(base, m) {
-    return base.primary - m.primary >= 12 && m.position - base.position >= 0.015;
-  },
+  startPosition: m => m.primary >= limits.topElbow && m.secondary >= limits.topLine && m.inclination < 0.55,
   reachesBottom(base, m) {
-    const elbowExcursion = Math.min(48, Math.max(30, base.primary * 0.2));
-    return base.primary - m.primary >= elbowExcursion && m.position - base.position >= 0.035
-      && m.secondary >= 135;
+    const { angle, displacement } = this.progress(base, m);
+    return angle >= limits.depthAngle && displacement >= limits.depthTravel
+      && m.primary <= 137 && m.secondary >= limits.bottomLine;
   },
   returnsTop(base, m) {
-    return m.primary >= Math.max(150, base.primary - 12)
-      && Math.abs(m.position - base.position) <= 0.01
-      && m.secondary >= 140;
+    return m.primary >= Math.max(145, base.primary - limits.returnAngle)
+      && Math.abs(this.progress(base, m).displacement) <= limits.returnTravel
+      && m.secondary >= limits.bottomLine;
+  },
+  correction: m => m.secondary < 151 ? "Keep your shoulders, hips, and legs in line." : null,
+  startsDescent(base, m) {
+    const { angle, displacement } = this.progress(base, m);
+    return angle >= limits.descentAngle && displacement >= limits.descentTravel;
   },
   progress(base, m) {
-    return { angle: base.primary - m.primary, displacement: m.position - base.position };
+    return { angle: base.primary - m.primary, displacement: (m.position - base.position) / base.scale };
   },
   measureLabel: "Elbow and body-line angles",
   cycles: true,

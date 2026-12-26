@@ -1,3 +1,4 @@
+import { PersonTracker } from "./tracking.mjs";
 import { visible } from "./geometry.mjs";
 import { COACH_CONFIG } from "./coach-config.mjs";
 import pushup from "./movements/pushup.mjs";
@@ -38,18 +39,19 @@ export class Analyzer {
     this.lastGoodAt = null;
     this.trackingSince = null;
     this.positionSince = null;
-    this.lastSubject = null;
-    this.missingSince = null;
+    this.tracker = new PersonTracker(this.configValues);
+    this.sidePositionOffset = null;
+    this.referenceSide = null;
+    this.previousFrameRejected = false;
+    this.holdSince = null;
     this.side = null;
     this.metrics = null;
     this.baseline = null;
     this.calibrationAnchor = null;
     this.cycleStage = "top";
     this.cycleStartedAt = null;
-    this.bottomReached = false;
     this.lastProgress = null;
     this.lastHoldValid = false;
-    this.lastHoldAt = null;
     this.phase = "Calibrating";
   }
 
@@ -57,20 +59,18 @@ export class Analyzer {
     this.baseline = null;
     this.cycleStage = "top";
     this.cycleStartedAt = null;
-    this.bottomReached = false;
     this.lastProgress = null;
     this.lastHoldValid = false;
-    this.lastHoldAt = null;
   }
 
   beginActive() {
+    this.lastHoldValid = false;
     // Preview motion is not credited. Preserve the stable starting baseline.
     if (this.metrics && this.positionSince !== null) {
       this.baseline = { ...this.metrics };
       this.calibrationAnchor = { ...this.metrics };
       this.cycleStage = "top";
       this.cycleStartedAt = null;
-      this.bottomReached = false;
       this.lastProgress = null;
     } else {
       this.resetCycle();
@@ -90,70 +90,81 @@ export class Analyzer {
       return { ...report, state: previousState, reason: "STALE_FRAME", stale: true };
     this.lastFrame = time;
 
-    const reject = (state, reason, confirmSubject = false) => {
+    const config = this.configValues;
+    const gap = this.lastGoodAt === null ? Infinity : time - this.lastGoodAt;
+    const interrupted = gap > config.trackingGapMs;
+    const clearContinuity = () => {
       this.trackingSince = null;
       this.positionSince = null;
       this.lastGoodAt = null;
       this.metrics = null;
+      this.side = null;
+      this.sidePositionOffset = null;
+      this.referenceSide = null;
       this.resetCycle();
-      this.phase = state;
-      return { ...report, state, reason, confirmSubject };
     };
-    if (!Array.isArray(poses) || poses.length === 0) {
-      this.missingSince ??= this.lastSubject?.time ?? time;
-      const lostLongEnough = Boolean(this.lastSubject && time - this.missingSince > this.config.trackingContinuityMs);
-      return reject("Move into view", "NO_POSE", lostLongEnough);
-    }
-    if (poses.length > 1) return reject("Multiple people in view", "AMBIGUOUS_SUBJECT", true);
-    if (!Array.isArray(poses[0])) return reject("Measurement unavailable", "INVALID_POSE");
+    const reject = (state, reason, confirmSubject = false) => {
+      this.previousFrameRejected = true;
+      this.holdSince = null;
+      this.lastHoldValid = false;
+      if (interrupted || confirmSubject) clearContinuity();
+      this.phase = state;
+      return { ...report, state, reason, confirmSubject,
+        transientLoss: !interrupted && !confirmSubject && this.trackingSince !== null };
+    };
 
-    const pose = poses[0];
-    const sides = ["left", "right"];
-    const sideConfidence = Object.fromEntries(sides.map((side) => [
-      side, confidence(pose, this.config.required(side, pose), this.configValues.minimumVisibility),
-    ]));
-    let side = this.side && sideConfidence[this.side] >= this.configValues.minimumVisibility
-      ? this.side
-      : sideConfidence.left >= sideConfidence.right ? "left" : "right";
-    const conf = sideConfidence[side];
-    report.side = side;
-    report.confidence = conf;
-    report.confidenceGate = conf >= this.configValues.minimumVisibility ? "passed" : "failed";
-    if (report.confidenceGate === "failed") {
-      const ids = this.config.required(side, pose);
-      const missing = ids.some((id) => !pose[id] || ![pose[id].x, pose[id].y, pose[id].visibility].every(Number.isFinite));
-      const outside = ids.some((id) => pose[id] && [pose[id].x, pose[id].y].some((v) => v < 0 || v > 1));
-      return reject("Adjust framing", missing ? "JOINT_UNAVAILABLE" : outside ? "JOINT_OUT_OF_FRAME" : "LOW_JOINT_CONFIDENCE");
+    const sideScores = pose => ["left", "right"].map(side => ({
+      side, score: confidence(pose, this.config.required(side, pose), config.minimumVisibility),
+    }));
+    const tracked = this.tracker.update(poses, time, w, h,
+      pose => sideScores(pose).some(({ score }) => score >= config.minimumVisibility));
+    report.primaryConfidence = tracked.primaryConfidence;
+    report.secondaryConfidence = tracked.secondaryConfidence;
+    if (tracked.interference) return reject("Multiple people in view", "AMBIGUOUS_SUBJECT", true);
+    const pose = tracked.pose;
+    if (!pose) {
+      report.confidenceGate = poses?.length ? "failed" : "not evaluated";
+      return reject(poses?.length ? "Adjust framing" : "Move into view",
+        poses?.length ? "JOINT_UNAVAILABLE" : "NO_POSE");
+    }
+    if (interrupted || tracked.reacquired) {
+      this.holdSince = null;
+      clearContinuity();
     }
 
-    if (this.side && side !== this.side) {
-      this.side = side;
-      this.lastSubject = null;
-      this.missingSince = null;
-      return reject("Recheck camera framing", "SIDE_CHANGED_RECALIBRATION");
+    const measured = sideScores(pose).map(({ side, score }) => ({
+      side, score, raw: score >= config.minimumVisibility ? this.config.measure(pose, w, h, side) : null,
+    })).filter(({ raw }) => raw && Object.values(raw).every(Number.isFinite));
+    const selected = measured.find(({ side }) => side === this.side) ??
+      measured.sort((a, b) => b.score - a.score)[0];
+    if (!selected) {
+      report.confidenceGate = "failed";
+      return reject("Adjust framing", "JOINT_UNAVAILABLE");
+    }
+    const { side, score } = selected;
+    const switched = this.side !== null && side !== this.side;
+    const dt = this.lastGoodAt === null ? 0 : time - this.lastGoodAt;
+    const skippedFrame = this.previousFrameRejected;
+    this.previousFrameRejected = false;
+    const raw = { ...selected.raw };
+    // Keep both sides in the same position coordinate when they overlap.
+    // Without an overlap, use the fresh metrics and skip phase advancement
+    // on the switch frame so a viewpoint jump cannot finish a rep.
+    if (this.config.cycles) {
+      const left = measured.find(candidate => candidate.side === "left");
+      const right = measured.find(candidate => candidate.side === "right");
+      if (left && right) this.sidePositionOffset = right.raw.position - left.raw.position;
+      this.referenceSide ??= side;
+      if (this.sidePositionOffset !== null && side !== this.referenceSide)
+        raw.position += side === "left" ? this.sidePositionOffset : -this.sidePositionOffset;
     }
     this.side = side;
-    const raw = this.config.measure(pose, w, h, side);
-    report.measurementAvailable = raw !== null;
-    if (!raw || Object.values(raw).some((value) => !Number.isFinite(value)))
-      return reject("Measurement unavailable", "INVALID_GEOMETRY");
-
-    const bodyPoint = pose[this.config.id === 11 ? (side === "left" ? 23 : 24) : (side === "left" ? 23 : 24)];
-    const priorSubject = this.lastSubject;
-    const jumped = priorSubject && Math.hypot(bodyPoint.x - priorSubject.x, bodyPoint.y - priorSubject.y) > 0.28;
-    const longAbsence = this.missingSince !== null && priorSubject && time - this.missingSince > this.configValues.trackingContinuityMs;
-    this.lastSubject = { x: bodyPoint.x, y: bodyPoint.y, side, time };
-    this.missingSince = null;
-    if (jumped || longAbsence)
-      return reject("Recheck camera framing", jumped ? "SUBJECT_POSITION_JUMP" : "SUBJECT_REACQUIRED", true);
-
-    const dt = this.lastGoodAt === null ? 0 : time - this.lastGoodAt;
-    const priorMetrics = this.metrics;
-    this.metrics = smoothMetrics(priorMetrics, raw, dt, this.configValues.movementSmoothingMs);
+    Object.assign(report, { pose, side, confidence: score, confidenceGate: "passed", measurementAvailable: true });
+    this.metrics = smoothMetrics(switched || skippedFrame ? null : this.metrics, raw, dt, config.movementSmoothingMs);
     this.lastGoodAt = time;
     this.trackingSince ??= time;
     const ready = time - this.trackingSince >= this.configValues.trackingStableMs;
-    const startPosition = this.config.startPosition(this.metrics);
+    const startPosition = this.config.startPosition(this.config.cycles ? this.metrics : raw);
     if (startPosition) this.positionSince ??= time;
     else this.positionSince = null;
     const positionReady = ready && startPosition && this.positionSince !== null
@@ -169,18 +180,21 @@ export class Analyzer {
     let state = ready ? "Get into your starting position" : "Calibrating tracking";
     // Hold time is stricter than the smoothed display state: every credited
     // interval must have a currently valid alignment observation.
-    const holdValid = !this.config.cycles && ready && this.config.holdValid(raw);
-    if (this.config.cycles && this.baseline && ready) {
+    const correction = this.config.correction?.(this.config.cycles ? this.metrics : raw) ?? null;
+    if (!this.config.cycles && startPosition) this.holdSince ??= time;
+    else this.holdSince = null;
+    const holdValid = !this.config.cycles && ready && this.holdSince !== null &&
+      time - this.holdSince >= config.holdConfirmMs;
+    if (this.config.cycles && this.baseline && ready && !switched && !skippedFrame) {
       const progress = this.config.progress(this.baseline, this.metrics);
       if (this.cycleStage === "top") {
-        const nearBaseline = Math.abs(this.metrics.primary - this.baseline.primary) <= 10
-          && Math.abs(this.metrics.position - this.baseline.position) <= 0.025;
+        const nearBaseline = Math.abs(progress.angle) <= 10 && Math.abs(progress.displacement) <= 0.035;
         if (this.config.startPosition(this.metrics) && nearBaseline) {
           const anchor = this.calibrationAnchor ?? this.baseline;
           this.baseline = {
             primary: clamp(this.baseline.primary + (this.metrics.primary - this.baseline.primary) * 0.02, anchor.primary - 8, anchor.primary + 8),
             secondary: clamp(this.baseline.secondary + (this.metrics.secondary - this.baseline.secondary) * 0.02, anchor.secondary - 12, anchor.secondary + 12),
-            position: clamp(this.baseline.position + (this.metrics.position - this.baseline.position) * 0.02, anchor.position - 0.025, anchor.position + 0.025),
+            position: clamp(this.baseline.position + (this.metrics.position - this.baseline.position) * 0.02, anchor.position - anchor.scale * 0.035, anchor.position + anchor.scale * 0.035),
             scale: clamp(this.baseline.scale + (this.metrics.scale - this.baseline.scale) * 0.02, anchor.scale * 0.85, anchor.scale * 1.15),
           };
           state = "Starting position stable";
@@ -188,7 +202,6 @@ export class Analyzer {
           this.cycleStage = "descending";
           this.cycleStartedAt = time;
           this.lastProgress = progress;
-          this.bottomReached = false;
           meaningfulActivity = true;
           state = "Descending";
         }
@@ -200,9 +213,8 @@ export class Analyzer {
           meaningfulActivity = true;
           this.lastProgress = progress;
         }
-        if (this.config.reachesBottom(this.baseline, this.metrics)) {
+        if (this.config.reachesBottom(this.baseline, this.metrics) && this.config.reachesBottom(this.baseline, raw)) {
           this.cycleStage = "bottom";
-          this.bottomReached = true;
           this.lastProgress = progress;
           meaningfulActivity = true;
           state = "Bottom reached";
@@ -226,7 +238,7 @@ export class Analyzer {
           this.lastProgress = progress;
           meaningfulActivity = true;
         }
-        if (this.config.returnsTop(this.baseline, this.metrics)) {
+        if (this.config.returnsTop(this.baseline, this.metrics) && this.config.returnsTop(this.baseline, raw)) {
           cycleComplete = time - this.cycleStartedAt >= this.configValues.minimumCycleMs;
           event = active && cycleComplete;
           this.cycleStage = "top";
@@ -236,7 +248,7 @@ export class Analyzer {
             this.baseline = {
               primary: clamp(this.metrics.primary, this.calibrationAnchor.primary - 8, this.calibrationAnchor.primary + 8),
               secondary: clamp(this.metrics.secondary, this.calibrationAnchor.secondary - 12, this.calibrationAnchor.secondary + 12),
-              position: clamp(this.metrics.position, this.calibrationAnchor.position - 0.025, this.calibrationAnchor.position + 0.025),
+              position: clamp(this.metrics.position, this.calibrationAnchor.position - this.calibrationAnchor.scale * 0.035, this.calibrationAnchor.position + this.calibrationAnchor.scale * 0.035),
               scale: clamp(this.metrics.scale, this.calibrationAnchor.scale * 0.85, this.calibrationAnchor.scale * 1.15),
             };
           }
@@ -252,12 +264,10 @@ export class Analyzer {
       state = "Adjust plank position";
     }
 
-    const timeValid = this.config.cycles ? ready : holdValid;
-    const observedMs = active && timeValid && dt > 0
-      ? clamp(dt, 0, this.configValues.maximumObservedFrameMs)
-      : 0;
+    const timeValid = this.config.cycles ? ready : holdValid && this.lastHoldValid;
+    const observedMs = active && timeValid && !skippedFrame && !switched &&
+      dt <= config.maximumObservedFrameMs ? dt : 0;
     this.lastHoldValid = holdValid;
-    this.lastHoldAt = holdValid ? time : null;
     this.phase = state;
     return {
       ...report,
@@ -265,6 +275,7 @@ export class Analyzer {
       trackingValid: true,
       positionReady,
       startPosition,
+      correction,
       holdValid,
       meaningfulActivity,
       state,
@@ -318,13 +329,14 @@ export function sample(id, t, w = 640, h = 480) {
       pose[s].x += d * 0.002;
     }
   } else {
-    const ids = [[11, 13, 15, 23, 27], [12, 14, 16, 24, 28]];
-    for (const [s, e, wr, hp, an] of ids) {
-      pose[s] = point(w * 0.3, h * 0.48, w, h);
-      pose[e] = point(w * 0.34, h * 0.5, w, h);
-      pose[wr] = point(w * 0.38, h * 0.52, w, h);
-      pose[hp] = point(w * 0.58, h * 0.49, w, h);
-      pose[an] = point(w * 0.88, h * 0.5, w, h);
+    const ids = [[11, 13, 15, 23, 25, 27], [12, 14, 16, 24, 26, 28]];
+    for (const [s, e, wr, hp, kn, an] of ids) {
+      pose[s] = point(w * 0.28, h * 0.48, w, h);
+      pose[e] = point(w * 0.28, h * 0.63, w, h);
+      pose[wr] = point(w * 0.18, h * 0.63, w, h);
+      pose[hp] = point(w * 0.55, h * 0.53, w, h);
+      pose[kn] = point(w * 0.70, h * 0.56, w, h);
+      pose[an] = point(w * 0.86, h * 0.59, w, h);
     }
   }
   return [pose];

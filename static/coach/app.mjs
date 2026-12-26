@@ -66,6 +66,9 @@ let lastCoachPhase = null,
   analyzedFrames = 0;
 const eventCounts = new Map();
 let trackingInterrupted = false;
+let trackingReturn = "waiting";
+let correction = null;
+let correctionSince = 0;
 let writeQueue = Promise.resolve(),
   lastSave = 0,
   clock = null,
@@ -181,6 +184,10 @@ function frameDecision(result, reason, accepted = false) {
     poseCount: result?.poseCount ?? null,
     measurementAvailable: result?.measurementAvailable ?? null,
     confidenceGate: result?.confidenceGate ?? "not evaluated",
+    primaryConfidence: result?.primaryConfidence ?? null,
+    secondaryConfidence: result?.secondaryConfidence ?? null,
+    measurements: result?.metrics ?? null,
+    correction: result?.correction ?? null,
     transition: result ? result.previousState + " -> " + result.state : null,
     emitted: result?.event ?? false,
     accepted,
@@ -336,6 +343,9 @@ function setPhase(next, reason = "Practice control") {
   if (!transition.accepted) return;
   camera.record("Session " + phase + " -> " + next + " " + reason);
   phase = next;
+  correction = null;
+  if (next === "tracking-lost")
+    trackingReturn = ["active", "auto-paused"].includes(previous) ? previous : "waiting";
   // A previous cue can otherwise keep telling the user to move during rest.
   feedback.cancel();
   el("feedback").textContent = "";
@@ -344,7 +354,7 @@ function setPhase(next, reason = "Practice control") {
   if (next !== "resting") restDeadline = null;
   clock = next === "active" ? performance.now() : null;
   if (next === "active") {
-    if (previous !== "auto-paused") analyzer.beginActive();
+    if (!["auto-paused", "inactivity-confirmation", "tracking-lost"].includes(previous)) analyzer.beginActive();
     if (previous !== "auto-paused" && run && !run.manual)
       activityMonitor.start(performance.now());
   } else if (["waiting", "manual-paused", "resting", "summary", "setup"].includes(next)) {
@@ -361,7 +371,7 @@ function setPhase(next, reason = "Practice control") {
     active: run?.manual ? "Record your set when you finish." : "Keep going.",
     "auto-paused": analyzer.config.cycles ? "Start moving again to resume." : "Return to your plank to resume.",
     "tracking-lost": "Step back into view.",
-    "subject-confirmation": reason === "AMBIGUOUS_SUBJECT" ? "Only one person can be in view." : "Check that only you are in view.",
+    "subject-confirmation": reason === "AMBIGUOUS_SUBJECT" ? "Give the camera a clear view of you." : "Check that only you are in view.",
     "manual-paused": "Practice paused.",
     resting: restPurpose === "manual" ? "Take a break." : "Set complete. Take a break.",
     "inactivity-confirmation": "Are you finished? Move to resume or end practice.",
@@ -490,8 +500,10 @@ function updateTimers() {
     if (run) saveDraft();
   }
   if (phase === "countdown") {
+    const waitingForFrame = last?.transientLoss && now - lastObservationAt <= COACH_CONFIG.trackingGapMs
+      && now < lifecycle.countdownUntil;
     const countdown = lifecycle.countdownStatus(now, {
-      positionReady: Boolean(last?.positionReady) && now - lastObservationAt <= COACH_CONFIG.trackingContinuityMs,
+      positionReady: waitingForFrame || (Boolean(last?.positionReady) && now - lastObservationAt <= COACH_CONFIG.trackingContinuityMs),
       manual: Boolean(run?.manual),
     });
     const remaining = countdown.remainingMs;
@@ -549,7 +561,7 @@ function framingInstruction(state) {
     return "Move to a side view and keep your " + landmarks + " in frame.";
   }
   if (state === "Multiple people in view")
-    return "Leave one person in frame, then confirm to continue.";
+    return "Give the camera a clear view of you, then continue.";
   if (state === "Recheck camera framing")
     return "Return to one steady position and check the camera framing.";
   if (state === "Measurement unavailable") return "Turn sideways so your joints are visible.";
@@ -597,7 +609,7 @@ function observe(poses, time, w, h, metrics) {
     "waiting", "countdown", "active", "auto-paused", "tracking-lost",
     "subject-confirmation", "inactivity-confirmation",
   ].includes(phase);
-  const evaluating = phase === "active";
+  const evaluating = phase === "active" && !run?.manual;
   last = analyzer.frame(poses, time, w, h, evaluating && !recovering);
   if (last.stale) {
     frameDecision(last, last.reason);
@@ -611,9 +623,7 @@ function observe(poses, time, w, h, metrics) {
     item().cameraFrames++;
     if (last.ready) item().usableFrames++;
   }
-  const mustConfirm =
-    last.confirmSubject &&
-    ["AMBIGUOUS_SUBJECT", "SUBJECT_POSITION_JUMP"].includes(last.reason);
+  const mustConfirm = last.confirmSubject && last.reason === "AMBIGUOUS_SUBJECT";
   if (observingSession && mustConfirm && phase !== "subject-confirmation") {
     if (run && phase === "active") item().losses++;
     feedback.cancel();
@@ -621,7 +631,7 @@ function observe(poses, time, w, h, metrics) {
     if (run) saveDraft();
   } else if (
     ["active", "countdown", "auto-paused"].includes(phase) &&
-    (!last.trackingValid || !last.ready)
+    !last.transientLoss && (!last.trackingValid || !last.ready)
   ) {
     if (run) item().losses++;
     feedback.cancel();
@@ -644,56 +654,28 @@ function observe(poses, time, w, h, metrics) {
   ) {
     traceEvent({ tracking: last.state });
   }
-  const changed = lastCoachPhase !== last.state;
   lastCoachPhase = last.state;
-  if (
-    observingSession && !ready &&
-    [
-      "Move into view",
-      "Adjust framing",
-      "Multiple people in view",
-      "Recheck camera framing",
-    ].includes(last.state) &&
-    changed &&
-    !wasReady
-  )
-    event(
-      {
-        "Move into view": "frame",
-        "Adjust framing": "visibility",
-        "Multiple people in view": "ambiguous",
-        "Recheck camera framing": "calibrate",
-      }[last.state],
-    );
-  if (observingSession && changed && last.state === "Measurement unavailable") event("uncertain");
-  if ((observingSession || phase === "setup") && wasReady !== ready) {
-    const completedCalibration =
-      ready && !eventCounts.has("ready") && phase !== "setup";
-    const recovered = ready && trackingInterrupted;
-    if (ready) trackingInterrupted = false;
-    event(
-      ready
-        ? recovered
-          ? "recovered"
-          : completedCalibration
-            ? "calibrated"
-            : "ready"
-        : poses.length > 1
-          ? "ambiguous"
-          : "lost",
-    );
+  if (!last.transientLoss) {
+    if (observingSession && wasReady && !ready) event(mustConfirm ? "ambiguous" : "lost");
+    if (mustConfirm && !wasReady && phase === "subject-confirmation" &&
+      !eventCounts.has("ambiguous")) event("ambiguous");
+    if ((observingSession || phase === "setup") && !wasReady && ready) {
+      if (trackingInterrupted) event("recovered");
+      else event(phase !== "setup" && !eventCounts.has("ready") ? "calibrated" : "ready");
+      trackingInterrupted = false;
+    }
+    wasReady = ready;
   }
-  wasReady = ready;
   if (phase === "waiting" && last.positionReady) {
-    say("Your starting position is detected. Get ready.");
     beginCountdown();
-  } else if (phase === "countdown" && !last.positionReady) {
-    feedback.cancel();
-    el("smart-countdown").hidden = true;
-    setPhase("waiting", "START_POSITION_LOST_DURING_COUNTDOWN");
-  } else if (phase === "tracking-lost" && last.positionReady) {
-    setPhase("waiting", "TRACKING_RECOVERED");
-    camera.record("Tracking returned; waiting for stable exercise position");
+  } else if (phase === "tracking-lost" && last.ready) {
+    if (trackingReturn !== "waiting") {
+      setPhase(trackingReturn, "TRACKING_RECOVERED");
+      camera.record("Tracking returned; continuing practice");
+    } else if (last.positionReady) {
+      setPhase("waiting", "TRACKING_RECOVERED");
+      camera.record("Tracking returned before practice started");
+    }
   }
 
   let resumedThisObservation = false;
@@ -730,7 +712,7 @@ function observe(poses, time, w, h, metrics) {
   }
 
   const credit = recordObservation(run, movement, last, {
-    active: phase === "active",
+    active: phase === "active" && !run?.manual,
     resumed: resumedThisObservation,
   });
   const accepted = Boolean(credit.repetition);
@@ -742,12 +724,19 @@ function observe(poses, time, w, h, metrics) {
   }
 
   if (["waiting", "tracking-lost"].includes(phase)) {
-    if (!last.positionReady) say(framingInstruction(last.state));
+    if (!last.positionReady) say(last.correction || framingInstruction(last.state));
   } else if (phase === "setup" && source === "live" && ready) {
     say("Tracking ready. Select Begin Practice when ready.");
-  } else if (phase === "active") {
+  } else if (phase === "active" && !run?.manual && !last.transientLoss) {
+    if (last.correction !== correction) {
+      correction = last.correction;
+      correctionSince = performance.now();
+    }
+    const showCorrection = correction && performance.now() - correctionSince >= COACH_CONFIG.formFeedbackMs;
     const validHoldDisplay = holdStatus.update(last.holdValid, performance.now());
-    if (analyzer.config.cycles) {
+    if (showCorrection) {
+      say(correction);
+    } else if (analyzer.config.cycles) {
       const left = run.data.targets.repetitions - item().setCount;
       say(run.data.autoProgression ? left + (left === 1 ? " rep left." : " reps left.") : "Counting reps.");
     } else {
@@ -764,7 +753,8 @@ function observe(poses, time, w, h, metrics) {
     last.reason,
     accepted,
   );
-  draw(last.points, w, h, Array.isArray(poses) && poses.length === 1 ? poses[0] : null);
+  const sidePoints = last.pose && analyzer.config[last.side]?.map(id => last.pose[id]);
+  draw(sidePoints?.every(Boolean) ? sidePoints : null, w, h, last.pose);
   const uiNow = performance.now();
   if (el("inspector").open && uiNow - lastInspectorRender >= 250) {
     lastInspectorRender = uiNow;

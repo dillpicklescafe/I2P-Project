@@ -1,5 +1,7 @@
 import { angle, distance } from "../geometry.mjs";
+import { FORM } from "../coach-config.mjs";
 
+const limits = FORM.squat;
 const shoulder = { left: 11, right: 12 };
 const hip = { left: 23, right: 24 };
 const knee = { left: 25, right: 26 };
@@ -19,25 +21,27 @@ export default {
     const kneeAngle = angle(hp, kn, an, w, h);
     const hipAngle = angle(s, hp, kn, w, h);
     if (!scale || scale < 0.16 || kneeAngle === null || hipAngle === null) return null;
-    return { primary: kneeAngle, secondary: hipAngle,
-      // Normalized image displacement is paired with knee flexion. Dividing
-      // by a changing torso/limb scale hid squat depth in side-view poses.
-      position: hp.y, scale };
+
+    return { primary: kneeAngle, secondary: hipAngle, position: hp.y * h / Math.min(w, h), scale,
+      torsoLean: Math.abs(s.x - hp.x) * w / Math.max(Math.abs(s.y - hp.y) * h, 1) };
   },
-  startPosition: (m) => m.primary >= 155 && m.secondary >= 125,
-  startsDescent(base, m) {
-    return base.primary - m.primary >= 12 && m.position - base.position >= 0.015;
-  },
+  startPosition: m => m.primary >= limits.topKnee && m.secondary >= limits.topHip,
   reachesBottom(base, m) {
-    const kneeExcursion = Math.min(46, Math.max(25, base.primary * 0.15));
-    return base.primary - m.primary >= kneeExcursion && m.position - base.position >= 0.04;
+    const { angle, displacement } = this.progress(base, m);
+    return displacement >= limits.depthTravel && (angle >= limits.depthAngle ||
+      (angle >= 16 && base.secondary - m.secondary >= 32 && displacement >= 0.10));
   },
   returnsTop(base, m) {
-    return m.primary >= Math.max(160, base.primary - 10)
-      && Math.abs(m.position - base.position) <= 0.01;
+    return m.primary >= Math.max(limits.topKnee - 4, base.primary - limits.returnAngle)
+      && Math.abs(this.progress(base, m).displacement) <= limits.returnTravel;
+  },
+  correction: m => m.torsoLean > 1.05 ? "Keep your chest up." : null,
+  startsDescent(base, m) {
+    const { angle, displacement } = this.progress(base, m);
+    return angle >= limits.descentAngle && displacement >= limits.descentTravel;
   },
   progress(base, m) {
-    return { angle: base.primary - m.primary, displacement: m.position - base.position };
+    return { angle: base.primary - m.primary, displacement: (m.position - base.position) / base.scale };
   },
   measureLabel: "Knee and hip angles",
   cycles: true,

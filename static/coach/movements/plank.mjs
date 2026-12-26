@@ -1,43 +1,59 @@
-import { angle, distance, visible } from "../geometry.mjs";
 
-const shoulder = { left: 11, right: 12 };
-const elbow = { left: 13, right: 14 };
-const wrist = { left: 15, right: 16 };
-const hip = { left: 23, right: 24 };
-const knee = { left: 25, right: 26 };
-const ankle = { left: 27, right: 28 };
+import { angle, distance, visible } from "../geometry.mjs";
+import { FORM } from "../coach-config.mjs";
+
+const joints = { left: [11, 13, 15, 23, 25, 27, 31], right: [12, 14, 16, 24, 26, 28, 32] };
 
 export default {
   name: "Plank",
   id: 17,
   left: [11, 23, 27],
   right: [12, 24, 28],
-  required(side, pose) {
-    const distal = visible(pose[ankle[side]]) ? ankle[side] : knee[side];
-    const support = visible(pose[wrist[side]]) ? wrist[side] : elbow[side];
-    return [shoulder[side], hip[side], distal, elbow[side], support];
-  },
+  required: side => joints[side].slice(0, 6),
   measure(pose, w, h, side) {
-    const sh = pose[shoulder[side]], hp = pose[hip[side]];
-    const distal = visible(pose[ankle[side]]) ? pose[ankle[side]] : pose[knee[side]];
-    const armAngle = visible(pose[wrist[side]])
-      ? angle(sh, pose[elbow[side]], pose[wrist[side]], w, h)
-      : null;
-    const line = angle(sh, hp, distal, w, h);
-    const scalePixels = distance(sh, distal, w, h);
-    const scale = scalePixels ? scalePixels / Math.min(w, h) : null;
-    if (line === null || !scale || scale < 0.16) return null;
-    return { primary: line, secondary: armAngle ?? 90,
-      position: Math.abs(sh.y - distal.y) * h / scalePixels, scale };
+    const [sh, el, wr, hp, kn, an, toe] = joints[side].map(id => pose[id]);
+    const length = distance(sh, an, w, h);
+    const line = angle(sh, hp, an, w, h);
+    const arm = angle(sh, el, wr, w, h);
+    if (!length || line === null || arm === null) return null;
+    const forearm = arm < FORM.plank.highArm;
+    const support = forearm ? el : wr;
+    const foot = visible(toe, 0.55) && toe.y >= an.y && distance(toe, an, w, h) < length * 0.18 ? toe : an;
+    const span = (foot.x - support.x) * w;
+    const vertical = (a, b) => (a.y - b.y) * h / length;
+    const height = p => Math.abs(span) < length * 0.25 ? 0 :
+      vertical(support, p) + vertical(foot, support) * (p.x - support.x) * w / span;
+    return {
+      primary: line, secondary: arm, position: vertical(an, sh),
+      scale: length / Math.min(w, h),
+      sideView: Math.abs(span) / length, chestHeight: height(sh),
+      hipHeight: height(hp), kneeHeight: height(kn),
+      hipDeviation: vertical(sh, hp) + vertical(an, sh) * (hp.x - sh.x) * w /
+        (Math.sign(an.x - sh.x || 1) * Math.max(Math.abs((an.x - sh.x) * w), length * 0.25)),
+      forearmLevel: Math.abs(vertical(wr, el)),
+      stack: Math.abs(sh.x - support.x) * w / length,
+      supportDrop: vertical(support, sh),
+      kneeAngle: angle(hp, kn, an, w, h) ?? 0,
+    };
   },
   startPosition(m) { return this.holdValid(m); },
-  holdValid(m) {
-    return m.primary >= 148 && m.position <= 0.42 && m.secondary >= 35 && m.secondary <= 180;
+  holdValid(m) { return this.correction(m) === null; },
+  correction(m) {
+    const p = FORM.plank;
+    if (m.sideView < p.minSpan || Math.abs(m.position) > p.maxInclination)
+      return "Move your camera to a side view.";
+    if (m.chestHeight < p.minChest || m.supportDrop < p.minSupport)
+      return "Lift your chest off the floor.";
+    if (m.kneeHeight < p.minKnee || m.kneeAngle < p.minKneeAngle)
+      return "Keep your knees off the floor.";
+    if (m.hipDeviation > p.hipTolerance) return "Lower your hips.";
+    if (m.hipDeviation < -p.hipTolerance || m.hipHeight < p.minHip || m.primary < p.minAlignment)
+      return "Lift your hips slightly.";
+    if (m.stack > p.maxStack || (m.secondary < p.highArm &&
+      (m.secondary < p.minForearmAngle || m.forearmLevel > p.maxForearmSlope)))
+      return "Place your elbows or wrists beneath your shoulders.";
+    return null;
   },
-  startsDescent: () => false,
-  reachesBottom: () => false,
-  returnsTop: () => false,
-  progress: () => ({ angle: 0, displacement: 0 }),
-  measureLabel: "Shoulder–hip–ankle alignment",
+  measureLabel: "Body alignment and support",
   cycles: false,
 };
