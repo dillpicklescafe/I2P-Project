@@ -20,8 +20,10 @@ for (const id of [4, 11, 17]) {
   if (id === 17) assert.equal(count, 0);
   else assert(count >= 1 && count <= 3);
   const pose = sample(id, 500)[0];
-  assert.equal(a.frame([pose, pose], 8500, 640, 480).ready, false);
-  assert.equal(a.frame([pose], 8600, 640, 480).ready, false);
+  const duplicate = a.frame([pose, pose], 8500, 640, 480);
+  assert.equal(duplicate.ready, true, "duplicate boxes retain primary tracking");
+  assert.equal(duplicate.secondaryConfidence, 0);
+  assert.equal(a.frame([pose], 8600, 640, 480).ready, true);
   assert.equal(a.frame([], 8700, 640, 480).event, false);
   for (let t = 9000; t < 15000; t += 100)
     assert.equal(a.frame([pose], t, 640, 480, false).event, false);
@@ -36,7 +38,7 @@ assert.equal(initialActive.ready, true);
 assert.equal(initialActive.event, false);
 assert.equal(initialActive.observedMs, 0);
 console.log(
-  "Geometry, three analyzers, calibration, ambiguity, interruption and pause passed.",
+  "Geometry, sample modes, calibration, duplicate poses and pause passed.",
 );
 const { canTransition, reorder, SessionMachine } = await import("./static/coach/session.mjs");
 const { ActivityMonitor } = await import("./static/coach/activity-monitor.mjs");
@@ -58,11 +60,12 @@ function poseFor(id, depth, w = 640, h = 480) {
     pose[25] = pointAt(w * 0.78, h * 0.42, w, h);
     pose[27] = pointAt(w * 0.9, h * 0.42, w, h);
   } else {
-    pose[11] = pointAt(w * 0.3, h * 0.5, w, h);
-    pose[13] = pointAt(w * 0.34, h * 0.5, w, h);
-    pose[15] = pointAt(w * 0.38, h * 0.5, w, h);
-    pose[23] = pointAt(w * 0.58, h * (0.5 + depth * 0.2), w, h);
-    pose[27] = pointAt(w * 0.88, h * 0.5, w, h);
+    pose[11] = pointAt(w * 0.28, h * 0.48, w, h);
+    pose[13] = pointAt(w * 0.28, h * 0.63, w, h);
+    pose[15] = pointAt(w * 0.18, h * 0.63, w, h);
+    pose[23] = pointAt(w * 0.55, h * (0.53 + depth * 0.2), w, h);
+    pose[25] = pointAt(w * 0.70, h * 0.56, w, h);
+    pose[27] = pointAt(w * 0.86, h * 0.59, w, h);
   }
   return [pose];
 }
@@ -115,6 +118,77 @@ for (const id of [11, 4]) {
   t += 100;
   assert.equal(a.frame(poseFor(id, 0), t, 640, 480, true).event, false, "returning to frame cannot create a repetition");
 }
+
+const rightSide = new Map([[11, 12], [13, 14], [15, 16], [23, 24], [25, 26], [27, 28]]);
+function twoSides(left) {
+  const pose = [...left];
+  for (const [from, to] of rightSide) if (left[from]) {
+    pose[to] = { ...left[from], x: left[from].x + 0.018, y: left[from].y + 0.018, visibility: 0.90 };
+  }
+  return pose;
+}
+
+for (const id of [4, 11]) {
+  const analyzer = new Analyzer(id);
+  let time = -100;
+  const frame = (poses, active = true) => analyzer.frame(poses, time += 100, 640, 480, active);
+  const top = twoSides(poseFor(id, 0)[0]);
+  for (let i = 0; i < 7; i++) assert.equal(frame([top], false).positionReady, false);
+  assert.equal(frame([top], false).positionReady, true, "readiness confirms in 700 ms");
+  analyzer.beginActive();
+  let reps = 0;
+  for (const [i, depth] of cycleDepths(1).entries()) {
+    const pose = twoSides(poseFor(id, depth)[0]);
+    if (i >= 15) for (const joint of rightSide.keys()) {
+      if (pose[joint]) pose[joint].visibility = 0.1;
+    }
+    const result = frame(i === 12 ? [] : [pose]);
+    if (i === 12) {
+      assert.equal(result.transientLoss, true);
+      assert.equal(result.observedMs, 0);
+      assert.equal(result.event, false);
+    }
+    if (i === 13) assert.equal(result.observedMs, 0, "the recovery frame does not bridge the gap");
+    if (i === 15) {
+      assert.equal(result.side, "right");
+      assert.equal(result.ready, true);
+      assert.equal(result.event, false, "the side switch itself cannot emit a rep");
+    }
+    reps += Number(result.event);
+  }
+  assert.equal(reps, 1, "dropout and side switch preserve a complete rep");
+}
+
+const person = twoSides(poseFor(11, 0)[0]);
+const offset = (pose, shift, visibility, scale = 1) => pose.map(p => p && ({
+  x: 0.5 + (p.x - 0.5) * scale + shift, y: 0.5 + (p.y - 0.5) * scale, visibility,
+}));
+const chair = person.map(p => ({ ...p, x: 0.68, y: 0.47 }));
+const weak = offset(person, 0.15, 0.62);
+const duplicate = offset(person, 0.02, 0.95);
+const background = offset(person, 0.16, 0.96, 0.42);
+const nearby = offset(person, 0.16, 0.96);
+const tracked = new Analyzer(11);
+for (let t = 0; t <= 1200; t += 100) {
+  const result = tracked.frame([t % 200 ? weak : chair, person], t, 640, 480, false);
+  assert.equal(result.pose, person);
+  assert.equal(result.confirmSubject, undefined);
+}
+for (let t = 1300; t <= 2200; t += 100) {
+  const result = tracked.frame([duplicate, background, person], t, 640, 480, false);
+  assert.equal(result.pose, person, "pose ordering does not change the primary");
+  assert.equal(result.positionReady, true, "duplicate and distant pose cannot block readiness");
+}
+for (let t = 2300; t <= 3000; t += 100) {
+  const result = tracked.frame([nearby, person], t, 640, 480, false);
+  assert.equal(result.pose, person);
+  assert.equal(result.confirmSubject, undefined, "secondary evidence must persist");
+}
+assert.equal(tracked.frame([nearby, person], 3100, 640, 480).reason, "AMBIGUOUS_SUBJECT");
+assert.equal(tracked.frame([person], 3200, 640, 480).confirmSubject, true, "one clean frame does not clear interference");
+for (let t = 3300; t <= 4400; t += 100) tracked.frame([person], t, 640, 480, false);
+assert.equal(tracked.frame([person], 4500, 640, 480).positionReady, true);
+
 const armWave = new Analyzer(4);
 let waveTime = 0;
 for (let i = 0; i <= 12; i++, waveTime += 100) armWave.frame(poseFor(4, 0), waveTime, 640, 480, false);
@@ -141,6 +215,61 @@ for (let i = 0; i < 10; i++) {
   assert.equal(result.observedMs, 0);
   plankTime += 100;
 }
+
+function supportPose(kind) {
+  const pose = poseFor(17, 0)[0];
+  if (kind === "high") {
+    pose[11] = pointAt(179, 196);
+    pose[13] = pointAt(179, 244);
+    pose[15] = pointAt(179, 302);
+    pose[23] = pointAt(352, 237);
+    pose[25] = pointAt(448, 261);
+  }
+  if (kind === "flat") {
+    for (const i of [11, 13, 15, 23, 25, 27]) pose[i].y = 0.60;
+    pose[13].x = 0.23;
+  }
+  if (kind === "knees down") pose[25] = pointAt(448, 289);
+  if (kind === "hips high") pose[23] = pointAt(352, 230);
+  if (kind === "hips sagging") pose[23] = pointAt(352, 282);
+  if (kind === "front view") {
+    for (const i of [11, 13, 15, 23, 25, 27]) pose[i].x = 0.5 + (pose[i].x - 0.5) * 0.10;
+  }
+  return [pose];
+}
+
+for (const kind of ["forearm", "high"]) {
+  const hold = new Analyzer(17);
+  let credited = 0;
+  for (let t = 0; t <= 1500; t += 100) {
+    const result = hold.frame(supportPose(kind), t, 640, 480);
+    if (t <= 700) assert.equal(result.observedMs, 0, "no retroactive hold credit");
+    credited += result.observedMs;
+  }
+  assert.equal(credited, 800, kind + " plank confirms and accumulates");
+}
+for (const [kind, cue] of [
+  ["flat", "Lift your chest off the floor."],
+  ["knees down", "Keep your knees off the floor."],
+  ["hips high", "Lower your hips."],
+  ["hips sagging", "Lift your hips slightly."],
+  ["front view", "Move your camera to a side view."],
+]) {
+  const hold = new Analyzer(17);
+  for (let t = 0; t <= 1200; t += 100) {
+    const result = hold.frame(supportPose(kind), t, 640, 480);
+    assert.equal(result.observedMs, 0, kind);
+    assert.equal(result.holdValid, false, kind);
+    assert.equal(result.correction, cue, kind);
+  }
+}
+const interruptedHold = new Analyzer(17);
+for (let t = 0; t <= 2400; t += 100) {
+  const result = interruptedHold.frame(supportPose(t >= 1000 && t < 1500 ? "flat" : "forearm"), t, 640, 480);
+  assert.equal(result.observedMs, t === 800 || t === 900 || t >= 2300 ? 100 : 0,
+    "invalid pose and renewed confirmation grant zero hold time at " + t);
+}
+
 for (const id of [11, 4]) {
   const a = new Analyzer(id);
   const frame = poseFor(id, 0);
@@ -148,12 +277,13 @@ for (const id of [11, 4]) {
   assert.equal(a.frame(frame, 0, 640, 480).reason, "STALE_FRAME");
   const partial = poseFor(id, 0.7);
   const stale = a.frame([partial[0], partial[0]], 100, 640, 480);
-  assert.equal(stale.confirmSubject, true, "ambiguous subjects suspend analysis");
+  assert.equal(stale.confirmSubject, undefined, "duplicate poses do not suspend analysis");
   const broken = poseFor(id, 0.4);
   broken[0][a.config.left[1]].visibility = 0.1;
   assert.equal(a.frame(broken, 200, 640, 480).confidenceGate, "failed");
   assert.equal(a.frame([], 300, 640, 480).event, false);
 }
+console.log("Primary tracking, dropout and side switching, ten-rep sequences, and plank support passed.");
 assert(canTransition("paused", "active"));
 assert(!canTransition("summary", "active"));
 const machine = new SessionMachine();

@@ -904,7 +904,15 @@ video.exercise-media.is-portrait { object-fit: contain; }
 
 .history-redo {
   margin-top: 0;
+  margin-left: auto;
   cursor: pointer;
+}
+
+.history-actions:has(.history-redo) {
+  flex-wrap: nowrap;
+}
+.history-actions:has(.history-redo) .record-delete-button {
+  margin-left: 0;
 }
 
 .journey-panel, #clock-card { padding:20px; margin:20px 0; border-radius:16px; background:#302936; color:#f7f3fa; border:1px solid var(--line); }
