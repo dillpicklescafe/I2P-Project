@@ -3,6 +3,7 @@ import json
 import os
 import secrets
 import sqlite3
+from database import connect, is_postgres, initialize_postgres
 from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 
@@ -15,12 +16,6 @@ DATABASE_NAME = os.environ.get("LOCKIN_DATABASE") or str(Path(__file__).with_nam
 
 class WorkoutConflict(ValueError):
     """The stored workout changed since the client read it."""
-
-
-def connect(db_path):
-    connection = sqlite3.connect(db_path)
-    connection.execute("PRAGMA foreign_keys = ON")
-    return connection
 
 
 def local_signing_key(db_path):
@@ -44,6 +39,8 @@ def recent_counts(user_id, db_path):
 
 
 def ensure_initialized(db_path):
+    if is_postgres(db_path):
+        return
     with closing(connect(db_path)) as connection:
         ready = connection.execute("""
             SELECT COUNT(*) FROM sqlite_master WHERE
@@ -56,6 +53,8 @@ def ensure_initialized(db_path):
 
 def initialize_database(db_path=DATABASE_NAME):
     """Create or update the workout database."""
+    if is_postgres(db_path):
+        return initialize_postgres(db_path)
 
     with closing(connect(db_path)) as connection:
         with connection:
@@ -73,6 +72,12 @@ def initialize_database(db_path=DATABASE_NAME):
                 )
             """)
 
+            connection.execute("CREATE TABLE IF NOT EXISTS app_settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            connection.execute("""CREATE TABLE IF NOT EXISTS coach_records(
+                owner INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                id TEXT NOT NULL, kind TEXT NOT NULL, revision INTEGER NOT NULL,
+                data TEXT NOT NULL, updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY(owner,id))""")
             user_columns = connection.execute(
                 "PRAGMA table_info(users)"
             ).fetchall()
@@ -214,7 +219,7 @@ def save_workout_preview(user_id, seed, state, db_path, expected_revision=None):
             row = connection.execute("""
                 INSERT INTO workout_previews (user_id, seed, revision, preview_json, updated_at)
                 VALUES (?, ?, 0, ?, ?)
-                ON CONFLICT(user_id, seed) DO UPDATE SET revision=revision+1,
+                ON CONFLICT(user_id, seed) DO UPDATE SET revision=workout_previews.revision+1,
                     preview_json=excluded.preview_json, updated_at=excluded.updated_at
                 RETURNING revision
             """, (user_id, seed, content, now.isoformat())).fetchone()
@@ -439,7 +444,7 @@ def create_user(
                 INSERT INTO users (
                     username, password_hash, created_at, first_name, last_name
                 )
-                VALUES (?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?) RETURNING id
             """, (
                 username,
                 password_hash,
@@ -448,7 +453,7 @@ def create_user(
                 last_name,
             ))
 
-    return cursor.lastrowid
+            return cursor.fetchone()[0]
 
 
 def get_user_by_username(username, db_path=DATABASE_NAME):
@@ -460,7 +465,7 @@ def get_user_by_username(username, db_path=DATABASE_NAME):
         row = connection.execute("""
             SELECT id, username, password_hash, first_name, last_name, photo_filename
             FROM users
-            WHERE username = ?
+            WHERE lower(username) = lower(?)
         """, (username,)).fetchone()
 
     return dict(row) if row is not None else None
@@ -511,7 +516,7 @@ def save_workout(session, db_path=DATABASE_NAME, user_id=None, expected_revision
 
     with closing(connect(db_path)) as connection:
         with connection:
-            connection.execute("PRAGMA foreign_keys = ON")
+
 
             if expected_revision is not None:
                 cursor = connection.execute("""
@@ -634,7 +639,8 @@ def get_workout_by_id(session_id, db_path=DATABASE_NAME, user_id=None):
             connection.row_factory = sqlite3.Row
 
             query = """
-                SELECT *
+                SELECT session_id, date, goal, notes, completed, completed_at,
+                       user_id, plan_json, elapsed_seconds
                 FROM workouts
                 WHERE session_id = ?
             """

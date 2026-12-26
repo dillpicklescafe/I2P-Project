@@ -4,3 +4,10 @@
 __pycache__/
 *.pyc
 .lockin-profile-photos/
+
+.env
+.env.*
+*.db-*
+*.sqlite*
+*.dump
+.venv/

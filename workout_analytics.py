@@ -183,7 +183,7 @@ def history(db, owner, include_open=True):
             if stamp:
                 rows.append(dict(stamp=stamp, name=(plan.get("goal") or "Workout").replace("_", " ").capitalize(),
                                  finished=False, moves=planned_moves(plan, [], True)))
-    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='coach_records'").fetchone():
+    if getattr(db, "postgres", False) or db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='coach_records'").fetchone():
         for raw, updated in db.execute("SELECT data,updated FROM coach_records WHERE owner=? AND kind='session'", (owner,)):
             session = coach_session(unpack(raw), updated)
             if session and (include_open or session["finished"]):
@@ -351,7 +351,7 @@ def awards(db, owner, rows=None):
     new = []
     for key, stamp in earned.items():
         if key not in dates:
-            inserted = db.execute("INSERT OR IGNORE INTO workout_achievements VALUES (?,?,?)", (owner, key, stamp))
+            inserted = db.execute("INSERT INTO workout_achievements VALUES (?,?,?) ON CONFLICT DO NOTHING", (owner, key, stamp))
             if inserted.rowcount:
                 new.append(BADGES[key][0])
             dates[key] = stamp
