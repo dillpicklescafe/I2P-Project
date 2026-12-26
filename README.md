@@ -30,6 +30,8 @@ Our goal is to transform user preferences into structured, personalized, and eng
 
 ---
 
+For judging, see the [demo account setup guide](JUDGE_DEMO.md).
+
 ## The Problem
 
 Traditional fitness applications often present several challenges:

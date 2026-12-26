@@ -2052,7 +2052,8 @@ function renderHistory(history) {
       `${workout.total_exercises} exercises · ${workout.total_sets} sets · ${Number(workout.total_duration.toFixed(2))} min estimated`
         + (workout.elapsed_seconds == null ? "" : ` / ${formatDuration(workout.elapsed_seconds)} — Total time`)
     ));
-    main.append(summary, makeElement("span", "history-goal", prettyLabel(workout.goal || "workout")));
+    const goalLabel = prettyLabel(workout.goal || "workout");
+    main.append(summary, makeElement("span", "history-goal", workout.is_demo_sample ? "Demo sample ? " + goalLabel : goalLabel));
     card.append(main);
 
     const button = makeElement("button", "history-expand", "View exercises +");

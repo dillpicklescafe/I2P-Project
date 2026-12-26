@@ -14,6 +14,9 @@ from workout_analytics import awards, dashboard
 DATABASE_NAME = os.environ.get("LOCKIN_DATABASE") or str(Path(__file__).with_name("fitness_tracker.db"))
 
 
+DEMO_SAMPLE_PREFIX = "lockin-judge-sample-"
+
+
 class WorkoutConflict(ValueError):
     """The stored workout changed since the client read it."""
 
@@ -440,20 +443,16 @@ def create_user(
 
     with closing(connect(db_path)) as connection:
         with connection:
-            cursor = connection.execute("""
-                INSERT INTO users (
-                    username, password_hash, created_at, first_name, last_name
-                )
-                VALUES (?, ?, ?, ?, ?) RETURNING id
-            """, (
-                username,
-                password_hash,
-                datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                first_name,
-                last_name,
-            ))
+            return insert_user(connection, username, password_hash, first_name, last_name)
 
-            return cursor.fetchone()[0]
+
+def insert_user(connection, username, password_hash, first_name, last_name):
+    """Insert an account inside the caller's transaction."""
+    return connection.execute("""
+        INSERT INTO users (username, password_hash, created_at, first_name, last_name)
+        VALUES (?, ?, ?, ?, ?) RETURNING id
+    """, (username, password_hash, datetime.now(timezone.utc).isoformat(timespec="seconds"),
+          first_name, last_name)).fetchone()[0]
 
 
 def get_user_by_username(username, db_path=DATABASE_NAME):
@@ -525,40 +524,7 @@ def save_workout(session, db_path=DATABASE_NAME, user_id=None, expected_revision
                 """, (user_id, session["session_id"], expected_revision))
                 if cursor.rowcount != 1:
                     raise WorkoutConflict("Workout already saved or updated. Reload your workout.")
-            connection.execute("""
-                INSERT INTO workouts (
-                    session_id, date, goal, notes,
-                    completed, completed_at, user_id, plan_json, elapsed_seconds
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (
-                session["session_id"],
-                session["date"],
-                session["goal"],
-                session["notes"],
-                int(session["completed"]),
-                session.get("completed_at"),
-                user_id, json.dumps(session["plan"]) if "plan" in session else None,
-                session.get("elapsed_seconds")
-            ))
-
-            for exercise in session["exercises"]:
-                connection.execute("""
-                    INSERT INTO workout_exercises (
-                        session_id, exercise_id, name,
-                        sets_completed, reps_completed,
-                        duration_minutes, notes
-                    )
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    session["session_id"],
-                    exercise["exercise_id"],
-                    exercise["name"],
-                    exercise["sets_completed"],
-                    exercise["reps_completed"],
-                    exercise["duration_minutes"],
-                    exercise["notes"]
-                ))
+            insert_completed_workout(connection, session, user_id)
 
             if user_id is not None:
                 connection.execute("""
@@ -570,6 +536,44 @@ def save_workout(session, db_path=DATABASE_NAME, user_id=None, expected_revision
                     new_badges.extend(earned)
 
     return session["session_id"]
+
+
+def insert_completed_workout(connection, session, user_id):
+    """Write a completed workout and its exercise records in the caller's transaction."""
+    connection.execute("""
+        INSERT INTO workouts (
+            session_id, date, goal, notes,
+            completed, completed_at, user_id, plan_json, elapsed_seconds
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        session["session_id"],
+        session["date"],
+        session["goal"],
+        session["notes"],
+        int(session["completed"]),
+        session.get("completed_at"),
+        user_id, json.dumps(session["plan"]) if "plan" in session else None,
+        session.get("elapsed_seconds")
+    ))
+
+    for exercise in session["exercises"]:
+        connection.execute("""
+            INSERT INTO workout_exercises (
+                session_id, exercise_id, name,
+                sets_completed, reps_completed,
+                duration_minutes, notes
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (
+            session["session_id"],
+            exercise["exercise_id"],
+            exercise["name"],
+            exercise["sets_completed"],
+            exercise["reps_completed"],
+            exercise["duration_minutes"],
+            exercise["notes"]
+        ))
 
 
 def get_workout_history(db_path=DATABASE_NAME, user_id=None):
@@ -603,7 +607,12 @@ def get_workout_history(db_path=DATABASE_NAME, user_id=None):
             query += " GROUP BY w.session_id ORDER BY w.date DESC"
             rows = connection.execute(query, parameters).fetchall()
 
-    return [dict(row) for row in rows]
+    history = [dict(row) for row in rows]
+    for row in history:
+        session_id = row["session_id"]
+        if isinstance(session_id, str) and session_id.startswith(DEMO_SAMPLE_PREFIX):
+            row["is_demo_sample"] = True
+    return history
 
 
 def delete_workouts(user_id, session_ids, db_path=DATABASE_NAME):
