@@ -555,3 +555,31 @@ Powered by Python. Designed for progress.
 
 </div>
 
+## Exercise search and workout review
+
+The Exercise Library keeps name matches first and shows related matches when
+available. In Workout History, expand **Review workout history** to compare
+a date range with the immediately preceding range of the same length.
+Open a saved workout's exercises to compare it with another saved workout.
+
+### Offline verification
+
+From the project directory:
+
+```text
+python catalog_quality.py
+python catalog_quality.py --compare previous-catalog-report.json
+python check_lockin_integrity.py audit --sqlite workout-copy.sqlite
+python check_lockin_integrity.py manifest workout-copy.sqlite
+python check_lockin_integrity.py verify workout-copy.sqlite --manifest backup-manifest.json
+python check_lockin_integrity.py compare --before-sqlite before.sqlite --after-sqlite after.sqlite
+```
+
+Redirect the catalog and manifest commands to a file to save their JSON output.
+Use standalone SQLite backups for checksum verification. For PostgreSQL, set an
+explicit loopback URL for a disposable database in an environment variable and
+pass its name with `audit --postgres-env VARIABLE`. The comparison command also
+accepts `--before-postgres-env` and `--after-postgres-env`. These commands read
+records and report findings or aggregate differences. Exit status 1 indicates
+findings under the selected policy or a comparison difference. Exit status 2
+indicates an unavailable input or verification error.

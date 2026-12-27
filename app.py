@@ -996,6 +996,26 @@ def create_app(test_config=None):
             targets=targets,
         )
 
+    @app.get("/api/library/search")
+    @authenticated_api
+    def library_search():
+        from exercise_search import library_index, parse_query
+
+        queries = request.args.getlist("q")
+        headers = {"Cache-Control": "private, no-store"}
+        if len(queries) != 1:
+            return jsonify(error="Provide one exercise search query."), 400, headers
+        try:
+            parse_query(queries[0])
+        except ValueError as error:
+            return jsonify(error=str(error)), 400, headers
+        try:
+            matches = library_index().search(queries[0])
+        except Exception:
+            app.logger.warning("Exercise Library search unavailable")
+            return jsonify(error="Related exercise search is unavailable."), 503, headers
+        return jsonify(matches=matches), 200, headers
+
     def catalog_plan(workout):
         by_id = {exercise["id"]: exercise for exercise in exercises}
         return [dict(by_id[exercise["id"]], phase=exercise["phase"]) for exercise in workout]
@@ -1297,6 +1317,45 @@ def create_app(test_config=None):
             return jsonify(error=str(error)), 400
         except sqlite3.Error:
             return database_error()
+
+    @app.get("/api/history/review/windows")
+    @authenticated_api
+    def history_windows():
+        from history_review_source import ReviewLimitError
+        from history_window_review import history_review
+
+        headers = {"Cache-Control": "private, no-store"}
+        if any(len(request.args.getlist(field)) != 1 for field in ("start", "end")):
+            return jsonify(error="Provide one start date and one end date."), 400, headers
+        try:
+            report = history_review(app.config["DATABASE"], session["user_id"],
+                                    request.args["start"], request.args["end"], browser_zone())
+        except ReviewLimitError as error:
+            return jsonify(error=str(error)), 422, headers
+        except ValueError as error:
+            return jsonify(error=str(error)), 400, headers
+        except sqlite3.Error:
+            return jsonify(error="Workout history review is unavailable."), 503, headers
+        return jsonify(report), 200, headers
+
+    @app.get("/api/history/review/compare")
+    @authenticated_api
+    def history_comparison():
+        from plan_comparison import lookup_comparison
+
+        headers = {"Cache-Control": "private, no-store"}
+        if any(len(request.args.getlist(field)) != 1 for field in ("before", "after")):
+            return jsonify(error="Choose two saved workouts."), 400, headers
+        try:
+            report = lookup_comparison(app.config["DATABASE"], session["user_id"],
+                                       request.args["before"], request.args["after"], browser_zone())
+        except ValueError as error:
+            return jsonify(error=str(error)), 400, headers
+        except sqlite3.Error:
+            return jsonify(error="Workout comparison is unavailable."), 503, headers
+        if report is None:
+            return jsonify(error="Workout not found."), 404, headers
+        return jsonify(report), 200, headers
 
     @app.get("/api/history/<session_id>")
     @authenticated_api

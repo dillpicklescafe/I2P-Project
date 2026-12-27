@@ -857,6 +857,16 @@
         </div>
         <button id="history-enter-selection" type="button" class="selection-link selection-enter">Select</button>
       </div>
+      <details class="history-review" id="history-review">
+        <summary>Review workout history</summary>
+        <form class="history-review-fields" id="history-review-form">
+          <label>From <input type="date" name="start" required></label>
+          <label>To <input type="date" name="end" required></label>
+          <button type="submit" class="history-expand">Review dates</button>
+        </form>
+        <p class="status-message" id="history-review-status" role="status"></p>
+        <div id="history-review-result" hidden></div>
+      </details>
       <div id="history-list" class="history-list">
         <p class="field-hint">Loading your saved workouts…</p>
       </div>
