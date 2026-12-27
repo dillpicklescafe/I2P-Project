@@ -2455,3 +2455,33 @@ button,input,select,textarea { font-family: inherit; }
   #workout-sheet-panel #clock-card #clock-time { font-size: clamp(2.35rem, 10vw, 3rem); }
   #workout-sheet-panel #clock-card #clock-phase { font-size: 1.24rem; }
 }
+
+/* Optional panels in Workout History. */
+.history-review {
+  margin-block: .65rem;
+  padding: .75rem 1rem;
+  border: 1px solid currentColor;
+  border-color: color-mix(in srgb, currentColor 16%, transparent);
+  border-radius: 1rem;
+}
+.history-review summary { cursor: pointer; font-weight: 600; }
+.history-review-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem;
+  align-items: end;
+  margin-block-start: .75rem;
+}
+.history-review-fields label { display: grid; gap: .25rem; min-width: 0; }
+.history-review-fields input, .history-review-fields select {
+  max-width: 100%;
+  min-width: 0;
+  border-radius: .55rem;
+}
+.history-review-periods {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem),1fr));
+  gap: .65rem;
+}
+.history-review-periods dd { margin-inline-start: 0; }
+.history-review-changes { display: grid; gap: .25rem; padding-inline-start: 1.2rem; }

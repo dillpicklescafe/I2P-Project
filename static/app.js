@@ -2028,6 +2028,7 @@ function renderHistory(history) {
 
   historyList.replaceChildren(...history.map((workout) => {
     const card = makeElement("article", "history-card");
+    card.dataset.reviewSession = workout.session_id;
     if (historySelectionMode) {
       const selection = makeElement("label", "record-selection");
       const checkbox = makeElement("input", "");
@@ -3522,3 +3523,230 @@ accessDialog.addEventListener("click",event=>{
 if (["#login", "#signup", "#auth-section"].includes(location.hash)) {
   openAccess(location.hash === "#signup" ? "register" : "login");
 }
+
+// Keep literal search and its filters available before and during related search.
+(() => {
+  let related = [], query = "", owner = null, timer, active;
+  function renderRelated() {
+    if (query !== librarySearchInput.value.trim() || owner !== accountIdentity) return;
+    const cards = Array.from(libraryExerciseGrid.children);
+    const extras = cards.filter(card => card.hasAttribute("data-library-related"));
+    const direct = new Set(cards.filter(card => !card.hasAttribute("data-library-related"))
+      .map(card => Number(card.dataset.exerciseId)));
+    const level = el("library-level").value;
+    const goal = el("library-goal").value;
+    const byId = new Map(libraryExercises.map(exercise => [exercise.id, exercise]));
+    const visible = direct.size ? [] : related.filter(match => {
+      const exercise = byId.get(match.id);
+      return exercise && !direct.has(exercise.id) && matchesLibraryEquipment(exercise)
+        && (!level || exercise.level === level) && (!goal || exercise.goals.includes(goal))
+        && (!selectedLibraryTargets.size || [...selectedLibraryTargets].some(target =>
+          target === "cardio" ? exercise.type === target : exercise.body_area.includes(target)));
+    });
+    if (extras.length === visible.length && visible.every((entry, i) =>
+      String(entry.id) === extras[i].dataset.exerciseId)) return;
+    extras.forEach(card => card.remove());
+    for (const entry of visible) {
+      const card = renderLibraryExercise(byId.get(entry.id));
+      card.setAttribute("data-library-related", "");
+      const label = entry.reason === "spelling" ? "Spelling match" : "Related match";
+      card.append(makeElement("p", "field-hint", label));
+      libraryExerciseGrid.append(card);
+    }
+    const count = direct.size + visible.length;
+    libraryResultCount.textContent = count + (count === 1 ? " exercise" : " exercises");
+    libraryEmpty.hidden = count > 0;
+  }
+
+  new MutationObserver(renderRelated).observe(libraryExerciseGrid, {childList:true});
+  librarySearchInput.addEventListener("input", () => {
+    clearTimeout(timer);
+    active?.abort();
+    related = [];
+    query = librarySearchInput.value.trim();
+    owner = accountIdentity;
+    if (query.length < 2 || query.length > 96 || !owner) return;
+    timer = setTimeout(async () => {
+      if (el("page-library").hidden || owner !== accountIdentity || query !== librarySearchInput.value.trim()) return;
+      const requested = query;
+      const controller = new AbortController();
+      active = controller;
+      try {
+        const data = await requestJson("/api/library/search?" + new URLSearchParams({q:requested}),
+          {signal:controller.signal});
+        if (controller.signal.aborted || requested !== query || owner !== accountIdentity
+          || !Array.isArray(data.matches)) return;
+        related = data.matches.filter(match => Number.isInteger(match?.id) && match.reason !== "literal");
+        renderRelated();
+      } catch {
+        // The Library's existing literal results are already visible.
+      }
+    }, 180);
+  });
+})();
+
+(() => {
+  const panel = el("history-review");
+  const form = el("history-review-form");
+  const status = el("history-review-status");
+  const result = el("history-review-result");
+  let request;
+  function reset() {
+    request?.abort();
+    request = null;
+    result.replaceChildren();
+    result.hidden = true;
+    status.textContent = "";
+    form.querySelector("button").disabled = false;
+  }
+  panel.addEventListener("toggle", () => { if (!panel.open) reset(); });
+  new MutationObserver(() => {
+    if (!accountIdentity) {
+      reset();
+      panel.open = false;
+      form.reset();
+    }
+  }).observe(document.body, {attributes:true, attributeFilter:["class"]});
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    reset();
+    const owner = accountIdentity;
+    if (!owner) return;
+    const controller = new AbortController();
+    request = controller;
+    form.querySelector("button").disabled = true;
+    status.textContent = "Reviewing saved workouts…";
+    try {
+      const data = await requestJson("/api/history/review/windows?" + new URLSearchParams(new FormData(form)),
+        {signal:controller.signal});
+      if (request !== controller || owner !== accountIdentity || !panel.open) return;
+      const list = makeElement("dl", "history-review-periods");
+      for (const [label, period] of [["Chosen dates",data.current],["Previous period",data.previous]]) {
+        const entry = makeElement("div");
+        const dates = period.start + " to " + period.end;
+        const sessions = period.sessions + (period.sessions === 1 ? " workout" : " workouts")
+          + " · " + period.completed_sets + " completed sets";
+        entry.append(makeElement("dt","",label),makeElement("dd","field-hint",dates),makeElement("dd","",sessions));
+        if (period.comparable_sets.target > 0) entry.append(makeElement("dd","field-hint",
+          period.comparable_sets.actual + " of " + period.comparable_sets.target + " sets from comparable plans"));
+        if (period.sample_sessions) entry.append(makeElement("dd","field-hint",
+          period.sample_sessions + " demo samples included"));
+        list.append(entry);
+      }
+      result.append(list);
+      const changes = data.exercises.filter(row => row.completed_delta).slice(0,5);
+      if (changes.length) {
+        const movements = makeElement("ul","history-review-changes");
+        for (const row of changes) movements.append(makeElement("li","",row.title + " · "
+          + (row.completed_delta > 0 ? "+" : "") + row.completed_delta + " sets"));
+        result.append(movements);
+      }
+      result.hidden = false;
+      status.textContent = "";
+    } catch (error) {
+      if (request === controller && owner === accountIdentity && !controller.signal.aborted)
+        status.textContent = error.message || "Workout history review is unavailable.";
+    } finally {
+      if (request === controller) {
+        form.querySelector("button").disabled = false;
+        request = null;
+      }
+    }
+  });
+})();
+
+(() => {
+  const ordinalLabel = value => value && value !== "workout" ? prettyLabel(value) : "Workout";
+  function attach(card, list) {
+    const id = card.dataset.reviewSession;
+    const owner = accountIdentity;
+    const choices = latestHistory.filter(workout => workout.session_id !== id);
+    if (!owner || !choices.length) return;
+    const details = makeElement("details", "history-review history-card-comparison");
+    details.append(makeElement("summary", "", "Compare with another workout"));
+    const form = makeElement("form", "history-review-fields");
+    const label = makeElement("label", "", "Saved workout");
+    const select = makeElement("select");
+    select.required = true;
+    select.append(new Option("Choose a workout",""));
+    for (const workout of choices) {
+      const date = new Date(workout.date);
+      const when = Number.isNaN(date.getTime()) ? workout.date : date.toLocaleDateString();
+      select.append(new Option(ordinalLabel(workout.goal) + " · " + when, workout.session_id));
+    }
+    label.append(select);
+    const button = makeElement("button","history-expand","Compare");
+    button.type = "submit";
+    form.append(label,button);
+    const status = makeElement("p","status-message");
+    status.setAttribute("role","status");
+    const output = makeElement("div");
+    details.append(form,status,output);
+    list.after(details);
+    let pending;
+    const clear = () => {
+      pending?.abort();
+      pending = null;
+      output.replaceChildren();
+      status.textContent = "";
+      button.disabled = false;
+    };
+    details.addEventListener("toggle",() => { if (!details.open) clear(); });
+    form.addEventListener("submit",async event => {
+      event.preventDefault();
+      clear();
+      if (!select.value || owner !== accountIdentity) return;
+      const controller = new AbortController();
+      pending = controller;
+      button.disabled = true;
+      status.textContent = "Comparing saved workouts…";
+      try {
+        const data = await requestJson("/api/history/review/compare?" +
+          new URLSearchParams({before:id,after:select.value}), {signal:controller.signal});
+        if (pending !== controller || !card.isConnected || owner !== accountIdentity || !details.open) return;
+        const shared = data.overlap.shared;
+        const basis = data.overlap.basis === "planned" ? "planned" : "recorded";
+        output.append(makeElement("p","",shared + " shared " + basis
+          + (shared === 1 ? " exercise" : " exercises") + " · " + data.overlap.added
+          + " added · " + data.overlap.removed + " removed"));
+        if (data.structure.changed) output.append(makeElement("p","field-hint",
+          prettyLabel(data.structure.before) + " → " + prettyLabel(data.structure.after)));
+        if (data.durations.delta.elapsed_seconds !== null) output.append(makeElement("p","field-hint",
+          "Recorded time · " + formatDuration(data.durations.before.elapsed_seconds) + " → "
+          + formatDuration(data.durations.after.elapsed_seconds)));
+        if (data.equipment.complete && (data.equipment.added.length || data.equipment.removed.length)) {
+          const kit = items => items.length ? items.map(prettyLabel).join(", ") : "No equipment";
+          output.append(makeElement("p","field-hint","Equipment · " +
+            kit(data.equipment.before) + " → " + kit(data.equipment.after)));
+        }
+        const changes = data.exercises.filter(row => row.status !== "shared").slice(0,5);
+        if (changes.length) {
+          const items = makeElement("ul","history-review-changes");
+          for (const row of changes) items.append(makeElement("li","",row.title + " · " + row.status));
+          output.append(items);
+        }
+        status.textContent = "";
+      } catch (error) {
+        if (pending === controller && owner === accountIdentity && !controller.signal.aborted)
+          status.textContent = error.message || "Workout comparison is unavailable.";
+      } finally {
+        if (pending === controller) {
+          button.disabled = false;
+          pending = null;
+        }
+      }
+    });
+  }
+
+  new MutationObserver(() => {
+    for (const card of historyList.querySelectorAll("[data-review-session]")) {
+      const list = card.querySelector(".history-exercises");
+      const existing = card.querySelector(".history-card-comparison");
+      if (!list) {
+        existing?.remove();
+      } else if (!existing) {
+        attach(card,list);
+      }
+    }
+  }).observe(historyList,{childList:true,subtree:true});
+})();
