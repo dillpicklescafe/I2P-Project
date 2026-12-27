@@ -49,6 +49,21 @@ def check(browser, base):
     page.locator("#sample-results details").first.wait_for()
     page.click("#sample-report button")
     page.get_by_text("Create Your First Workout", exact=True).click()
+    assert page.locator("#goal-note").count() == 0
+    original_theme = page.locator("html").get_attribute("data-theme")
+    for theme in ("dark", "light"):
+        page.evaluate("theme => document.documentElement.dataset.theme = theme", theme)
+        for width in (1440, 390, 320):
+            page.set_viewport_size(dict(width=width, height=800))
+            group = page.locator("#planner-form .planner-group").first
+            goal = page.locator("#goal-trigger").bounding_box()
+            difficulty = page.locator(".difficulty-field").bounding_box()
+            assert group.evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length") == 1
+            assert abs(goal["width"] - difficulty["width"]) <= 1
+            assert difficulty["y"] >= goal["y"] + goal["height"]
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.evaluate("theme => document.documentElement.dataset.theme = theme", original_theme)
+    page.set_viewport_size(dict(width=320, height=640))
     page.click("#recommend-button")
     assert "goal" in page.inner_text("#planner-message")
     page.click("#goal-trigger")

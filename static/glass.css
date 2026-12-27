@@ -288,7 +288,7 @@
   background:var(--reflection),linear-gradient(130deg,#fff1,transparent 50%),var(--selected); color:white;
   box-shadow:var(--control-edge),inset 0 0 0 2px #efeaffb5; font-weight:800;
 }
-:root[data-theme] :is(.signed-in,.coach-page) :is(select,.goal-trigger,#goal-note,input[type=number],input[type=search]) {
+:root[data-theme] :is(.signed-in,.coach-page) :is(select,.goal-trigger,input[type=number],input[type=search]) {
   background-color:var(--control-glass); border-color:var(--glass-rim); box-shadow:var(--control-edge);
   color:var(--text); border-radius:16px;
 }
@@ -789,9 +789,7 @@
   width:100%; padding:12px; border:1px solid var(--border); border-radius:14px;
   color:var(--text); background:var(--surface-elevated); font:inherit;
 }
-#planner-form #goal-note { min-height:48px; padding:0 16px; font:inherit }
-#goal-note::placeholder { color:var(--text-secondary); opacity:.9 }
-#planner-form #goal-note:focus-visible, #no-equipment:focus-visible {
+#no-equipment:focus-visible {
   outline:2px solid var(--focus); outline-offset:3px; box-shadow:var(--control-edge),0 0 14px var(--glass-rim);
 }
 #no-equipment {

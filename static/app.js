@@ -2912,7 +2912,6 @@ logoutButton.addEventListener("click", async () => {
     clearTimeout(profileTimer);
     await saveProfile();
     await requestJson("/api/auth/logout", { method: "POST" });
-    el("goal-note").value = "";
     if (window.BroadcastChannel) { const channel = new BroadcastChannel("lockin-auth"); channel.postMessage("logout"); channel.close(); }
     coachStats?.reset();
     latestStatsRequest++;
@@ -3165,7 +3164,6 @@ async function startActiveWorkoutFromPlan() {
       level: currentLevel,
       equipment: currentEquipment,
       duration: currentDuration,
-      goal_note: el("goal-note").value,
       recommendation_seed: currentRecommendationSeed, preview_revision: currentPreviewRevision, continue_mode: el("continue-mode").value,
       structure_mode: document.querySelector("#structure-mode").value,
     }),
@@ -3175,7 +3173,6 @@ async function startActiveWorkoutFromPlan() {
     return;
   }
   storeDraftPreview(null);
-  el("goal-note").value = "";
   renderActiveWorkout(data.active_workout);
   LockInHome.clearGoal();
   openWorkoutSheet();

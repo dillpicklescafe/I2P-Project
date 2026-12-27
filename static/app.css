@@ -1770,10 +1770,6 @@ button,input,select,textarea { font-family: inherit; }
   outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
-@media (min-width: 960px) {
-  .planner-group:first-child { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
-  .planner-group h3 { grid-column: 1 / -1; }
-}
 :root[data-theme="dark"] .signed-in .nav-link.is-active {
   background: linear-gradient(110deg, #b181ff54, #8750ec42), #3f236e91;
   box-shadow: inset 0 0 0 1px #e3bbff38, inset 0 1px #f7deff33, 0 6px 20px #6023be24;
